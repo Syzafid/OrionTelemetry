@@ -105,7 +105,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
         if (!nextOpen) onClose();
       }}
     >
-      <DialogContent className="w-[calc(100%-2rem)] max-w-2xl rounded-[2px] border-border bg-card p-5 sm:p-6 text-foreground max-h-[90vh] flex flex-col shadow-none">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-2xl rounded-[6px] border-hairline bg-card p-5 sm:p-6 text-foreground max-h-[90vh] flex flex-col shadow-none">
         <DialogHeader className="pr-10 text-left">
           <DialogTitle className="font-display text-lg font-semibold tracking-tight text-foreground">
             Bantuan Penggunaan Web ORION
@@ -117,11 +117,10 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
           </DialogDescription>
         </DialogHeader>
 
-        {/* Internal Help Section Tabs */}
         <div
           role="tablist"
           aria-label="Bagian bantuan penggunaan web"
-          className="flex flex-wrap gap-1.5 border-b border-border pb-3"
+          className="flex flex-wrap gap-1.5 border-b border-hairline pb-3"
         >
           {helpTabs.map(({ id, label, Icon }) => {
             const active = tab === id;
@@ -135,20 +134,19 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                 aria-controls={`help-panel-${id}`}
                 onClick={() => setTab(id)}
                 className={cn(
-                  "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 py-1.5 num text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 py-1.5 num text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "border-foreground bg-foreground/12 text-foreground"
-                    : "border-border bg-secondary/40 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
+                    : "border-input bg-secondary/40 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
                 )}
               >
-                <Icon size={13} strokeWidth={1.75} aria-hidden="true" />
+                <Icon size={13} strokeWidth={1.5} aria-hidden="true" />
                 <span>{label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Scrollable Tab Body */}
         <div
           role="tabpanel"
           id={`help-panel-${tab}`}
@@ -157,14 +155,14 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
         >
           {tab === "ACTIVE_MENU" && (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2 rounded-[2px] border border-border bg-secondary/50 p-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-2 rounded-[4px] border border-hairline bg-secondary/50 p-3.5">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-display text-sm font-semibold text-foreground">
                       {activeTrack.title}
                     </h3>
                     {isActiveTrackCompleted && (
-                      <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald/50 bg-emerald/15 px-1.5 py-0.5 num text-[11px] font-medium text-emerald">
+                      <span className="inline-flex items-center gap-1 rounded-[4px] border border-emerald/50 bg-emerald/15 px-1.5 py-0.5 num text-[11px] font-medium text-emerald">
                         <Check size={11} aria-hidden="true" />
                         Selesai
                       </span>
@@ -179,17 +177,17 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                   variant="outline"
                   size="sm"
                   onClick={() => handleStartTrack("overview")}
-                  className="min-h-[44px] shrink-0 rounded-[2px] border-border bg-background text-xs text-foreground hover:bg-secondary cursor-pointer"
+                  className="min-h-[44px] shrink-0 rounded-[4px] border-input bg-background text-xs text-foreground hover:bg-secondary cursor-pointer"
                 >
                   Panduan Navigasi Bilah Atas
                 </Button>
               </div>
 
               {/* Concrete Steps for the Active Module */}
-              <ol className="divide-y divide-border rounded-[2px] border border-border bg-secondary/35">
+              <ol className="divide-y divide-hairline rounded-[4px] border border-hairline bg-secondary/35">
                 {activeTrack.steps.map((step, idx) => (
                   <li key={step.id} className="flex items-start gap-3 p-3.5">
-                    <span className="num mt-0.5 shrink-0 rounded-[2px] border border-border bg-background px-1.5 py-0.5 text-[11px] font-semibold text-foreground">
+                    <span className="num mt-0.5 shrink-0 rounded-[4px] border border-hairline bg-background px-1.5 py-0.5 text-[11px] font-semibold text-foreground">
                       {String(idx + 1).padStart(2, "0")}
                     </span>
                     <div className="space-y-1 min-w-0">
@@ -211,7 +209,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
           )}
 
           {tab === "ALL_MENUS" && (
-            <div className="divide-y divide-border rounded-[2px] border border-border bg-secondary/35">
+            <div className="divide-y divide-hairline rounded-[4px] border border-hairline bg-secondary/35">
               {WEB_GUIDE_TRACKS.map((track) => {
                 const isDone = completedTracks.includes(track.id);
                 const isCurrent = track.moduleId === activeModule;
@@ -226,12 +224,12 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                           {track.title}
                         </span>
                         {isCurrent && (
-                          <span className="rounded-[2px] border border-foreground/50 bg-foreground/10 px-1.5 py-0.5 num text-[11px] text-foreground">
+                          <span className="rounded-[4px] border border-foreground/50 bg-foreground/10 px-1.5 py-0.5 num text-[11px] text-foreground">
                             Aktif
                           </span>
                         )}
                         {isDone && (
-                          <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald/50 bg-emerald/15 px-1.5 py-0.5 num text-[11px] text-emerald">
+                          <span className="inline-flex items-center gap-1 rounded-[4px] border border-emerald/50 bg-emerald/15 px-1.5 py-0.5 num text-[11px] text-emerald">
                             <Check size={11} aria-hidden="true" />
                             Selesai
                           </span>
@@ -248,7 +246,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                           variant="outline"
                           size="sm"
                           onClick={() => handleOpenModule(track.moduleId!)}
-                          className="min-h-[44px] rounded-[2px] border-border bg-background text-xs text-foreground hover:bg-secondary cursor-pointer"
+                          className="min-h-[44px] rounded-[4px] border-input bg-background text-xs text-foreground hover:bg-secondary cursor-pointer"
                         >
                           Buka
                         </Button>
@@ -257,7 +255,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                         type="button"
                         size="sm"
                         onClick={() => handleStartTrack(track.id)}
-                        className="min-h-[44px] rounded-[2px] bg-secondary text-xs text-foreground border border-border hover:border-foreground/60 hover:bg-secondary/80 cursor-pointer"
+                        className="min-h-[44px] rounded-[4px] bg-secondary text-xs text-foreground border border-input hover:border-foreground/60 hover:bg-secondary/80 cursor-pointer"
                       >
                         Panduan ({track.steps.length})
                       </Button>
@@ -275,17 +273,17 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                   Sumber Data di Bilah Atas
                 </h3>
                 <div className="space-y-2 text-[13px] leading-relaxed text-muted-foreground">
-                  <div className="rounded-[2px] border border-border bg-secondary/45 p-3">
+                  <div className="rounded-[4px] border border-hairline bg-secondary/45 p-3">
                     <strong className="num text-xs text-foreground">MODE SIMULASI</strong>:
                     Menjalankan 12 unit contoh secara lokal di browser untuk mencoba seluruh
                     halaman, filter, dan tombol simulasi.
                   </div>
-                  <div className="rounded-[2px] border border-border bg-secondary/45 p-3">
+                  <div className="rounded-[4px] border border-hairline bg-secondary/45 p-3">
                     <strong className="num text-xs text-emerald">LIVE API</strong>: Mengambil data
                     aktual setiap 3 detik dari endpoint server MySQL yang dapat diatur lewat ikon
                     pengaturan di kanan atas.
                   </div>
-                  <div className="rounded-[2px] border border-border bg-secondary/45 p-3">
+                  <div className="rounded-[4px] border border-hairline bg-secondary/45 p-3">
                     <strong className="num text-xs text-amber">CACHE OFFLINE</strong>: Muncul
                     otomatis bila server Live API gagal dijangkau sementara; data lokal terakhir
                     tetap ditampilkan agar layar tidak kosong.
@@ -301,11 +299,11 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                   {STATUS_BADGES.map((item) => (
                     <div
                       key={item.label}
-                      className="rounded-[2px] border border-border bg-secondary/45 p-3 space-y-1.5"
+                      className="rounded-[4px] border border-hairline bg-secondary/45 p-3 space-y-1.5"
                     >
                       <span
                         className={cn(
-                          "inline-block rounded-[2px] border px-2 py-0.5 num text-[11px] font-semibold",
+                          "inline-block rounded-[4px] border px-2 py-0.5 num text-[11px] font-semibold",
                           item.toneClass,
                         )}
                       >
@@ -327,16 +325,16 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                 {SHORTCUTS.map((sc) => (
                   <div
                     key={sc.keys}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[2px] border border-border bg-secondary/45 p-3"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[4px] border border-hairline bg-secondary/45 p-3"
                   >
                     <span className="text-[13px] text-muted-foreground">{sc.desc}</span>
-                    <kbd className="w-fit shrink-0 rounded-[2px] border border-border bg-background px-2.5 py-1 num text-xs font-medium text-foreground">
+                    <kbd className="w-fit shrink-0 rounded-[4px] border border-hairline bg-background px-2.5 py-1 num text-xs font-medium text-foreground">
                       {sc.keys}
                     </kbd>
                   </div>
                 ))}
               </div>
-              <div className="rounded-[2px] border border-border/80 bg-secondary/35 p-3 text-[13px] leading-relaxed text-muted-foreground">
+              <div className="rounded-[4px] border border-hairline/80 bg-secondary/35 p-3 text-[13px] leading-relaxed text-muted-foreground">
                 Pada perangkat desktop yang mendukung, tombol layar penuh tersedia di pojok kanan
                 atas dashboard. Tombol Alarm Suara di bilah atas juga bisa diaktifkan jika ingin
                 mendengar bunyi peringatan saat ada kondisi kritis.
@@ -345,21 +343,21 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
           )}
         </div>
 
-        <DialogFooter className="gap-2 border-t border-border pt-3 sm:justify-between">
+        <DialogFooter className="gap-2 border-t border-hairline pt-3 sm:justify-between">
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            className="min-h-[44px] rounded-[2px] border-border bg-background text-foreground hover:bg-secondary cursor-pointer"
+            className="min-h-[44px] rounded-[4px] border-input bg-background text-foreground hover:bg-secondary cursor-pointer"
           >
             Tutup
           </Button>
           <Button
             type="button"
             onClick={() => handleStartTrack(activeModule)}
-            className="min-h-[44px] gap-2 rounded-[2px] bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
+            className="min-h-[44px] gap-2 rounded-[4px] bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
           >
-            <Compass size={15} strokeWidth={1.75} aria-hidden="true" />
+            <Compass size={15} strokeWidth={1.5} aria-hidden="true" />
             <span>
               Panduan Sorotan Menu {activeModule} ({activeTrack.steps.length} Langkah)
             </span>

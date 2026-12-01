@@ -147,7 +147,7 @@ describe("Menu 04 DiagnosticsModule (OBD-II Honesty, Accessibility & Pure Helper
     fireEvent.click(screen.getByRole("button", { name: /Reset Filter/i }));
     expect(screen.getByRole("button", { name: /A-01 \(PAJERO SPORT\)/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Buka Tiket Armada \(02\)/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Monitor Armada \(02\)/i }));
     expect(screen.getByTestId("telemetry-bridge")).toHaveAttribute("data-module", "02");
   }, 15000);
 

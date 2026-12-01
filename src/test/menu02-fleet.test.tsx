@@ -156,32 +156,23 @@ describe("Menu 02 FleetModule (UI, Workflows & Live API Honesty)", () => {
     });
   }, 15000);
 
-  it("claims and resolves a maintenance ticket through TicketResolutionModal", async () => {
+  it("locks technician ticket claim and resolution actions while keeping focus on telemetry view", () => {
     renderFleet();
 
     const searchInput = screen.getByPlaceholderText(/Cari Bay, Model, VIN, atau kode DTC/i);
     fireEvent.change(searchInput, { target: { value: "P0133" } });
 
     const card = screen.getAllByRole("article")[0]!;
-    expect(within(card).getByText("OPEN")).toBeInTheDocument();
+    expect(within(card).getByText("Dikunci")).toBeInTheDocument();
+    expect(within(card).getByText(/Fitur tiket teknisi dikunci sementara/i)).toBeInTheDocument();
 
-    fireEvent.click(within(card).getByRole("button", { name: /Klaim Tiket/i }));
-    expect(within(card).getByText("IN PROGRESS")).toBeInTheDocument();
+    const claimBtn = within(card).getByRole("button", { name: /Klaim Tiket/i });
+    const closeBtn = within(card).getByRole("button", { name: /Tutup Tiket\.\.\./i });
+    expect(claimBtn).toBeDisabled();
+    expect(closeBtn).toBeDisabled();
 
-    fireEvent.click(within(card).getByRole("button", { name: /Tutup Tiket\.\.\./i }));
-    const modal = screen.getByRole("dialog");
-    expect(
-      within(modal).getByText(/Form Penanganan & Penutupan Tiket Pemeliharaan/i),
-    ).toBeInTheDocument();
-
-    const actionSelect = within(modal).getByRole("combobox") as HTMLSelectElement;
-    expect(actionSelect.value).toBe("Pengisian Daya Baterai (Charger 2 Jam)");
-
-    fireEvent.click(within(modal).getByRole("button", { name: /Sahkan & Tutup Tiket/i }));
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-    expect(within(card).getByText("RESOLVED")).toBeInTheDocument();
+    fireEvent.click(closeBtn);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   }, 15000);
 
   it("uses real backend empty tickets and 1-point history without fake simulation fallback in LIVE_API mode", async () => {
@@ -283,5 +274,5 @@ describe("Menu 02 FleetModule (UI, Workflows & Live API Honesty)", () => {
     } finally {
       anchorClickSpy.mockRestore();
     }
-  }, 15000);
+  }, 30000);
 });

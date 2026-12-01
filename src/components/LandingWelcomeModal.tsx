@@ -70,41 +70,37 @@ export function LandingWelcomeModal() {
         if (!nextOpen) dismiss();
       }}
     >
-      <DialogContent className="w-[calc(100%-2rem)] max-w-xl rounded-[2px] border-border bg-card p-5 sm:p-6 text-foreground shadow-none">
-        {/* Identity & development stage header aligned with ORION instrument panels */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5 pr-11">
-          <div className="flex items-center gap-2.5">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-xl rounded-[6px] border-hairline bg-card p-6 text-foreground shadow-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4 pr-11">
+          <div className="flex items-center gap-3">
             <OrionLogo variant="icon" className="h-7 w-7 shrink-0" />
-            <span className="font-display text-xs font-semibold uppercase tracking-[0.14em] text-foreground">
+            <span className="font-display text-xs font-medium tracking-[0.08em] text-foreground">
               ORION TELEMETRY
             </span>
           </div>
-          <span className="num text-[11px] font-medium uppercase tracking-wider text-amber">
-            Tahap Pengembangan · Web
-          </span>
+          <span className="num text-xs font-medium text-amber">Tahap Pengembangan · Web</span>
         </div>
 
-        <DialogHeader className="space-y-1.5 text-left">
-          <DialogTitle className="font-display text-lg sm:text-xl font-semibold tracking-tight text-foreground">
+        <DialogHeader className="space-y-2 text-left">
+          <DialogTitle className="font-display text-lg sm:text-xl font-medium tracking-tight text-foreground">
             Dashboard Web Sedang dalam Pengembangan
           </DialogTitle>
-          <DialogDescription className="text-[13px] leading-relaxed text-muted-foreground">
+          <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
             Sebagian fitur dan tampilan antarmuka masih disempurnakan sebelum pemakaian operasional
             penuh.
           </DialogDescription>
         </DialogHeader>
 
-        {/* Two-column comparison: default Simulation vs optional Live API */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <div className="rounded-[2px] border border-border bg-secondary/60 p-3 space-y-1.5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-[4px] border border-hairline bg-secondary/60 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <Led tone="dim" />
-                <span className="font-display text-xs font-semibold uppercase tracking-wider text-foreground">
+                <span className="font-display text-sm font-medium text-foreground">
                   Mode Simulasi
                 </span>
               </div>
-              <span className="num text-[11px] text-muted-foreground">12 Unit Contoh</span>
+              <span className="num text-xs text-muted-foreground">12 Unit Contoh</span>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
               Langsung aktif saat dashboard dibuka untuk mencoba peta komponen, antrean pemanasan,
@@ -112,15 +108,15 @@ export function LandingWelcomeModal() {
             </p>
           </div>
 
-          <div className="rounded-[2px] border border-border bg-secondary/60 p-3 space-y-1.5">
+          <div className="rounded-[4px] border border-hairline bg-secondary/60 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <Led tone="emerald" />
-                <span className="font-display text-xs font-semibold uppercase tracking-wider text-foreground">
+                <span className="font-display text-sm font-medium text-foreground">
                   Mode Live API
                 </span>
               </div>
-              <span className="num text-[11px] text-emerald">Polling 3 dtk</span>
+              <span className="num text-xs text-emerald">Polling 3 dtk</span>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
               Bisa diaktifkan dari bilah atas dashboard saat perangkat ESP32 dan server MySQL lokal
@@ -130,10 +126,10 @@ export function LandingWelcomeModal() {
         </div>
 
         {canOfferFullscreen && (
-          <div className="flex items-start gap-2.5 rounded-[2px] border border-border bg-background/70 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+          <div className="flex items-start gap-3 rounded-[4px] border border-hairline bg-background/70 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
             <Maximize2
-              size={15}
-              strokeWidth={1.75}
+              size={16}
+              strokeWidth={1.5}
               className="mt-0.5 shrink-0 text-foreground"
               aria-hidden="true"
             />
@@ -146,7 +142,7 @@ export function LandingWelcomeModal() {
 
         <label
           htmlFor="welcome-dont-show"
-          className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs text-muted-foreground select-none hover:text-foreground"
+          className="flex min-h-[44px] cursor-pointer items-center gap-3 text-xs text-muted-foreground select-none hover:text-foreground"
         >
           <Checkbox
             id="welcome-dont-show"
@@ -156,23 +152,23 @@ export function LandingWelcomeModal() {
           <span>Jangan tampilkan lagi di perangkat ini</span>
         </label>
 
-        <DialogFooter className="gap-2 border-t border-border pt-3 sm:gap-2">
+        <DialogFooter className="gap-3 border-t border-hairline pt-4 sm:gap-3">
           {canOfferFullscreen ? (
             <>
               <Button
                 type="button"
                 variant="outline"
                 onClick={dismiss}
-                className="min-h-[44px] rounded-[2px] border-border bg-background text-foreground hover:bg-secondary cursor-pointer"
+                className="min-h-[44px] rounded-[4px] border-input bg-background text-foreground hover:bg-secondary cursor-pointer"
               >
                 Tutup &amp; Lihat Beranda
               </Button>
               <Button
                 type="button"
                 onClick={handleEnterFullscreen}
-                className="min-h-[44px] gap-2 rounded-[2px] bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
+                className="min-h-[44px] gap-2 rounded-[4px] bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
               >
-                <Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                <Maximize2 size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>Aktifkan Layar Penuh</span>
               </Button>
             </>
@@ -180,7 +176,7 @@ export function LandingWelcomeModal() {
             <Button
               type="button"
               onClick={dismiss}
-              className="min-h-[44px] rounded-[2px] bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
+              className="min-h-[44px] rounded-[4px] bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
             >
               Lanjut ke Beranda
             </Button>

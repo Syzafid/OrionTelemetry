@@ -358,7 +358,7 @@ export function CommandPaletteModal({
           onKeyDown={handleKeyDown}
         >
           <m.div
-            className="panel flex max-h-[82dvh] w-full max-w-2xl flex-col overflow-hidden border border-border bg-card shadow-xl"
+            className="panel flex max-h-[82dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[6px] border border-hairline bg-card shadow-xl"
             initial={{ opacity: 0, scale: 0.98, y: -8 }}
             animate={{
               opacity: 1,
@@ -373,11 +373,10 @@ export function CommandPaletteModal({
               transition: { duration: DURATION.instant, ease: EASE_EXIT },
             }}
           >
-            {/* Search Input Header */}
-            <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-ring focus-within:ring-inset">
+            <div className="flex shrink-0 items-center gap-2.5 border-b border-hairline px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-ring focus-within:ring-inset">
               <Search
                 size={16}
-                strokeWidth={1.75}
+                strokeWidth={1.5}
                 className="shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
@@ -395,21 +394,20 @@ export function CommandPaletteModal({
                   type="button"
                   onClick={() => setQuery("")}
                   aria-label="Bersihkan kata kunci pencarian"
-                  className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[2px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[4px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <X size={14} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               )}
               <button
                 type="button"
                 onClick={onClose}
-                className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[2px] border border-border bg-background/60 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[4px] border border-input bg-background/60 px-2.5 text-[11px] font-semibold text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 ESC
               </button>
             </div>
 
-            {/* Results Body */}
             <div className="card-scroll flex-1 min-h-0 overflow-y-auto p-3 space-y-4">
               {items.length === 0 ? (
                 <div className="py-8 text-center num text-xs text-muted-foreground">
@@ -433,15 +431,15 @@ export function CommandPaletteModal({
                               onClick={item.onSelect}
                               onMouseEnter={() => setActiveIndex(globalIdx)}
                               className={cn(
-                                "relative flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-[2px] border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                "relative flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-[4px] border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 isFocused
                                   ? "border-transparent text-foreground"
-                                  : "border-transparent bg-background/40 text-muted-foreground hover:border-border hover:text-foreground",
+                                  : "border-transparent bg-background/40 text-muted-foreground hover:border-input hover:text-foreground",
                               )}
                             >
                               {isFocused && <FocusHighlight />}
                               <div className="relative min-w-0">
-                                <div className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-wider text-foreground">
+                                <div className="flex items-center gap-2 font-display text-xs font-semibold text-foreground">
                                   <Led tone={item.tone ?? "emerald"} />
                                   <span className="truncate">{item.title}</span>
                                 </div>
@@ -452,7 +450,7 @@ export function CommandPaletteModal({
                               {item.badge && (
                                 <span
                                   className={cn(
-                                    "relative num shrink-0 rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold",
+                                    "relative num shrink-0 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
                                     item.tone === "crimson"
                                       ? "border-crimson/50 bg-crimson/15 text-crimson"
                                       : item.tone === "amber"
@@ -486,10 +484,10 @@ export function CommandPaletteModal({
                               onClick={item.onSelect}
                               onMouseEnter={() => setActiveIndex(globalIdx)}
                               className={cn(
-                                "relative flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-[2px] border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                "relative flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-[4px] border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 isFocused
                                   ? "border-transparent text-foreground"
-                                  : "border-transparent bg-background/40 text-muted-foreground hover:border-border hover:text-foreground",
+                                  : "border-transparent bg-background/40 text-muted-foreground hover:border-input hover:text-foreground",
                               )}
                             >
                               {isFocused && <FocusHighlight />}
@@ -543,7 +541,7 @@ export function CommandPaletteModal({
                                 </div>
                               </div>
                               {item.badge && (
-                                <span className="relative num shrink-0 rounded-[2px] border border-border bg-secondary px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                                <span className="relative num shrink-0 rounded-[4px] border border-hairline bg-secondary px-2 py-0.5 text-[11px] font-semibold text-foreground">
                                   {item.badge}
                                 </span>
                               )}
@@ -557,8 +555,7 @@ export function CommandPaletteModal({
               )}
             </div>
 
-            {/* Footer Shortcuts Legend */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-background/70 px-3.5 py-2 num text-[11px] text-muted-foreground">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-hairline bg-background/70 px-3.5 py-2 num text-[11px] text-muted-foreground">
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1">
                   <Command size={12} className="text-muted-foreground" aria-hidden="true" />
@@ -582,7 +579,7 @@ function FocusHighlight() {
     <m.span
       layoutId="palette-focus-highlight"
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 rounded-[2px] border border-foreground/50 bg-foreground/10"
+      className="pointer-events-none absolute inset-0 rounded-[4px] border border-foreground/50 bg-foreground/10"
       transition={{ duration: DURATION.instant, ease: EASE_STANDARD }}
     />
   );

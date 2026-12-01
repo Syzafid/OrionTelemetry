@@ -28,6 +28,7 @@ import { DTC_LIBRARY, getUnitConnectionState, voltageHistory } from "@/data/mock
 import { GUIDE_SUBTAB_EVENT } from "@/data/webGuideSteps";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
+import { TECHNICIAN_TICKETING_LOCKED } from "@/lib/feature-flags";
 import { SPRING_GAUGE, prefersReducedMotion } from "@/lib/motion-tokens";
 import {
   buildDiagnosticsTrendSeries,
@@ -431,10 +432,10 @@ export function DiagnosticsModule() {
       {isLiveApi && (apiStatus === "FALLBACK_ERROR" || isOfflineSnapshot) && (
         <div
           role="alert"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-[2px] border border-amber/60 bg-amber/10 px-3 py-2 num text-xs text-amber"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-[4px] border border-amber/60 bg-amber/10 px-3 py-2 num text-xs text-amber"
         >
           <div className="flex items-center gap-2">
-            <WifiOff size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+            <WifiOff size={14} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
             <span>
               Koneksi Live API terganggu. Menampilkan snapshot terakhir (sinkron:{" "}
               {selected.last_seen ?? (lastSyncTime || "belum tercatat")}).
@@ -443,7 +444,7 @@ export function DiagnosticsModule() {
           <button
             type="button"
             onClick={pollNow}
-            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[2px] border border-amber/70 bg-amber/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-foreground hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-amber/70 bg-amber/15 px-3 py-1 text-[11px] font-semibold text-foreground hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Muat Ulang API
           </button>
@@ -453,7 +454,7 @@ export function DiagnosticsModule() {
       {/* Target Unit Command & Context Strip (shrink-0) */}
       <div
         data-guide-target="m04-toolbar"
-        className="flex shrink-0 flex-col gap-2 rounded-[2px] border border-border bg-card/80 px-3 py-2"
+        className="flex shrink-0 flex-col gap-2 rounded-[4px] border border-hairline bg-card/80 px-3 py-2"
       >
         <h1 className="sr-only">Diagnostik OBD-II &amp; Powertrain Stock Yard</h1>
         <div className="flex flex-wrap items-center gap-2">
@@ -462,7 +463,7 @@ export function DiagnosticsModule() {
             <div className="relative w-full sm:w-52 shrink-0">
               <Search
                 size={13}
-                strokeWidth={1.75}
+                strokeWidth={1.5}
                 className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
@@ -472,16 +473,16 @@ export function DiagnosticsModule() {
                 onChange={(e) => setNodeFilter(e.target.value)}
                 placeholder="Cari Bay / Model / DTC..."
                 aria-label="Cari unit diagnostik OBD-II"
-                className="min-h-[44px] w-full rounded-[2px] border border-border bg-background pl-8 pr-11 py-1.5 num text-[11px] text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-[44px] w-full rounded-[4px] border border-input bg-background pl-8 pr-11 py-1.5 num text-[11px] text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               {nodeFilter && (
                 <button
                   type="button"
                   onClick={() => setNodeFilter("")}
                   aria-label="Hapus pencarian unit"
-                  className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] cursor-pointer items-center justify-center rounded-[2px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] cursor-pointer items-center justify-center rounded-[4px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <X size={14} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -499,20 +500,20 @@ export function DiagnosticsModule() {
                     aria-pressed={isSelected}
                     onClick={() => selectUnit(u.unit_id)}
                     className={cn(
-                      "num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 py-1.5 text-[11px] uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                      "num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                       isSelected
                         ? uCrit
                           ? "border-crimson bg-crimson/15 font-semibold text-crimson"
                           : "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
                         : uCrit
                           ? "border-crimson/50 bg-crimson/5 text-crimson hover:bg-crimson/10"
-                          : "border-border bg-card text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                          : "border-input bg-card text-muted-foreground hover:border-muted-foreground hover:text-foreground",
                     )}
                   >
                     <span>
                       {u.bay} ({u.model})
                     </span>
-                    {uCrit && <span className="font-bold">[{u.telemetry.dtc}]</span>}
+                    {uCrit && <span className="font-semibold">[{u.telemetry.dtc}]</span>}
                   </button>
                 );
               })
@@ -522,7 +523,7 @@ export function DiagnosticsModule() {
                 <button
                   type="button"
                   onClick={() => setNodeFilter("")}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[2px] border border-border bg-secondary/50 px-2.5 py-1 text-[11px] font-semibold uppercase text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Reset Filter
                 </button>
@@ -535,9 +536,9 @@ export function DiagnosticsModule() {
               type="button"
               onClick={pollNow}
               title="Sinkronisasi data terbaru dari server sekarang"
-              className="num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-background px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-background px-3 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
+              <RefreshCw size={13} strokeWidth={1.5} aria-hidden="true" />
               <span>Segarkan Data ({lastSyncTime ?? "--"})</span>
             </button>
           )}
@@ -546,7 +547,7 @@ export function DiagnosticsModule() {
         {/* Unit Specification & Action Shortcuts Row */}
         <div
           data-guide-target="m04-sim-controls"
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 num text-[11px]"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/60 pt-2 num text-[11px]"
         >
           <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
             <span className="font-semibold text-foreground">
@@ -557,10 +558,10 @@ export function DiagnosticsModule() {
             <span className="text-border">|</span>
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold uppercase",
+                "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
                 conn.isOnline
                   ? "border-emerald/50 bg-emerald/15 text-emerald"
-                  : "border-border bg-secondary/80 text-foreground",
+                  : "border-hairline bg-secondary/80 text-foreground",
               )}
             >
               <Led tone={conn.isOnline ? "emerald" : "dim"} />
@@ -587,21 +588,19 @@ export function DiagnosticsModule() {
 
           <div className="flex flex-wrap items-center gap-1.5">
             {!isLiveApi && (
-              <div className="flex flex-wrap items-center gap-1.5 border-r border-border/70 pr-2 mr-0.5">
-                <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                  Mode Simulasi:
-                </span>
+              <div className="flex flex-wrap items-center gap-1.5 border-r border-hairline/70 pr-2 mr-0.5">
+                <span className="text-[11px] text-muted-foreground">Mode Simulasi:</span>
                 <button
                   type="button"
                   onClick={() => simulate(sleeping ? "WARMUP" : "STANDBY")}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[2px] border border-border bg-secondary/40 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/40 px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {sleeping ? "Simulasikan Mesin ON" : "Matikan Mesin (OFF)"}
                 </button>
                 <button
                   type="button"
                   onClick={() => injectDtc(selected.unit_id, "P0133")}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[2px] border border-crimson/50 bg-crimson/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-crimson hover:bg-crimson/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-crimson/50 bg-crimson/10 px-2.5 py-1 text-[11px] font-semibold text-crimson hover:bg-crimson/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Simulasi DTC P0133
                 </button>
@@ -609,7 +608,7 @@ export function DiagnosticsModule() {
                   <button
                     type="button"
                     onClick={() => injectDtc(selected.unit_id, null)}
-                    className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[2px] border border-emerald/50 bg-emerald/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-emerald/50 bg-emerald/10 px-2.5 py-1 text-[11px] font-semibold text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Pulihkan Nominal
                   </button>
@@ -621,17 +620,19 @@ export function DiagnosticsModule() {
               <button
                 type="button"
                 onClick={() => setActiveModule("02")}
-                className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[2px] border border-crimson/60 bg-crimson/15 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-crimson hover:bg-crimson/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[4px] border border-crimson/60 bg-crimson/15 px-2.5 py-1 text-[11px] font-semibold text-crimson hover:bg-crimson/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Wrench size={12} strokeWidth={1.75} aria-hidden="true" />
-                <span>Buka Tiket Armada (02)</span>
+                <Wrench size={12} strokeWidth={1.5} aria-hidden="true" />
+                <span>
+                  {TECHNICIAN_TICKETING_LOCKED ? "Monitor Armada (02)" : "Buka Tiket Armada (02)"}
+                </span>
               </button>
             )}
             {isBatLow && (
               <button
                 type="button"
                 onClick={() => setActiveModule("03")}
-                className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[2px] border border-amber/60 bg-amber/15 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[4px] border border-amber/60 bg-amber/15 px-2.5 py-1 text-[11px] font-semibold text-amber hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span>Antrean Pemanasan (03)</span>
               </button>
@@ -639,7 +640,7 @@ export function DiagnosticsModule() {
             <button
               type="button"
               onClick={() => setActiveModule("06")}
-              className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[2px] border border-border bg-card px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>Kalibrasi &amp; Config (06)</span>
             </button>
@@ -650,7 +651,7 @@ export function DiagnosticsModule() {
       {/* Sub-Menu Navigation Bar (Accessible Segmented Control: role="tablist") */}
       <div
         data-guide-target="m04-subtabs"
-        className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-border bg-card/90 px-3 py-2"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-[4px] border border-hairline bg-card/90 px-3 py-2"
       >
         <div
           role="tablist"
@@ -681,10 +682,10 @@ export function DiagnosticsModule() {
                 onClick={() => setActiveSubTab(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
                 className={cn(
-                  "flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[2px] border px-3 py-1.5 font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                  "flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[4px] border px-3 py-1.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                   isActive
                     ? "border-foreground bg-foreground/10 text-foreground"
-                    : "border-border bg-secondary/40 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
+                    : "border-input bg-secondary/40 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
                 )}
               >
                 {tab.id === "POWERTRAIN" && (
@@ -724,7 +725,7 @@ export function DiagnosticsModule() {
           <span className="hidden sm:inline">Status Aliran ECU:</span>
           <span
             className={cn(
-              "font-semibold uppercase flex items-center gap-1.5",
+              "font-semibold flex items-center gap-1.5",
               !conn.isOnline
                 ? "text-muted-foreground"
                 : sleeping
@@ -738,7 +739,6 @@ export function DiagnosticsModule() {
         </div>
       </div>
 
-      {/* SUB-TAB 01: POWERTRAIN & INSTRUMENTS */}
       {activeSubTab === "POWERTRAIN" && (
         <div
           id="diag-panel-POWERTRAIN"
@@ -793,7 +793,7 @@ export function DiagnosticsModule() {
               className="lg:col-span-2 xl:col-span-1"
             >
               {!trendSeries.hasEngineActivity ? (
-                <div className="flex h-[200px] sm:h-[220px] flex-col items-center justify-center rounded-[2px] border border-dashed border-border/80 bg-background/40 p-4 text-center">
+                <div className="flex h-[200px] sm:h-[220px] flex-col items-center justify-center rounded-[4px] border border-dashed border-hairline/80 bg-background/40 p-4 text-center">
                   <Activity
                     size={20}
                     strokeWidth={1.5}
@@ -811,7 +811,7 @@ export function DiagnosticsModule() {
                   <button
                     type="button"
                     onClick={() => setActiveModule("03")}
-                    className="mt-3 min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[2px] border border-border bg-secondary/50 px-3 py-1 num text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="mt-3 min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1 num text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Menuju Antrean Pemanasan (03)
                   </button>
@@ -896,7 +896,7 @@ export function DiagnosticsModule() {
             right={
               <span
                 className={cn(
-                  "num text-[11px] font-semibold uppercase",
+                  "num text-[11px] font-semibold",
                   sleeping ? "text-muted-foreground" : "text-emerald",
                 )}
               >
@@ -909,20 +909,20 @@ export function DiagnosticsModule() {
               {powertrainMetrics.map((m) => (
                 <div
                   key={m.pid}
-                  className="rounded-[2px] border border-border bg-card/60 p-4 flex flex-col justify-between hover:border-foreground/30 transition-colors min-h-[120px]"
+                  className="rounded-[4px] border border-hairline bg-card/60 p-4 flex flex-col justify-between hover:border-foreground/30 transition-colors min-h-[120px]"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="label-hmi text-xs text-foreground font-semibold tracking-wider">
+                    <span className="label-hmi text-xs text-foreground font-semibold">
                       {m.label}
                     </span>
-                    <span className="num shrink-0 rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                    <span className="num shrink-0 rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                       PID {m.pid}
                     </span>
                   </div>
                   <div className="mt-3">
                     <div
                       className={cn(
-                        "num text-2xl sm:text-3xl font-bold leading-none tracking-tight",
+                        "num text-2xl sm:text-3xl font-semibold leading-none tracking-tight",
                         sleeping ? "text-muted-foreground" : "text-foreground",
                       )}
                     >
@@ -934,9 +934,9 @@ export function DiagnosticsModule() {
                       )}
                     </div>
                     {typeof m.barPct === "number" && (
-                      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-[2px] bg-muted/70">
+                      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-[4px] bg-muted/70">
                         <div
-                          className={cn("h-full transition-all duration-300", m.barTone)}
+                          className={cn("h-full transition-[width] duration-300", m.barTone)}
                           style={{ width: `${m.barPct}%` }}
                         />
                       </div>
@@ -950,22 +950,21 @@ export function DiagnosticsModule() {
         </div>
       )}
 
-      {/* SUB-TAB 02: EMISSIONS, FUEL & DTC */}
       {activeSubTab === "EMISSIONS" && (
         <div
           id="diag-panel-EMISSIONS"
           data-guide-target="m04-dtc"
           role="tabpanel"
           aria-labelledby="diag-tab-EMISSIONS"
-          className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1.1fr_1.35fr]"
+          className="grid min-h-0 flex-1 gap-3 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.35fr)]"
         >
           {/* Left Column: Read-Only DTC Fault Monitor (Mode 03 / Mode 07 honesty) */}
           <Panel
             title="Monitor Kode Kerusakan DTC (Mode 03 Read-Only)"
             code="03/07"
             right={
-              <span className="num inline-flex items-center gap-1 rounded-[2px] border border-border bg-secondary/50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                <Lock size={10} strokeWidth={2} aria-hidden="true" />
+              <span className="num inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-secondary/50 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                <Lock size={10} strokeWidth={1.5} aria-hidden="true" />
                 Read-Only ECU
               </span>
             }
@@ -974,7 +973,7 @@ export function DiagnosticsModule() {
               {/* Primary DTC Status Box (Single authoritative MIL indicator) */}
               <div
                 className={cn(
-                  "rounded-[2px] border p-4",
+                  "rounded-[4px] border p-4",
                   hasDtc ? "border-crimson/60 bg-crimson/5" : "border-emerald/40 bg-emerald/5",
                 )}
               >
@@ -983,20 +982,20 @@ export function DiagnosticsModule() {
                     {hasDtc ? (
                       <AlertTriangle
                         className="h-6 w-6 shrink-0 text-crimson"
-                        strokeWidth={1.75}
+                        strokeWidth={1.5}
                         aria-hidden="true"
                       />
                     ) : (
                       <ShieldCheck
                         className="h-6 w-6 shrink-0 text-emerald"
-                        strokeWidth={1.75}
+                        strokeWidth={1.5}
                         aria-hidden="true"
                       />
                     )}
                     <div>
                       <div
                         className={cn(
-                          "num text-lg sm:text-xl font-bold tracking-tight",
+                          "num text-lg sm:text-xl font-semibold tracking-tight",
                           hasDtc ? "text-crimson" : "text-emerald",
                         )}
                       >
@@ -1009,7 +1008,7 @@ export function DiagnosticsModule() {
                   </div>
                   <span
                     className={cn(
-                      "num rounded-[2px] border px-2.5 py-1 text-xs font-bold uppercase tracking-wider",
+                      "num rounded-[4px] border px-2.5 py-1 text-xs font-semibold",
                       milActive
                         ? "border-crimson/60 bg-crimson/15 text-crimson"
                         : "border-emerald/40 bg-emerald/10 text-emerald",
@@ -1020,13 +1019,13 @@ export function DiagnosticsModule() {
                 </div>
 
                 {dtc ? (
-                  <div className="mt-4 space-y-2.5 border-t border-border/70 pt-3">
-                    <div className="font-display text-sm font-semibold uppercase tracking-wider text-foreground">
+                  <div className="mt-4 space-y-2.5 border-t border-hairline/70 pt-3">
+                    <div className="font-display text-sm font-semibold text-foreground">
                       {dtc.title}
                     </div>
                     <div className="label-hmi text-xs text-muted-foreground">{dtc.system}</div>
                     <p className="num text-xs leading-relaxed text-foreground/90">{dtc.detail}</p>
-                    <div className="rounded-[2px] border border-border/70 bg-background/50 p-3">
+                    <div className="rounded-[4px] border border-hairline/70 bg-background/50 p-3">
                       <div className="label-hmi text-[11px] text-foreground mb-1.5">
                         Langkah Inspeksi SOP Teknisi
                       </div>
@@ -1056,12 +1055,12 @@ export function DiagnosticsModule() {
               </div>
 
               {/* Honest Mode 07 Pending Codes Status (not yet polled in v1.6.0 firmware) */}
-              <div className="rounded-[2px] border border-border bg-background/50 p-3.5 space-y-1.5">
+              <div className="rounded-[4px] border border-hairline bg-background/50 p-3.5 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Mode 07: Pending Diagnostic Trouble Codes
                   </span>
-                  <span className="num rounded-[2px] border border-border bg-secondary/70 px-2 py-0.5 text-[11px] font-semibold uppercase text-muted-foreground">
+                  <span className="num rounded-[4px] border border-hairline bg-secondary/70 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                     Belum Dipoling (FW v1.6.0)
                   </span>
                 </div>
@@ -1073,10 +1072,10 @@ export function DiagnosticsModule() {
               </div>
 
               {/* Strict ECU Write Lock Notice */}
-              <div className="flex items-start gap-3 rounded-[2px] border border-border bg-secondary/30 p-3.5 num text-xs text-muted-foreground">
+              <div className="flex items-start gap-3 rounded-[4px] border border-hairline bg-secondary/30 p-3.5 num text-xs text-muted-foreground">
                 <Lock
                   size={15}
-                  strokeWidth={1.75}
+                  strokeWidth={1.5}
                   className="mt-0.5 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
@@ -1106,10 +1105,10 @@ export function DiagnosticsModule() {
           >
             <div className="space-y-4">
               {/* Fuel Tank Level (PID 012F) with honest CAN Off standby masking & OEM model tank capacity */}
-              <div className="rounded-[2px] border border-border bg-card/60 p-4">
+              <div className="rounded-[4px] border border-hairline bg-card/60 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="label-hmi text-xs text-foreground font-semibold tracking-wider">
+                    <div className="label-hmi text-xs text-foreground font-semibold">
                       Level Tangki Bahan Bakar ({selected.model})
                     </div>
                     <div className="num text-[11px] text-muted-foreground mt-0.5">
@@ -1119,7 +1118,7 @@ export function DiagnosticsModule() {
                   </div>
                   <div
                     className={cn(
-                      "num text-2xl sm:text-3xl font-bold tracking-tight",
+                      "num text-2xl sm:text-3xl font-semibold tracking-tight",
                       sleeping
                         ? "text-muted-foreground"
                         : fuelPct > 0 && fuelPct < 20
@@ -1128,7 +1127,7 @@ export function DiagnosticsModule() {
                     )}
                   >
                     {sleeping ? (
-                      <span className="text-xl uppercase">STANDBY (CAN Off)</span>
+                      <span className="text-xl ">STANDBY (CAN Off)</span>
                     ) : (
                       <>
                         {fuelPct.toFixed(1)}{" "}
@@ -1137,10 +1136,10 @@ export function DiagnosticsModule() {
                     )}
                   </div>
                 </div>
-                <div className="mt-3.5 h-3 w-full overflow-hidden rounded-[2px] bg-muted/80">
+                <div className="mt-3.5 h-3 w-full overflow-hidden rounded-[4px] bg-muted/80">
                   <div
                     className={cn(
-                      "h-full transition-all duration-300",
+                      "h-full transition-[width] duration-300",
                       sleeping
                         ? "bg-muted-foreground/30"
                         : fuelPct < 20
@@ -1169,13 +1168,13 @@ export function DiagnosticsModule() {
 
               {/* 4 Distinct Emission & Injection Cards */}
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                <div className="rounded-[2px] border border-border bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
+                <div className="rounded-[4px] border border-hairline bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
                   <div>
                     <div className="flex items-center justify-between gap-1">
                       <span className="label-hmi text-xs text-foreground font-semibold">
                         Konsumsi BBM (Rate)
                       </span>
-                      <span className="num rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                         PID 015E
                       </span>
                     </div>
@@ -1186,7 +1185,7 @@ export function DiagnosticsModule() {
                   <div className="mt-3">
                     <div
                       className={cn(
-                        "num text-2xl sm:text-3xl font-bold",
+                        "num text-2xl sm:text-3xl font-semibold",
                         sleeping ? "text-muted-foreground" : "text-foreground",
                       )}
                     >
@@ -1201,13 +1200,13 @@ export function DiagnosticsModule() {
                   </div>
                 </div>
 
-                <div className="rounded-[2px] border border-border bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
+                <div className="rounded-[4px] border border-hairline bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
                   <div>
                     <div className="flex items-center justify-between gap-1">
                       <span className="label-hmi text-xs text-foreground font-semibold">
                         Sensor O2 (Bank 1)
                       </span>
-                      <span className="num rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                         PID 0114
                       </span>
                     </div>
@@ -1218,7 +1217,7 @@ export function DiagnosticsModule() {
                   <div className="mt-3">
                     <div
                       className={cn(
-                        "num text-2xl sm:text-3xl font-bold",
+                        "num text-2xl sm:text-3xl font-semibold",
                         sleeping ? "text-muted-foreground" : "text-foreground",
                       )}
                     >
@@ -1233,13 +1232,13 @@ export function DiagnosticsModule() {
                   </div>
                 </div>
 
-                <div className="rounded-[2px] border border-border bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
+                <div className="rounded-[4px] border border-hairline bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
                   <div>
                     <div className="flex items-center justify-between gap-1">
                       <span className="label-hmi text-xs text-foreground font-semibold">
                         Short-Term Fuel Trim
                       </span>
-                      <span className="num rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                         PID 0106
                       </span>
                     </div>
@@ -1250,7 +1249,7 @@ export function DiagnosticsModule() {
                   <div className="mt-3">
                     <div
                       className={cn(
-                        "num text-2xl sm:text-3xl font-bold",
+                        "num text-2xl sm:text-3xl font-semibold",
                         sleeping
                           ? "text-muted-foreground"
                           : Math.abs(stftPct) > 10
@@ -1269,13 +1268,13 @@ export function DiagnosticsModule() {
                   </div>
                 </div>
 
-                <div className="rounded-[2px] border border-border bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
+                <div className="rounded-[4px] border border-hairline bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
                   <div>
                     <div className="flex items-center justify-between gap-1">
                       <span className="label-hmi text-xs text-foreground font-semibold">
                         Status Campuran BBM
                       </span>
-                      <span className="num rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                         O2 + STFT
                       </span>
                     </div>
@@ -1286,7 +1285,7 @@ export function DiagnosticsModule() {
                   <div className="mt-3">
                     <div
                       className={cn(
-                        "num text-lg sm:text-xl font-bold uppercase",
+                        "num text-lg sm:text-xl font-semibold",
                         mixtureTone === "emerald"
                           ? "text-emerald"
                           : mixtureTone === "amber"
@@ -1305,7 +1304,6 @@ export function DiagnosticsModule() {
         </div>
       )}
 
-      {/* SUB-TAB 03: ELECTRICAL, ECU VOLTAGE & CAN PINOUT */}
       {activeSubTab === "ELECTRICAL" && (
         <div
           id="diag-panel-ELECTRICAL"
@@ -1315,14 +1313,14 @@ export function DiagnosticsModule() {
           className="flex flex-col gap-3 flex-1 min-h-0"
         >
           {/* Top Row: 4 Electrical Parameter Cards */}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4 shrink-0">
-            <div className="rounded-[2px] border border-border bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 shrink-0">
+            <div className="rounded-[4px] border border-hairline bg-card/60 p-3.5 lg:p-4 flex flex-col justify-between min-h-[104px] lg:min-h-[96px]">
               <div>
                 <div className="flex items-center justify-between gap-1">
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Voltase Modul ECU
                   </span>
-                  <span className="num rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                     PID 0142
                   </span>
                 </div>
@@ -1333,7 +1331,7 @@ export function DiagnosticsModule() {
               <div className="mt-3">
                 <div
                   className={cn(
-                    "num text-2xl sm:text-3xl font-bold",
+                    "num text-2xl sm:text-3xl font-semibold",
                     sleeping || ecuV <= 0 ? "text-muted-foreground" : "text-foreground",
                   )}
                 >
@@ -1345,13 +1343,13 @@ export function DiagnosticsModule() {
               </div>
             </div>
 
-            <div className="rounded-[2px] border border-border bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
+            <div className="rounded-[4px] border border-hairline bg-card/60 p-3.5 lg:p-4 flex flex-col justify-between min-h-[104px] lg:min-h-[96px]">
               <div>
                 <div className="flex items-center justify-between gap-1">
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Jarak Sejak Reset DTC
                   </span>
-                  <span className="num rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                     PID 0131
                   </span>
                 </div>
@@ -1362,7 +1360,7 @@ export function DiagnosticsModule() {
               <div className="mt-3">
                 <div
                   className={cn(
-                    "num text-2xl sm:text-3xl font-bold",
+                    "num text-2xl sm:text-3xl font-semibold",
                     sleeping ? "text-muted-foreground" : "text-foreground",
                   )}
                 >
@@ -1377,7 +1375,7 @@ export function DiagnosticsModule() {
               </div>
             </div>
 
-            <div className="rounded-[2px] border border-border bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
+            <div className="rounded-[4px] border border-hairline bg-card/60 p-3.5 lg:p-4 flex flex-col justify-between min-h-[104px] lg:min-h-[96px]">
               <div>
                 <div className="flex items-center justify-between gap-1">
                   <span className="label-hmi text-xs text-foreground font-semibold">
@@ -1396,7 +1394,7 @@ export function DiagnosticsModule() {
               <div className="mt-3 flex items-baseline justify-between">
                 <div
                   className={cn(
-                    "num text-2xl sm:text-3xl font-bold",
+                    "num text-2xl sm:text-3xl font-semibold",
                     isBatCrit ? "text-crimson" : t.v_bat < 12.3 ? "text-amber" : "text-emerald",
                   )}
                 >
@@ -1407,13 +1405,13 @@ export function DiagnosticsModule() {
               </div>
             </div>
 
-            <div className="rounded-[2px] border border-border bg-card/60 p-4 flex flex-col justify-between min-h-[120px]">
+            <div className="rounded-[4px] border border-hairline bg-card/60 p-3.5 lg:p-4 flex flex-col justify-between min-h-[104px] lg:min-h-[96px]">
               <div>
                 <div className="flex items-center justify-between gap-1">
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Kompensasi Suhu 25°C
                   </span>
-                  <span className="num rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                     RTC DS3231
                   </span>
                 </div>
@@ -1422,7 +1420,7 @@ export function DiagnosticsModule() {
                 </div>
               </div>
               <div className="mt-3">
-                <div className="num text-2xl sm:text-3xl font-bold text-foreground">
+                <div className="num text-2xl sm:text-3xl font-semibold text-foreground">
                   {thermalPred.compensatedV25.toFixed(2)}V
                   <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                     ({thermalPred.tempCompensatedSocPct}% SoC)
@@ -1440,7 +1438,7 @@ export function DiagnosticsModule() {
               <div className="flex items-center gap-2 num text-[11px] text-muted-foreground">
                 <span
                   className={cn(
-                    "font-semibold uppercase",
+                    "font-semibold",
                     t.can_ok === false ? "text-crimson" : "text-emerald",
                   )}
                 >
@@ -1456,18 +1454,17 @@ export function DiagnosticsModule() {
             }
             className="flex-1 min-h-0"
           >
-            {/* Mobile Card Stack (< md): eliminates horizontal scroll leak */}
             <div className="space-y-2.5 md:hidden">
               {wiringRows.map((w) => (
                 <div
                   key={w.id}
-                  className="rounded-[2px] border border-border bg-card/60 p-3 space-y-1.5 num text-xs"
+                  className="rounded-[4px] border border-hairline bg-card/60 p-3 space-y-1.5 num text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-foreground">{w.wire}</span>
+                    <span className="font-medium text-foreground">{w.wire}</span>
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider",
+                        "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
                         w.liveStatus === "FAULT"
                           ? "border-crimson/50 bg-crimson/10 text-crimson"
                           : w.liveStatus === "WARN"
@@ -1488,7 +1485,7 @@ export function DiagnosticsModule() {
                     </span>
                   </div>
                   <div className="text-[11px] text-muted-foreground">{w.path}</div>
-                  <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-1.5">
+                  <div className="flex items-center justify-between gap-2 border-t border-hairline/50 pt-1.5">
                     <span className="text-[11px] text-muted-foreground">{w.signal}</span>
                     <span className="font-semibold text-foreground">{w.liveReading}</span>
                   </div>
@@ -1496,11 +1493,10 @@ export function DiagnosticsModule() {
               ))}
             </div>
 
-            {/* Desktop & Tablet Table (>= md) */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full border-collapse text-left num text-xs">
                 <thead>
-                  <tr className="border-b border-border bg-secondary/50 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr className="border-b border-hairline bg-secondary/50 text-[11px] text-muted-foreground">
                     <th className="py-2.5 px-3 font-medium">Jalur Kabel</th>
                     <th className="py-2.5 px-3 font-medium">Pinout &amp; Rangkaian</th>
                     <th className="py-2.5 px-3 font-medium">Fungsi Sinyal</th>
@@ -1508,7 +1504,7 @@ export function DiagnosticsModule() {
                     <th className="py-2.5 px-3 text-right font-medium">Status Sirkuit</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-hairline">
                   {wiringRows.map((w) => {
                     const badgeTone =
                       w.liveStatus === "FAULT"
@@ -1521,7 +1517,7 @@ export function DiagnosticsModule() {
 
                     return (
                       <tr key={w.id} className="hover:bg-secondary/20 transition-colors">
-                        <td className="py-3 px-3 font-bold text-foreground whitespace-nowrap">
+                        <td className="py-3 px-3 font-medium text-foreground whitespace-nowrap">
                           {w.wire}
                         </td>
                         <td className="py-3 px-3 text-foreground/90 font-medium">{w.path}</td>
@@ -1531,7 +1527,7 @@ export function DiagnosticsModule() {
                         <td className="py-3 px-3">
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-foreground">{w.liveReading}</span>
-                            <span className="rounded-[2px] border border-border bg-secondary/50 px-1.5 py-0.5 text-[11px] uppercase text-muted-foreground">
+                            <span className="rounded-[4px] border border-hairline bg-secondary/50 px-1.5 py-0.5 text-[11px] text-muted-foreground">
                               {w.sourceKind === "SENSOR" ? "Sensor" : "Referensi"}
                             </span>
                           </div>
@@ -1539,14 +1535,14 @@ export function DiagnosticsModule() {
                         <td className="py-3 px-3 text-right whitespace-nowrap">
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider",
+                              "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
                               badgeTone === "emerald"
                                 ? "border-emerald/50 bg-emerald/10 text-emerald"
                                 : badgeTone === "crimson"
                                   ? "border-crimson/50 bg-crimson/10 text-crimson"
                                   : badgeTone === "amber"
                                     ? "border-amber/50 bg-amber/10 text-amber"
-                                    : "border-border bg-secondary/50 text-foreground",
+                                    : "border-hairline bg-secondary/50 text-foreground",
                             )}
                           >
                             <Led tone={badgeTone} />

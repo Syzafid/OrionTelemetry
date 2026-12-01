@@ -1,6 +1,5 @@
 import { lazy, Suspense } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Minimize2, Maximize2 } from "lucide-react";
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import * as m from "motion/react-m";
 import { DURATION, EASE_EXIT, EASE_STANDARD } from "@/lib/motion-tokens";
@@ -14,8 +13,6 @@ import {
 import { TelemetryProvider, useTelemetry } from "@/context/TelemetryContext";
 import { TopNav } from "@/components/hmi/TopNav";
 import { ShowroomModule } from "@/components/hmi/ShowroomModule";
-import { useFullscreen } from "@/hooks/useFullscreen";
-import { Button } from "@/components/ui/button";
 
 const FleetModule = lazy(loadFleetModule);
 const WarmupQueueModule = lazy(loadWarmupQueueModule);
@@ -67,7 +64,7 @@ function Workspace() {
         <div
           role="status"
           aria-live="polite"
-          className="mb-3 flex shrink-0 items-center justify-between gap-2 rounded-[2px] border border-amber/50 bg-amber/10 px-3 py-2 num text-xs text-amber"
+          className="mb-3 flex shrink-0 items-center justify-between gap-2 rounded-[4px] border border-amber/50 bg-amber/10 px-3 py-2 num text-xs text-amber"
         >
           <span>Menghubungkan ke server Live API (MySQL)... Mengambil data terbaru.</span>
         </div>
@@ -116,33 +113,6 @@ function Workspace() {
   );
 }
 
-function FullscreenToggle() {
-  const { isFullscreen, isSupported, enter, exit } = useFullscreen();
-
-  if (!isSupported) return null;
-
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      id="fullscreen-toggle"
-      type="button"
-      onClick={isFullscreen ? exit : enter}
-      title={isFullscreen ? "Keluar layar penuh" : "Masuk layar penuh"}
-      aria-label={isFullscreen ? "Keluar layar penuh" : "Masuk layar penuh"}
-      className="fixed right-3 top-2.5 z-[9999] flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[2px]
-                 border border-border bg-carbon text-muted-foreground
-                 transition-colors duration-200 hover:border-foreground/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {isFullscreen ? (
-        <Minimize2 size={16} strokeWidth={1.5} aria-hidden="true" />
-      ) : (
-        <Maximize2 size={16} strokeWidth={1.5} aria-hidden="true" />
-      )}
-    </Button>
-  );
-}
-
 function Index() {
   return (
     <TelemetryProvider>
@@ -151,7 +121,6 @@ function Index() {
           <div className="dashboard-shell flex min-h-screen flex-col bg-background lg:h-dvh lg:overflow-hidden">
             <TopNav />
             <Workspace />
-            <FullscreenToggle />
           </div>
         </LazyMotion>
       </MotionConfig>

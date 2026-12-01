@@ -241,32 +241,27 @@ describe("Menu 06 ConfigModule (ARIA Tabs, Onboarding, NVS/OLS, Tickets & Naviga
       expect(screen.getByText(/Kalibrasi ADC \(m=0\.0047/i)).toBeInTheDocument();
     });
 
-    // Sub-Tab 03: Ticket handover & full audit message visibility + cross-nav to Menu 04 & 05
+    // Sub-Tab 03: Ticket panel is locked while calibration audit visibility + cross-nav remain active
     fireEvent.click(screen.getByRole("tab", { name: /03\. Tiket Penanganan/i }));
+    expect(screen.getByText(/^Fitur Tiket Teknisi Dikunci Sementara$/)).toBeInTheDocument();
+
     const assigneeInput = screen.getByLabelText("Nama Teknisi Bertugas") as HTMLInputElement;
     expect(assigneeInput.value).toBe("");
-
-    fireEvent.change(assigneeInput, { target: { value: "Budi Santoso" } });
-    fireEvent.change(screen.getByLabelText("Catatan Handover Shift"), {
-      target: { value: "Siap pengisian ulang AC charger." },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Klaim Dikerjakan" }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Status tiket MITSUBISHI-STOCK-01 diperbarui menjadi DIKERJAKAN/i),
-      ).toBeInTheDocument();
-    });
+    expect(assigneeInput).toBeDisabled();
+    expect(screen.getByLabelText("Catatan Handover Shift")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Buka Tiket" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Klaim Dikerjakan" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Selesaikan Tiket" })).toBeDisabled();
 
     const auditTable = screen.getByRole("table");
-    expect(within(auditTable).getByText(/Budi Santoso/i)).toBeInTheDocument();
+    expect(within(auditTable).getByText(/0\.0047/i)).toBeInTheDocument();
 
     // Filter audit severity + reset
     fireEvent.change(screen.getByLabelText("Cari log audit sistem"), {
       target: { value: "PESAN-TIDAK-ADA" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Reset Filter Audit" }));
-    expect(within(screen.getByRole("table")).getByText(/Budi Santoso/i)).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText(/0\.0047/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Diagnostik OBD \(04\)/i }));
     expect(screen.getByTestId("telemetry-bridge")).toHaveAttribute("data-module", "04");

@@ -7,6 +7,7 @@ import {
   History,
   Link2,
   Link2Off,
+  Lock,
   RefreshCw,
   Search,
   Sliders,
@@ -33,6 +34,7 @@ import {
   type PcbVersionKey,
 } from "@/lib/config-validation";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
+import { TECHNICIAN_TICKETING_LOCKED, TICKETING_LOCK_REASON } from "@/lib/feature-flags";
 import { cn } from "@/lib/utils";
 import { Led, Panel, fmtV } from "./primitives";
 
@@ -45,7 +47,7 @@ const SUB_TABS: Array<{ id: ConfigSubTab; label: string }> = [
 ];
 
 const SEVERITY_BADGE: Record<AuditSeverity, string> = {
-  INFO: "border-border bg-secondary/60 text-muted-foreground",
+  INFO: "border-hairline bg-secondary/60 text-muted-foreground",
   WARN: "border-amber/40 bg-amber/10 text-amber",
   CRITICAL: "border-crimson/50 bg-crimson/15 text-crimson",
 };
@@ -473,6 +475,10 @@ export function ConfigModule() {
   };
 
   const handleTicketAction = async (status: TicketStatus) => {
+    if (TECHNICIAN_TICKETING_LOCKED) {
+      setTicketFeedback({ ok: false, text: TICKETING_LOCK_REASON });
+      return;
+    }
     setIsSavingTicket(true);
     setTicketFeedback(null);
     const res = await updateTicketStatus(
@@ -503,10 +509,10 @@ export function ConfigModule() {
         {(apiStatus === "FALLBACK_ERROR" || isOfflineSnapshot) && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2 num text-xs text-crimson"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-crimson/50 bg-crimson/10 px-3 py-2 num text-xs text-crimson"
           >
             <div className="flex items-center gap-2">
-              <WifiOff size={15} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+              <WifiOff size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
               <span>
                 Koneksi Live API terganggu. Menampilkan snapshot terakhir (sinkron:{" "}
                 {selected.last_seen ?? (lastSyncTime || "belum tercatat")}).
@@ -515,9 +521,9 @@ export function ConfigModule() {
             <button
               type="button"
               onClick={pollNow}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border border-crimson/60 bg-background/80 px-3 py-1.5 font-semibold uppercase tracking-wider text-crimson transition-colors hover:bg-crimson/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-crimson/60 bg-background/80 px-3 py-1.5 font-semibold text-crimson transition-colors hover:bg-crimson/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
+              <RefreshCw size={13} strokeWidth={1.5} aria-hidden="true" />
               <span>Segarkan Data</span>
             </button>
           </div>
@@ -550,10 +556,10 @@ export function ConfigModule() {
                     onClick={() => setActiveSubTab(tab.id)}
                     onKeyDown={(e) => handleTabKeyDown(e, idx)}
                     className={cn(
-                      "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[2px] border px-3 py-1.5 font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                      "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[4px] border px-3 py-1.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                       active
                         ? "border-foreground bg-foreground/10 text-foreground"
-                        : "border-border bg-secondary/40 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
+                        : "border-hairline bg-secondary/40 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
                     )}
                   >
                     {tab.id === "ONBOARDING" && (
@@ -592,7 +598,7 @@ export function ConfigModule() {
                 aria-label="Pilih target node konfigurasi"
                 value={selected.unit_id}
                 onChange={(e) => selectUnit(e.target.value)}
-                className="min-h-[44px] cursor-pointer rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="min-h-[44px] cursor-pointer rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 {units.map((u) => (
                   <option key={u.unit_id} value={u.unit_id}>
@@ -603,10 +609,10 @@ export function ConfigModule() {
 
               <span
                 className={cn(
-                  "inline-flex min-h-[32px] items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px] font-semibold uppercase",
+                  "inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] border px-2 py-1 text-[11px] font-semibold",
                   conn.isOnline
                     ? "border-emerald/50 bg-emerald/10 text-emerald"
-                    : "border-border bg-secondary/70 text-foreground",
+                    : "border-hairline bg-secondary/70 text-foreground",
                 )}
               >
                 <Led tone={conn.isOnline ? "emerald" : "dim"} />
@@ -615,7 +621,7 @@ export function ConfigModule() {
 
               <span
                 className={cn(
-                  "inline-flex min-h-[32px] items-center rounded-[2px] border px-2 py-1 text-[11px] font-semibold uppercase tracking-wider",
+                  "inline-flex min-h-[32px] items-center rounded-[4px] border px-2 py-1 text-[11px] font-semibold",
                   cfg.pending_ack
                     ? "border-amber/60 bg-amber/15 text-amber"
                     : "border-emerald/40 bg-emerald/10 text-emerald",
@@ -626,7 +632,7 @@ export function ConfigModule() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2 num text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2 num text-[11px]">
             <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
               <span>
                 V_bat: <strong className="text-foreground">{fmtV(t.v_bat)}V</strong>
@@ -647,23 +653,23 @@ export function ConfigModule() {
                 <button
                   type="button"
                   onClick={pollNow}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-background px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-background px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
-                  <RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <RefreshCw size={13} strokeWidth={1.5} aria-hidden="true" />
                   <span>Segarkan Data ({lastSyncTime ?? "--"})</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setActiveModule("04")}
-                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[2px] border border-border bg-card px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 Diagnostik OBD (04)
               </button>
               <button
                 type="button"
                 onClick={() => setActiveModule("05")}
-                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[2px] border border-border bg-card px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 Presensi &amp; Debounce (05)
               </button>
@@ -672,7 +678,6 @@ export function ConfigModule() {
         </div>
       </div>
 
-      {/* SUB-TAB 01: ONBOARDING & PAIRING IOT */}
       {activeSubTab === "ONBOARDING" && (
         <div
           id="panel-config-ONBOARDING"
@@ -690,12 +695,12 @@ export function ConfigModule() {
                 <button
                   type="button"
                   onClick={handleLoadSandboxExample}
-                  className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[2px] border border-border bg-secondary/50 px-2.5 py-1 num text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1 num text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Isi Contoh Data
                 </button>
               ) : (
-                <span className="num text-[11px] font-semibold uppercase text-emerald">
+                <span className="num text-[11px] font-semibold text-emerald">
                   MySQL Two-Way Persist
                 </span>
               )
@@ -706,7 +711,7 @@ export function ConfigModule() {
                 <div
                   role="status"
                   className={cn(
-                    "flex items-start gap-2.5 rounded-[2px] border p-3 num text-xs",
+                    "flex items-start gap-2.5 rounded-[4px] border p-3 num text-xs",
                     onboardStatus.ok
                       ? "border-emerald/50 bg-emerald/10 text-emerald"
                       : "border-crimson/50 bg-crimson/10 text-crimson",
@@ -722,7 +727,7 @@ export function ConfigModule() {
               )}
 
               {isLiveApi && (
-                <div className="rounded-[2px] border border-border bg-background/50 p-2.5 num text-[11px] leading-relaxed text-muted-foreground">
+                <div className="rounded-[4px] border border-hairline bg-background/50 p-2.5 num text-[11px] leading-relaxed text-muted-foreground">
                   Pendaftaran menyimpan identitas node ke tabel `vehicles` dan profil kalibrasi ke
                   `node_configs` (`pending_ack=1`). Status koneksi awal node dicatat sebagai{" "}
                   <strong className="text-foreground">OFFLINE / Menunggu Paket Pertama</strong>{" "}
@@ -731,13 +736,13 @@ export function ConfigModule() {
               )}
 
               {/* Step 1: Hardware Identity & PCB Revision */}
-              <div className="rounded-[2px] border border-border bg-background/50 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-2">
+              <div className="rounded-[4px] border border-hairline bg-background/50 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/80 pb-2">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-[11px] font-bold text-background">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-[11px] font-semibold text-background">
                       1
                     </span>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                    <span className="text-xs font-semibold text-foreground">
                       Identitas Hardware Node ESP32 &amp; Revisi PCB
                     </span>
                   </div>
@@ -761,7 +766,7 @@ export function ConfigModule() {
                       value={nodeIdInput}
                       onChange={(e) => setNodeIdInput(e.target.value)}
                       placeholder="Mis. MITSUBISHI-STOCK-02"
-                      className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 font-mono uppercase text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 font-mono uppercase text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       required
                     />
                   </div>
@@ -777,7 +782,7 @@ export function ConfigModule() {
                       id="onboard-pcb-ver"
                       value={pcbVersion}
                       onChange={(e) => setPcbVersion(e.target.value as PcbVersionKey)}
-                      className="min-h-[44px] w-full cursor-pointer rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full cursor-pointer rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       <option value="1">PCB v1.0 (R1 300k / R2 68k, offset 0.069V)</option>
                       <option value="2">PCB v2.0 (R1 100k / R2 27k, offset 0.160V)</option>
@@ -787,12 +792,12 @@ export function ConfigModule() {
               </div>
 
               {/* Step 2: Vehicle Identity */}
-              <div className="rounded-[2px] border border-border bg-background/50 p-3.5">
-                <div className="flex items-center gap-2 border-b border-border/80 pb-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-[11px] font-bold text-background">
+              <div className="rounded-[4px] border border-hairline bg-background/50 p-3.5">
+                <div className="flex items-center gap-2 border-b border-hairline/80 pb-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-[11px] font-semibold text-background">
                     2
                   </span>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                  <span className="text-xs font-semibold text-foreground">
                     Identitas Kendaraan (VIN &amp; Model)
                   </span>
                 </div>
@@ -812,7 +817,7 @@ export function ConfigModule() {
                       onChange={(e) => setVinInput(e.target.value)}
                       maxLength={17}
                       placeholder="17 karakter alfanumerik VIN"
-                      className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 font-mono uppercase text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 font-mono uppercase text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       required
                     />
                   </div>
@@ -830,7 +835,7 @@ export function ConfigModule() {
                       value={modelInput}
                       onChange={(e) => setModelInput(e.target.value)}
                       placeholder="Mis. PAJERO SPORT"
-                      className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 font-medium uppercase text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 font-medium uppercase text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       required
                     />
                   </div>
@@ -848,24 +853,24 @@ export function ConfigModule() {
                       value={trimInput}
                       onChange={(e) => setTrimInput(e.target.value)}
                       placeholder="Mis. DAKAR 4x4"
-                      className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 uppercase text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 uppercase text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Step 3: Yard Placement & Initial NVS Profile */}
-              <div className="rounded-[2px] border border-border bg-background/50 p-3.5">
-                <div className="flex items-center gap-2 border-b border-border/80 pb-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-[11px] font-bold text-background">
+              <div className="rounded-[4px] border border-hairline bg-background/50 p-3.5">
+                <div className="flex items-center gap-2 border-b border-hairline/80 pb-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-[11px] font-semibold text-background">
                     3
                   </span>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                  <span className="text-xs font-semibold text-foreground">
                     Penempatan Yard &amp; Parameter NVS Awal
                   </span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 num text-xs">
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4 num text-xs">
                   <div>
                     <label
                       htmlFor="onboard-bay"
@@ -877,7 +882,7 @@ export function ConfigModule() {
                       id="onboard-bay"
                       value={bayInput}
                       onChange={(e) => setBayInput(e.target.value)}
-                      className="min-h-[44px] w-full cursor-pointer rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full cursor-pointer rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       {BAY_OPTIONS.map((b) => (
                         <option key={b} value={b}>
@@ -898,7 +903,7 @@ export function ConfigModule() {
                       id="onboard-color"
                       value={colorInput}
                       onChange={(e) => setColorInput(e.target.value)}
-                      className="min-h-[44px] w-full cursor-pointer rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full cursor-pointer rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       {COLOR_OPTIONS.map((c) => (
                         <option key={c} value={c}>
@@ -923,7 +928,7 @@ export function ConfigModule() {
                       max="15.9"
                       value={critVOnboardInput}
                       onChange={(e) => setCritVOnboardInput(e.target.value)}
-                      className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 font-mono text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 font-mono text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     />
                   </div>
 
@@ -938,7 +943,7 @@ export function ConfigModule() {
                       id="onboard-sleepcfg"
                       value={sleepCfgOnboardInput}
                       onChange={(e) => setSleepCfgOnboardInput(e.target.value)}
-                      className="min-h-[44px] w-full cursor-pointer rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full cursor-pointer rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       {SLEEP_CFG_OPTIONS.map((opt) => (
                         <option key={opt.value} value={String(opt.value)}>
@@ -953,7 +958,7 @@ export function ConfigModule() {
                   <button
                     type="submit"
                     disabled={isSubmittingOnboard}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-foreground px-5 py-2 num text-xs font-semibold uppercase tracking-wider text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-foreground px-5 py-2 num text-xs font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Link2 size={15} aria-hidden="true" />
                     <span>
@@ -980,7 +985,7 @@ export function ConfigModule() {
               <div className="relative">
                 <Search
                   size={13}
-                  strokeWidth={1.75}
+                  strokeWidth={1.5}
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                   aria-hidden="true"
                 />
@@ -991,14 +996,14 @@ export function ConfigModule() {
                   value={nodeFilter}
                   onChange={(e) => setNodeFilter(e.target.value)}
                   placeholder="Cari Unit ID, Bay, Model, atau VIN..."
-                  className="min-h-[44px] w-full rounded-[2px] border border-border bg-background pl-8 pr-11 py-1.5 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] w-full rounded-[4px] border border-input bg-background pl-8 pr-11 py-1.5 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 {nodeFilter && (
                   <button
                     type="button"
                     aria-label="Hapus pencarian node"
                     onClick={() => setNodeFilter("")}
-                    className="absolute right-1 top-1/2 flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] sm:h-9 sm:w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[2px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="absolute right-1 top-1/2 flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] sm:h-9 sm:w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[4px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X size={14} aria-hidden="true" />
                   </button>
@@ -1009,7 +1014,7 @@ export function ConfigModule() {
                 <div
                   role="status"
                   className={cn(
-                    "rounded-[2px] border p-2.5 num text-xs",
+                    "rounded-[4px] border p-2.5 num text-xs",
                     directoryFeedback.ok
                       ? "border-emerald/50 bg-emerald/10 text-emerald"
                       : "border-crimson/50 bg-crimson/10 text-crimson",
@@ -1020,12 +1025,12 @@ export function ConfigModule() {
               )}
 
               {filteredUnits.length === 0 ? (
-                <div className="rounded-[2px] border border-dashed border-border p-5 text-center num text-xs text-muted-foreground space-y-2.5">
+                <div className="rounded-[4px] border border-dashed border-hairline p-5 text-center num text-xs text-muted-foreground space-y-2.5">
                   <div>Tidak ada node yang cocok dengan kata kunci &quot;{nodeFilter}&quot;.</div>
                   <button
                     type="button"
                     onClick={() => setNodeFilter("")}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[2px] border border-border bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     Reset Pencarian
                   </button>
@@ -1043,10 +1048,10 @@ export function ConfigModule() {
                       <div
                         key={u.unit_id}
                         className={cn(
-                          "rounded-[2px] border p-3 transition-colors",
+                          "rounded-[4px] border p-3 transition-colors",
                           isSelected
                             ? "border-foreground/70 bg-foreground/5"
-                            : "border-border bg-background/40 hover:border-foreground/30",
+                            : "border-hairline bg-background/40 hover:border-foreground/30",
                         )}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1057,7 +1062,7 @@ export function ConfigModule() {
                                 {u.model} {u.trim}
                               </span>
                               {isUnitUnpaired && (
-                                <span className="num rounded-[2px] border border-amber/50 bg-amber/10 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-amber">
+                                <span className="num rounded-[4px] border border-amber/50 bg-amber/10 px-1.5 py-0.5 text-[11px] font-semibold text-amber">
                                   Terlepas
                                 </span>
                               )}
@@ -1071,10 +1076,10 @@ export function ConfigModule() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={cn(
-                                "num inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider",
+                                "num inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
                                 uConn.isOnline
                                   ? "border-emerald/40 bg-emerald/10 text-emerald"
-                                  : "border-border bg-secondary/50 text-muted-foreground",
+                                  : "border-hairline bg-secondary/50 text-muted-foreground",
                               )}
                             >
                               <Led tone={uConn.isOnline ? "emerald" : "dim"} />
@@ -1083,10 +1088,10 @@ export function ConfigModule() {
 
                             <span
                               className={cn(
-                                "num inline-flex items-center rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold uppercase",
+                                "num inline-flex items-center rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
                                 uCfg?.pending_ack
                                   ? "border-amber/50 bg-amber/10 text-amber"
-                                  : "border-border bg-secondary/40 text-muted-foreground",
+                                  : "border-hairline bg-secondary/40 text-muted-foreground",
                               )}
                             >
                               {uCfg?.pending_ack ? "ACK Tertunda" : "Sinkron"}
@@ -1094,7 +1099,7 @@ export function ConfigModule() {
                           </div>
                         </div>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 pt-2 num text-[11px] text-muted-foreground">
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline/60 pt-2 num text-[11px] text-muted-foreground">
                           <span>
                             Baterai:{" "}
                             <strong className="text-foreground">
@@ -1122,10 +1127,10 @@ export function ConfigModule() {
                             aria-pressed={isSelected}
                             onClick={() => selectUnit(u.unit_id)}
                             className={cn(
-                              "min-h-[44px] cursor-pointer rounded-[2px] border px-3 py-1.5 num text-[11px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                              "min-h-[44px] cursor-pointer rounded-[4px] border px-3 py-1.5 num text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                               isSelected
                                 ? "border-foreground bg-foreground/10 text-foreground"
-                                : "border-border bg-secondary/40 text-foreground hover:border-foreground/60",
+                                : "border-input bg-secondary/40 text-foreground hover:border-foreground/60",
                             )}
                           >
                             {isSelected ? "Target Aktif" : "Pilih Target"}
@@ -1143,7 +1148,7 @@ export function ConfigModule() {
                                 setRepairColor(u.color);
                                 setDirectoryFeedback(null);
                               }}
-                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border border-amber/50 bg-amber/10 px-3 py-1.5 num text-[11px] font-semibold uppercase tracking-wider text-amber hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-amber/50 bg-amber/10 px-3 py-1.5 num text-[11px] font-semibold text-amber hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                             >
                               <Link2Off size={13} aria-hidden="true" />
                               <span>Lepas Node</span>
@@ -1162,7 +1167,7 @@ export function ConfigModule() {
                                   setRepairColor(u.color);
                                 }
                               }}
-                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border border-emerald/50 bg-emerald/10 px-3 py-1.5 num text-[11px] font-semibold uppercase tracking-wider text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-emerald/50 bg-emerald/10 px-3 py-1.5 num text-[11px] font-semibold text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                             >
                               <Link2 size={13} aria-hidden="true" />
                               <span>
@@ -1175,9 +1180,9 @@ export function ConfigModule() {
                         {isUnitUnpaired && isEditingRepair && (
                           <form
                             onSubmit={(e) => void handleConfirmRepair(e, u.unit_id)}
-                            className="mt-3 space-y-2.5 rounded-[2px] border border-amber/40 bg-background/70 p-3 num text-xs"
+                            className="mt-3 space-y-2.5 rounded-[4px] border border-amber/40 bg-background/70 p-3 num text-xs"
                           >
-                            <div className="text-[11px] font-semibold uppercase tracking-wider text-amber">
+                            <div className="text-[11px] font-semibold text-amber">
                               Tautkan Ulang {u.unit_id} ke Kendaraan Baru
                             </div>
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1195,7 +1200,7 @@ export function ConfigModule() {
                                   onChange={(e) => setRepairVin(e.target.value)}
                                   maxLength={17}
                                   placeholder="VIN 17 karakter"
-                                  className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2 py-1 font-mono uppercase text-foreground"
+                                  className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2 py-1 font-mono uppercase text-foreground"
                                   required
                                 />
                               </div>
@@ -1212,7 +1217,7 @@ export function ConfigModule() {
                                   value={repairModel}
                                   onChange={(e) => setRepairModel(e.target.value)}
                                   placeholder="Mis. XPANDER CROSS"
-                                  className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2 py-1 uppercase text-foreground"
+                                  className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2 py-1 uppercase text-foreground"
                                   required
                                 />
                               </div>
@@ -1227,7 +1232,7 @@ export function ConfigModule() {
                                   id={`repair-bay-${u.unit_id}`}
                                   value={repairBay}
                                   onChange={(e) => setRepairBay(e.target.value)}
-                                  className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2 py-1 text-foreground"
+                                  className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2 py-1 text-foreground"
                                 >
                                   {BAY_OPTIONS.map((b) => (
                                     <option key={b} value={b}>
@@ -1247,7 +1252,7 @@ export function ConfigModule() {
                                   id={`repair-color-${u.unit_id}`}
                                   value={repairColor}
                                   onChange={(e) => setRepairColor(e.target.value)}
-                                  className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2 py-1 text-foreground"
+                                  className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2 py-1 text-foreground"
                                 >
                                   {COLOR_OPTIONS.map((c) => (
                                     <option key={c} value={c}>
@@ -1260,7 +1265,7 @@ export function ConfigModule() {
                             <div className="flex justify-end">
                               <button
                                 type="submit"
-                                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] bg-foreground px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-background hover:bg-foreground/90"
+                                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] bg-foreground px-4 py-1.5 text-[11px] font-semibold text-background hover:bg-foreground/90"
                               >
                                 <CheckCircle2 size={13} aria-hidden="true" />
                                 <span>Simpan Penautan Ulang</span>
@@ -1278,7 +1283,6 @@ export function ConfigModule() {
         </div>
       )}
 
-      {/* SUB-TAB 02: PARAMETER NVS & KALIBRASI ADC */}
       {activeSubTab === "CALIBRATION" && (
         <div
           id="panel-config-CALIBRATION"
@@ -1303,7 +1307,7 @@ export function ConfigModule() {
                 <div
                   role="status"
                   className={cn(
-                    "flex items-start gap-2 rounded-[2px] border p-2.5 text-xs",
+                    "flex items-start gap-2 rounded-[4px] border p-2.5 text-xs",
                     nvsFeedback.ok
                       ? "border-emerald/50 bg-emerald/10 text-emerald"
                       : "border-crimson/50 bg-crimson/10 text-crimson",
@@ -1319,12 +1323,12 @@ export function ConfigModule() {
               )}
 
               {/* Firmware NVS Parameters (Over-the-air via Piggyback ACK) */}
-              <div className="rounded-[2px] border border-border bg-background/50 p-3 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-2">
+              <div className="rounded-[4px] border border-hairline bg-background/50 p-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/80 pb-2">
                   <span className="font-sans text-xs font-semibold text-foreground">
                     1. Parameter NVS Firmware (Dikirim via HTTP 200 ACK)
                   </span>
-                  <span className="rounded-[2px] border border-emerald/40 bg-emerald/10 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-emerald">
+                  <span className="rounded-[4px] border border-emerald/40 bg-emerald/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald">
                     Terapkan di Siklus Wake
                   </span>
                 </div>
@@ -1347,7 +1351,7 @@ export function ConfigModule() {
                           setCritVDraft(e.target.value);
                           setNvsFeedback(null);
                         }}
-                        className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       />
                       <span className="text-[11px] text-muted-foreground shrink-0">V</span>
                     </div>
@@ -1370,7 +1374,7 @@ export function ConfigModule() {
                         setSleepCfgDraft(e.target.value);
                         setNvsFeedback(null);
                       }}
-                      className="min-h-[44px] w-full cursor-pointer rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full cursor-pointer rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       {SLEEP_CFG_OPTIONS.map((opt) => (
                         <option key={opt.value} value={String(opt.value)}>
@@ -1383,12 +1387,12 @@ export function ConfigModule() {
               </div>
 
               {/* Server Evaluation Parameters (Stored in MySQL node_configs) */}
-              <div className="rounded-[2px] border border-border bg-background/50 p-3 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-2">
+              <div className="rounded-[4px] border border-hairline bg-background/50 p-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/80 pb-2">
                   <span className="font-sans text-xs font-semibold text-foreground">
                     2. Profil Evaluasi Server (`node_configs`)
                   </span>
-                  <span className="rounded-[2px] border border-border bg-secondary/60 px-1.5 py-0.5 text-[11px] font-medium uppercase text-muted-foreground">
+                  <span className="rounded-[4px] border border-hairline bg-secondary/60 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                     Disimpan di Backend
                   </span>
                 </div>
@@ -1413,10 +1417,10 @@ export function ConfigModule() {
                             setNvsFeedback(null);
                           }}
                           className={cn(
-                            "min-h-[44px] min-w-[44px] cursor-pointer rounded-[2px] border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                            "min-h-[44px] min-w-[44px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                             debounceDraft === cnt
                               ? "border-foreground bg-foreground/15 text-foreground"
-                              : "border-border bg-secondary/50 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
+                              : "border-input bg-secondary/50 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
                           )}
                         >
                           {cnt}x
@@ -1443,7 +1447,7 @@ export function ConfigModule() {
                         setFastPollDraft(e.target.value);
                         setNvsFeedback(null);
                       }}
-                      className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     />
                   </div>
                 </div>
@@ -1452,7 +1456,7 @@ export function ConfigModule() {
               {!nvsValidation.valid && (
                 <div
                   role="alert"
-                  className="rounded-[2px] border border-crimson/50 bg-crimson/10 p-2.5 text-[11px] text-crimson space-y-1"
+                  className="rounded-[4px] border border-crimson/50 bg-crimson/10 p-2.5 text-[11px] text-crimson space-y-1"
                 >
                   {nvsValidation.errors.map((errMsg) => (
                     <div key={errMsg} className="flex items-start gap-1.5">
@@ -1466,21 +1470,21 @@ export function ConfigModule() {
               <button
                 type="submit"
                 disabled={!nvsValidation.valid || isSavingNvs}
-                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-foreground px-4 py-2 text-xs font-semibold uppercase tracking-wider text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-foreground px-4 py-2 text-xs font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <CheckCircle2 size={14} aria-hidden="true" />
                 <span>{isSavingNvs ? "Mengirim ke Server..." : "Simpan & Antrekan ACK NVS"}</span>
               </button>
 
               {/* Honest Wire Contract JSON Preview (Exact match with simpan_data.php) */}
-              <div className="rounded-[2px] border border-border bg-background/40 p-3">
+              <div className="rounded-[4px] border border-hairline bg-background/40 p-3">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="label-hmi text-[11px] text-muted-foreground">
                     Kontrak HTTP 200 JSON (simpan_data.php)
                   </span>
                   <span
                     className={cn(
-                      "rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold uppercase",
+                      "rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
                       cfg.pending_ack
                         ? "border-amber/50 bg-amber/10 text-amber"
                         : "border-emerald/40 bg-emerald/10 text-emerald",
@@ -1514,7 +1518,7 @@ export function ConfigModule() {
                 <div
                   role="status"
                   className={cn(
-                    "flex items-start gap-2 rounded-[2px] border p-2.5 text-xs",
+                    "flex items-start gap-2 rounded-[4px] border p-2.5 text-xs",
                     calFeedback.ok
                       ? "border-emerald/50 bg-emerald/10 text-emerald"
                       : "border-crimson/50 bg-crimson/10 text-crimson",
@@ -1529,7 +1533,7 @@ export function ConfigModule() {
                 </div>
               )}
 
-              <div className="rounded-[2px] border border-border bg-background/50 p-3 text-[11px] leading-relaxed text-muted-foreground">
+              <div className="rounded-[4px] border border-hairline bg-background/50 p-3 text-[11px] leading-relaxed text-muted-foreground">
                 Uji 4 titik tegangan catu daya DC stabil (11.0V s.d. 14.4V) memakai Digital
                 Multimeter (DMM) terkalibrasi lalu catat milivolt mentah ESP32 Pin 34. Pembacaan
                 node saat ini:{" "}
@@ -1543,20 +1547,19 @@ export function ConfigModule() {
                 <button
                   type="button"
                   onClick={() => handleLoadCalPreset("1")}
-                  className="min-h-[44px] cursor-pointer rounded-[2px] border border-border bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="min-h-[44px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   Muat Preset PCB v1.0 (0.069V)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleLoadCalPreset("2")}
-                  className="min-h-[44px] cursor-pointer rounded-[2px] border border-border bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="min-h-[44px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   Muat Preset PCB v2.0 (0.160V)
                 </button>
               </div>
 
-              {/* Mobile Calibration Card Stack (< md) */}
               <div className="space-y-2 md:hidden">
                 {cal.map((row, i) => {
                   const dmmNum = Number.parseFloat(row.dmm) || 0;
@@ -1566,7 +1569,7 @@ export function ConfigModule() {
                   return (
                     <div
                       key={i}
-                      className="rounded-[2px] border border-border bg-background/50 p-2.5 space-y-2"
+                      className="rounded-[4px] border border-hairline bg-background/50 p-2.5 space-y-2"
                     >
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="font-semibold text-foreground">Titik #{i + 1}</span>
@@ -1590,7 +1593,7 @@ export function ConfigModule() {
                               setCal(next);
                               setCalFeedback(null);
                             }}
-                            className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2 py-1 font-mono text-xs text-foreground"
+                            className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2 py-1 font-mono text-xs text-foreground"
                           />
                         </div>
                         <div>
@@ -1610,7 +1613,7 @@ export function ConfigModule() {
                               setCal(next);
                               setCalFeedback(null);
                             }}
-                            className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2 py-1 font-mono text-xs text-foreground"
+                            className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2 py-1 font-mono text-xs text-foreground"
                           />
                         </div>
                       </div>
@@ -1619,18 +1622,21 @@ export function ConfigModule() {
                 })}
               </div>
 
-              {/* Desktop Calibration Table (>= md) */}
-              <div className="hidden md:block overflow-x-auto rounded-[2px] border border-border/80">
+              <div className="hidden md:block overflow-x-auto rounded-[4px] border border-hairline/80">
                 <table className="w-full border-collapse text-left num text-xs">
                   <thead>
-                    <tr className="border-b border-border bg-secondary/50 text-[11px] uppercase tracking-wider text-muted-foreground">
-                      <th className="py-2 px-2.5 font-medium">Titik</th>
-                      <th className="py-2 px-2.5 font-medium">Tegangan DMM (V)</th>
-                      <th className="py-2 px-2.5 font-medium">ADC Raw (mV)</th>
-                      <th className="py-2 px-2.5 text-right font-medium">Galat</th>
+                    <tr className="border-b border-hairline bg-secondary/50 text-[11px] text-muted-foreground">
+                      <th className="py-2 px-1.5 font-medium whitespace-nowrap">Titik</th>
+                      <th className="py-2 px-1.5 font-medium whitespace-nowrap">
+                        Tegangan DMM (V)
+                      </th>
+                      <th className="py-2 px-1.5 font-medium whitespace-nowrap">ADC Raw (mV)</th>
+                      <th className="py-2 px-1.5 text-right font-medium whitespace-nowrap">
+                        Galat
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-hairline">
                     {cal.map((row, i) => {
                       const dmmNum = Number.parseFloat(row.dmm) || 0;
                       const mvNum = Number.parseFloat(row.mv) || 0;
@@ -1638,10 +1644,10 @@ export function ConfigModule() {
                       const err = dmmNum > 0 && mvNum > 0 ? (predicted - dmmNum).toFixed(3) : "--";
                       return (
                         <tr key={i} className="hover:bg-secondary/20">
-                          <td className="py-2 px-2.5 font-semibold text-foreground">
+                          <td className="py-2 px-1.5 font-semibold text-foreground whitespace-nowrap">
                             Titik #{i + 1}
                           </td>
-                          <td className="py-2 px-2.5">
+                          <td className="py-2 px-1.5">
                             <input
                               type="text"
                               aria-label={`Titik #${i + 1} Tegangan DMM (V)`}
@@ -1652,10 +1658,10 @@ export function ConfigModule() {
                                 setCal(next);
                                 setCalFeedback(null);
                               }}
-                              className="min-h-[40px] w-20 rounded-[2px] border border-border bg-background px-2 py-1 font-mono text-xs text-foreground"
+                              className="min-h-[40px] w-[70px] xl:w-20 rounded-[4px] border border-input bg-background px-2 py-1 font-mono text-xs text-foreground"
                             />
                           </td>
-                          <td className="py-2 px-2.5">
+                          <td className="py-2 px-1.5">
                             <input
                               type="text"
                               aria-label={`Titik #${i + 1} ADC Raw (mV)`}
@@ -1666,10 +1672,10 @@ export function ConfigModule() {
                                 setCal(next);
                                 setCalFeedback(null);
                               }}
-                              className="min-h-[40px] w-20 rounded-[2px] border border-border bg-background px-2 py-1 font-mono text-xs text-foreground"
+                              className="min-h-[40px] w-[70px] xl:w-20 rounded-[4px] border border-input bg-background px-2 py-1 font-mono text-xs text-foreground"
                             />
                           </td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[11px] text-muted-foreground">
+                          <td className="py-2 px-1.5 text-right font-mono text-[11px] text-muted-foreground whitespace-nowrap">
                             {err} V
                           </td>
                         </tr>
@@ -1679,16 +1685,16 @@ export function ConfigModule() {
                 </table>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 rounded-[2px] border border-border bg-background/40 p-3 text-center">
+              <div className="grid grid-cols-2 gap-2 rounded-[4px] border border-hairline bg-background/40 p-3 text-center">
                 <div>
                   <div className="label-hmi text-[11px]">Koefisien Slope (m)</div>
-                  <div className="num mt-1 font-mono text-sm font-bold text-emerald">
+                  <div className="num mt-1 font-mono text-sm font-semibold text-emerald">
                     {fit.slope.toFixed(7)}
                   </div>
                 </div>
                 <div>
                   <div className="label-hmi text-[11px]">Offset Koreksi (c)</div>
-                  <div className="num mt-1 font-mono text-sm font-bold text-emerald">
+                  <div className="num mt-1 font-mono text-sm font-semibold text-emerald">
                     {fit.offset.toFixed(4)} V
                   </div>
                 </div>
@@ -1697,7 +1703,7 @@ export function ConfigModule() {
               {!olsValidation.valid && (
                 <div
                   role="alert"
-                  className="rounded-[2px] border border-crimson/50 bg-crimson/10 p-2.5 text-[11px] text-crimson space-y-1"
+                  className="rounded-[4px] border border-crimson/50 bg-crimson/10 p-2.5 text-[11px] text-crimson space-y-1"
                 >
                   {olsValidation.errors.map((errMsg) => (
                     <div key={errMsg} className="flex items-start gap-1.5">
@@ -1712,7 +1718,7 @@ export function ConfigModule() {
                 type="button"
                 disabled={!olsValidation.valid || isSavingCal}
                 onClick={() => void handleSaveCalibration()}
-                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-foreground px-4 py-2 text-xs font-semibold uppercase tracking-wider text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-foreground px-4 py-2 text-xs font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Sliders size={14} aria-hidden="true" />
                 <span>
@@ -1724,7 +1730,6 @@ export function ConfigModule() {
         </div>
       )}
 
-      {/* SUB-TAB 03: TIKET PEMELIHARAAN & JEJAK AUDIT */}
       {activeSubTab === "TICKETS" && (
         <div
           id="panel-config-TICKETS"
@@ -1739,17 +1744,47 @@ export function ConfigModule() {
             code="TICKETS"
             guideTarget="m06-ticket-panel"
             right={
-              <span className="num text-[11px] text-muted-foreground">
-                {activeTicketCount} Tiket Aktif
-              </span>
+              TECHNICIAN_TICKETING_LOCKED ? (
+                <span
+                  className="num inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-secondary/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                  title={TICKETING_LOCK_REASON}
+                >
+                  <Lock size={11} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Dikunci Sementara</span>
+                </span>
+              ) : (
+                <span className="num text-[11px] text-muted-foreground">
+                  {activeTicketCount} Tiket Aktif
+                </span>
+              )
             }
           >
             <div className="space-y-3.5 num text-xs">
+              {TECHNICIAN_TICKETING_LOCKED && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-[4px] border border-hairline bg-secondary/50 p-2.5 text-xs text-muted-foreground"
+                >
+                  <Lock
+                    size={14}
+                    strokeWidth={1.5}
+                    className="mt-0.5 shrink-0 text-foreground"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <div className="font-sans font-semibold text-foreground">
+                      Fitur Tiket Teknisi Dikunci Sementara
+                    </div>
+                    <div className="mt-0.5 text-[11px]">{TICKETING_LOCK_REASON}</div>
+                  </div>
+                </div>
+              )}
+
               {ticketFeedback && (
                 <div
                   role="status"
                   className={cn(
-                    "flex items-start gap-2 rounded-[2px] border p-2.5 text-xs",
+                    "flex items-start gap-2 rounded-[4px] border p-2.5 text-xs",
                     ticketFeedback.ok
                       ? "border-emerald/50 bg-emerald/10 text-emerald"
                       : "border-crimson/50 bg-crimson/10 text-crimson",
@@ -1765,8 +1800,8 @@ export function ConfigModule() {
               )}
 
               {/* Active Selected Unit Ticket Action Card */}
-              <div className="rounded-[2px] border border-border bg-background/50 p-3 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-2">
+              <div className="rounded-[4px] border border-hairline bg-background/50 p-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/80 pb-2">
                   <div className="flex items-center gap-2 font-sans text-xs font-semibold text-foreground">
                     <Wrench size={14} className="text-muted-foreground" aria-hidden="true" />
                     <span>
@@ -1776,7 +1811,7 @@ export function ConfigModule() {
                   {selectedTicket && (
                     <span
                       className={cn(
-                        "rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold uppercase",
+                        "rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
                         TICKET_STATUS_STYLE[selectedTicket.status],
                       )}
                     >
@@ -1796,10 +1831,12 @@ export function ConfigModule() {
                     <input
                       id="ticket-assignee"
                       type="text"
+                      disabled={TECHNICIAN_TICKETING_LOCKED}
+                      title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
                       value={assigneeInput}
                       onChange={(e) => setAssigneeInput(e.target.value)}
                       placeholder="Masukkan nama teknisi lapangan..."
-                      className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55"
                     />
                   </div>
                   <div>
@@ -1812,10 +1849,12 @@ export function ConfigModule() {
                     <input
                       id="ticket-note"
                       type="text"
+                      disabled={TECHNICIAN_TICKETING_LOCKED}
+                      title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
                       value={noteInput}
                       onChange={(e) => setNoteInput(e.target.value)}
                       placeholder="Catatan tindak lanjut baterai/CAN..."
-                      className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55"
                     />
                   </div>
                 </div>
@@ -1823,25 +1862,43 @@ export function ConfigModule() {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={isSavingTicket}
+                    disabled={TECHNICIAN_TICKETING_LOCKED || isSavingTicket}
+                    title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
                     onClick={() => void handleTicketAction("OPEN")}
-                    className="min-h-[44px] cursor-pointer rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-crimson hover:bg-crimson/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                    className={cn(
+                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                      TECHNICIAN_TICKETING_LOCKED
+                        ? "border-hairline bg-secondary/40 text-muted-foreground"
+                        : "cursor-pointer border-crimson/50 bg-crimson/10 text-crimson hover:bg-crimson/20",
+                    )}
                   >
                     Buka Tiket
                   </button>
                   <button
                     type="button"
-                    disabled={isSavingTicket}
+                    disabled={TECHNICIAN_TICKETING_LOCKED || isSavingTicket}
+                    title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
                     onClick={() => void handleTicketAction("IN_PROGRESS")}
-                    className="min-h-[44px] cursor-pointer rounded-[2px] border border-amber/50 bg-amber/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                    className={cn(
+                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                      TECHNICIAN_TICKETING_LOCKED
+                        ? "border-hairline bg-secondary/40 text-muted-foreground"
+                        : "cursor-pointer border-amber/50 bg-amber/10 text-amber hover:bg-amber/20",
+                    )}
                   >
                     Klaim Dikerjakan
                   </button>
                   <button
                     type="button"
-                    disabled={isSavingTicket}
+                    disabled={TECHNICIAN_TICKETING_LOCKED || isSavingTicket}
+                    title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
                     onClick={() => void handleTicketAction("RESOLVED")}
-                    className="min-h-[44px] cursor-pointer rounded-[2px] border border-emerald/50 bg-emerald/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                    className={cn(
+                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                      TECHNICIAN_TICKETING_LOCKED
+                        ? "border-hairline bg-secondary/40 text-muted-foreground"
+                        : "cursor-pointer border-emerald/50 bg-emerald/10 text-emerald hover:bg-emerald/20",
+                    )}
                   >
                     Selesaikan Tiket
                   </button>
@@ -1850,7 +1907,7 @@ export function ConfigModule() {
 
               {/* Ticket List or Honest Empty State */}
               {tickets.length === 0 ? (
-                <div className="rounded-[2px] border border-dashed border-border p-5 text-center text-muted-foreground space-y-1.5">
+                <div className="rounded-[4px] border border-dashed border-hairline p-5 text-center text-muted-foreground space-y-1.5">
                   <div className="font-sans text-xs font-medium text-foreground">
                     Belum ada tiket pemeliharaan aktif untuk armada saat ini.
                   </div>
@@ -1867,10 +1924,10 @@ export function ConfigModule() {
                       <div
                         key={tk.id}
                         className={cn(
-                          "rounded-[2px] border p-3 transition-colors",
+                          "rounded-[4px] border p-3 transition-colors",
                           isCurrent
                             ? "border-foreground/60 bg-foreground/5"
-                            : "border-border bg-background/40 hover:border-foreground/30",
+                            : "border-hairline bg-background/40 hover:border-foreground/30",
                         )}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1891,7 +1948,7 @@ export function ConfigModule() {
 
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider",
+                              "inline-flex items-center rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
                               TICKET_STATUS_STYLE[tk.status],
                             )}
                           >
@@ -1899,7 +1956,7 @@ export function ConfigModule() {
                           </span>
                         </div>
 
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/60 pt-2 text-[11px] text-muted-foreground">
                           <div>
                             <div>
                               Teknisi: <strong className="text-foreground">{tk.assigned_to}</strong>
@@ -1913,7 +1970,7 @@ export function ConfigModule() {
                           <button
                             type="button"
                             onClick={() => selectUnit(tk.unit_id)}
-                            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[2px] border border-border bg-card px-2.5 py-1 text-[11px] font-semibold uppercase text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             Pilih Unit Ini
                           </button>
@@ -1939,12 +1996,11 @@ export function ConfigModule() {
             }
           >
             <div className="space-y-3">
-              {/* Filter Bar */}
               <div className="flex flex-col gap-2">
                 <div className="relative">
                   <Search
                     size={13}
-                    strokeWidth={1.75}
+                    strokeWidth={1.5}
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
                   />
@@ -1955,14 +2011,14 @@ export function ConfigModule() {
                     value={auditQuery}
                     onChange={(e) => setAuditQuery(e.target.value)}
                     placeholder="Cari pesan audit, tipe event, atau Unit ID..."
-                    className="min-h-[44px] w-full rounded-[2px] border border-border bg-background pl-8 pr-11 py-1.5 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-h-[44px] w-full rounded-[4px] border border-input bg-background pl-8 pr-11 py-1.5 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                   {auditQuery && (
                     <button
                       type="button"
                       aria-label="Hapus pencarian log audit"
                       onClick={() => setAuditQuery("")}
-                      className="absolute right-1 top-1/2 flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] sm:h-9 sm:w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[2px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="absolute right-1 top-1/2 flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] sm:h-9 sm:w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[4px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <X size={14} aria-hidden="true" />
                     </button>
@@ -1985,10 +2041,10 @@ export function ConfigModule() {
                         aria-pressed={auditSeverity === sev.id}
                         onClick={() => setAuditSeverity(sev.id)}
                         className={cn(
-                          "min-h-[44px] cursor-pointer rounded-[2px] border px-2.5 py-1 font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                          "min-h-[44px] cursor-pointer rounded-[4px] border px-2.5 py-1 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                           auditSeverity === sev.id
                             ? "border-foreground/70 bg-foreground/10 text-foreground"
-                            : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground",
+                            : "border-input bg-secondary/40 text-muted-foreground hover:text-foreground",
                         )}
                       >
                         {sev.label}
@@ -2001,10 +2057,10 @@ export function ConfigModule() {
                     aria-pressed={auditSelectedUnitOnly}
                     onClick={() => setAuditSelectedUnitOnly((v) => !v)}
                     className={cn(
-                      "min-h-[44px] cursor-pointer rounded-[2px] border px-2.5 py-1 font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                      "min-h-[44px] cursor-pointer rounded-[4px] border px-2.5 py-1 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                       auditSelectedUnitOnly
                         ? "border-foreground/70 bg-foreground/10 text-foreground"
-                        : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground",
+                        : "border-input bg-secondary/40 text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {auditSelectedUnitOnly ? `Unit ${selected.bay}` : "Semua Unit"}
@@ -2013,7 +2069,7 @@ export function ConfigModule() {
               </div>
 
               {filteredAuditLogs.length === 0 ? (
-                <div className="rounded-[2px] border border-dashed border-border p-5 text-center num text-xs text-muted-foreground space-y-2.5">
+                <div className="rounded-[4px] border border-dashed border-hairline p-5 text-center num text-xs text-muted-foreground space-y-2.5">
                   <div>Tidak ada catatan audit yang cocok dengan filter aktif.</div>
                   {(auditQuery || auditSeverity !== "ALL" || auditSelectedUnitOnly) && (
                     <button
@@ -2023,7 +2079,7 @@ export function ConfigModule() {
                         setAuditSeverity("ALL");
                         setAuditSelectedUnitOnly(false);
                       }}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[2px] border border-border bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       Reset Filter Audit
                     </button>
@@ -2031,18 +2087,17 @@ export function ConfigModule() {
                 </div>
               ) : (
                 <>
-                  {/* Mobile Audit Card Stack (< md) */}
                   <div className="space-y-2 md:hidden num text-xs">
                     {filteredAuditLogs.slice(0, 30).map((log) => (
                       <div
                         key={log.id}
-                        className="rounded-[2px] border border-border bg-card/60 p-2.5 space-y-1.5"
+                        className="rounded-[4px] border border-hairline bg-card/60 p-2.5 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-foreground">{log.unit_id}</span>
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold uppercase",
+                              "inline-flex items-center rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
                               SEVERITY_BADGE[log.severity],
                             )}
                           >
@@ -2060,18 +2115,17 @@ export function ConfigModule() {
                     ))}
                   </div>
 
-                  {/* Desktop Audit Table (>= md) */}
                   <div className="hidden md:block overflow-x-auto">
                     <table className="w-full border-collapse text-left num text-[11px]">
                       <thead>
-                        <tr className="border-b border-border bg-secondary/40 text-[11px] uppercase tracking-wider text-muted-foreground">
+                        <tr className="border-b border-hairline bg-secondary/40 text-[11px] text-muted-foreground">
                           <th className="py-2 px-2.5 font-medium">Waktu</th>
                           <th className="py-2 px-2.5 font-medium">Unit &amp; Tipe</th>
                           <th className="py-2 px-2.5 font-medium">Keterangan Detail</th>
                           <th className="py-2 px-2.5 text-right font-medium">Tingkat</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border">
+                      <tbody className="divide-y divide-hairline">
                         {filteredAuditLogs.slice(0, 30).map((log) => (
                           <tr key={log.id} className="hover:bg-secondary/20 transition-colors">
                             <td className="py-2 px-2.5 whitespace-nowrap align-top text-muted-foreground">
@@ -2091,7 +2145,7 @@ export function ConfigModule() {
                             <td className="py-2 px-2.5 text-right align-top">
                               <span
                                 className={cn(
-                                  "inline-flex items-center rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider",
+                                  "inline-flex items-center rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
                                   SEVERITY_BADGE[log.severity],
                                 )}
                               >

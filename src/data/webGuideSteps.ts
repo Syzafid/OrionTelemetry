@@ -216,12 +216,12 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
       },
       {
         id: "m02-card-ticket",
-        title: "Panel Status Tiket & Klaim Penanganan",
+        title: "Panel Status Tiket & Penguncian Sementara",
         description:
-          "Pada unit yang sedang dalam kondisi Peringatan, Kritis, atau sudah memiliki tiket aktif, kotak ini menampilkan kode tiket, penanggung jawab (PIC), catatan terakhir, dan tombol Klaim Tiket / Tutup Tiket.",
-        tip: "Klik Tutup Tiket... untuk membuka form pengesahan tindakan pemeliharaan (misalnya pengisian daya charger).",
+          "Pada unit dengan status Peringatan, Kritis, atau tiket aktif, panel ini menampilkan informasi tiket sekaligus status kunci sementara karena fokus sistem saat ini adalah pengambilan dan penampilan data kendaraan.",
+        tip: "Gunakan tombol di bawah kartu (Pemanasan, Excel/CSV, atau PDI Cert) untuk tindak lanjut pemantauan data kendaraan.",
         tryAction:
-          "Klik Klaim Tiket atau Tutup Tiket... pada kartu yang memiliki tiket untuk mencoba alurnya.",
+          "Perhatikan indikator Dikunci pada kotak tiket dan lanjutkan ke tombol aksi di bagian bawah kartu.",
         moduleId: "02",
         targetSelector: '[data-guide-target="m02-card-ticket"]',
       },
@@ -533,11 +533,12 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
       },
       {
         id: "m06-ticket-panel",
-        title: "Sub-Tab 03 (Kiri): Tiket Pemeliharaan & Serah Terima Shift",
+        title: "Sub-Tab 03 (Kiri): Tiket Teknisi (Dikunci Sementara)",
         description:
-          "Panel ini mengelola alur kerja tiket untuk unit terpilih: isi nama penanggung jawab, tulis catatan serah terima shift, lalu ubah status tiket (Klaim Dikerjakan, Tandai Selesai, atau Buka Ulang).",
-        tip: "Setiap perubahan status tiket otomatis dicatat ke tabel Jejak Audit di panel sebelah kanan.",
-        tryAction: "Isi nama Anda dan catatan singkat, lalu klik Klaim Dikerjakan.",
+          "Panel penugasan teknisi dan serah terima shift saat ini dikunci sementara agar tim berfokus pada pengambilan serta penampilan data telemetri dari kendaraan.",
+        tip: "Anda masih dapat meninjau riwayat aktivitas sistem pada panel Jejak Audit di sebelah kanan.",
+        tryAction:
+          "Lihat panel Jejak Audit Operasional di sebelah kanan untuk memantau log telemetri.",
         moduleId: "06",
         subTab: "TICKETS",
         targetSelector: '[data-guide-target="m06-ticket-panel"]',

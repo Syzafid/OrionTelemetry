@@ -47,16 +47,14 @@ export function Panel({
 }) {
   return (
     <section
-      className={cn("hmi-panel panel relative flex min-w-0 flex-col", className)}
+      className={cn("hmi-panel panel relative flex min-w-0 flex-col rounded-[6px]", className)}
       aria-label={title}
       data-guide-target={guideTarget}
     >
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-4 py-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          {code && (
-            <span className="num text-[11px] font-semibold text-muted-foreground">{code}</span>
-          )}
-          <h2 className="label-hmi text-foreground">{title}</h2>
+          {code && <span className="num text-xs font-medium text-muted-foreground">{code}</span>}
+          <h2 className="font-display text-sm font-medium text-foreground">{title}</h2>
         </div>
         {right}
       </header>
@@ -110,10 +108,10 @@ export function Pill({
       type="button"
       onClick={onClick}
       className={cn(
-        "num inline-flex min-h-[44px] md:min-h-[34px] cursor-pointer items-center justify-center rounded-[2px] border px-3 py-1.5 text-[11px] uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "num inline-flex min-h-[44px] md:min-h-[34px] cursor-pointer items-center justify-center rounded-[4px] border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active
           ? pillActiveTone[tone]
-          : "border-border text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+          : "border-input text-muted-foreground hover:border-foreground/60 hover:text-foreground",
       )}
     >
       {children}

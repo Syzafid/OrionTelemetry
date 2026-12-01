@@ -161,35 +161,33 @@ export function VehicleTopologyMap({
   return (
     <div
       className={cn(
-        "relative flex w-full flex-col rounded-[2px] border border-border bg-card/60 p-2.5 sm:p-3",
+        "relative flex w-full flex-col rounded-[6px] border border-hairline bg-card/70 p-3",
         className,
       )}
     >
-      {/* Workbench Header */}
-      <div className="mb-2.5 flex flex-col gap-2 border-b border-border/70 pb-2 xl:flex-row xl:items-center xl:justify-between">
+      <div className="mb-3 flex flex-col gap-2 border-b border-hairline pb-2 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <div className="flex items-center gap-1.5 rounded-[1px] border border-border/80 bg-background px-2.5 py-1 num text-[11px] uppercase font-semibold text-foreground">
+          <div className="flex items-center gap-2 rounded-[4px] border border-hairline bg-background px-3 py-1 num text-xs font-medium text-foreground">
             <Led tone={overallTone} />
-            <span>TOPOLOGI KELISTRIKAN MITSUBISHI {unit.model}</span>
+            <span>Topologi Kelistrikan Mitsubishi {unit.model}</span>
           </div>
-          <span className="num hidden text-[11px] text-muted-foreground sm:inline truncate">
+          <span className="num hidden text-xs text-muted-foreground sm:inline truncate">
             {profile.chassisLabel} ({profile.engineCode})
           </span>
         </div>
 
-        {/* Quick Filter Pill Controls */}
-        <div className="card-scroll flex items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0 num text-[11px]">
-          <span className="mr-0.5 shrink-0 text-muted-foreground text-[11px] hidden sm:inline">
-            PROBE:
+        <div className="card-scroll flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0 num text-xs">
+          <span className="mr-0.5 shrink-0 text-muted-foreground text-xs hidden sm:inline">
+            Probe:
           </span>
           {[
-            { id: "all", label: "SEMUA" },
-            { id: "battery", label: "AKI 12V", tone: batteryTone },
-            { id: "alternator", label: "ALTERNATOR", tone: alternatorTone },
-            { id: "powertrain", label: "MESIN / RPM", tone: powertrainTone },
-            { id: "can_obd", label: "CAN BUS", tone: canTone },
+            { id: "all", label: "Semua" },
+            { id: "battery", label: "Aki 12V", tone: batteryTone },
+            { id: "alternator", label: "Alternator", tone: alternatorTone },
+            { id: "powertrain", label: "Mesin / RPM", tone: powertrainTone },
+            { id: "can_obd", label: "CAN Bus", tone: canTone },
             { id: "esp32_core", label: "ESP32", tone: espTone },
-            { id: "rf_network", label: "GATEWAY RF", tone: rfTone },
+            { id: "rf_network", label: "Gateway RF", tone: rfTone },
           ].map((item) => {
             const on = activeNode === item.id;
             return (
@@ -198,10 +196,10 @@ export function VehicleTopologyMap({
                 type="button"
                 onClick={() => onSelectNode(item.id as TopologyNodeId)}
                 className={cn(
-                  "flex min-h-[44px] sm:min-h-[34px] shrink-0 items-center gap-1 rounded-[1px] border px-2 py-0.5 uppercase tracking-wider whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
+                  "flex min-h-[44px] sm:min-h-[34px] shrink-0 items-center gap-1.5 rounded-[4px] border px-2.5 py-1 font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer",
                   on
-                    ? "border-foreground/80 bg-foreground/15 font-semibold text-foreground"
-                    : "border-border text-muted-foreground hover:bg-card hover:text-foreground",
+                    ? "border-foreground/70 bg-secondary text-foreground"
+                    : "border-input text-muted-foreground hover:bg-card hover:text-foreground",
                 )}
               >
                 {item.tone && <Led tone={item.tone} />}
@@ -212,8 +210,7 @@ export function VehicleTopologyMap({
         </div>
       </div>
 
-      {/* Main Orthographic Chassis Blueprint Container */}
-      <div className="relative rounded-[2px] border border-border/80 bg-background/95 p-1.5 sm:p-2 flex items-center justify-center">
+      <div className="relative rounded-[4px] border border-hairline bg-background/95 p-2 flex items-center justify-center">
         <svg
           viewBox="0 0 960 400"
           className="w-full h-auto aspect-[2.4/1] max-h-[240px] xl:max-h-[280px] select-none"
@@ -1179,23 +1176,20 @@ export function VehicleTopologyMap({
         </svg>
       </div>
 
-      {/* High-Legibility Mobile Active Probe Callout Banner (R-03 / R-25) */}
-      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-[2px] border border-border/80 bg-background/90 px-3 py-2 sm:hidden num">
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-[4px] border border-hairline bg-background/90 px-3 py-2 sm:hidden num">
         <div className="flex items-center gap-2 min-w-0">
           <Led tone={activeProbeMeta.tone} />
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold text-foreground truncate">
+            <div className="text-xs font-medium text-foreground truncate">
               {activeProbeMeta.title}
             </div>
-            <div className="text-[11px] text-muted-foreground truncate">
-              {activeProbeMeta.reading}
-            </div>
+            <div className="text-xs text-muted-foreground truncate">{activeProbeMeta.reading}</div>
           </div>
         </div>
         <button
           type="button"
           onClick={cycleNextNode}
-          className="min-h-[44px] shrink-0 cursor-pointer rounded-[1px] border border-border bg-card px-2.5 py-1 text-[11px] font-semibold uppercase text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-h-[44px] shrink-0 cursor-pointer rounded-[4px] border border-input bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Probe Berikutnya
         </button>

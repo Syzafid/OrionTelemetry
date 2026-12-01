@@ -4,6 +4,8 @@ import {
   Command,
   HelpCircle,
   Layers,
+  Maximize2,
+  Minimize2,
   Radio,
   Settings2,
   Volume2,
@@ -14,6 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { getUnitConnectionState } from "@/data/mockTelemetry";
 import { type GuideTrackId } from "@/data/webGuideSteps";
 import { useTelemetry, type ModuleId } from "@/context/TelemetryContext";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import {
   loadCommandPaletteModal,
   loadWebGuideOverlay,
@@ -114,6 +117,12 @@ export function TopNav() {
   const [guideMounted, setGuideMounted] = useState(false);
   const [guideTrack, setGuideTrack] = useState<GuideTrackId>("overview");
   const lastChimeRef = useRef<number>(0);
+  const {
+    isFullscreen,
+    isSupported: isFullscreenSupported,
+    enter: enterFullscreen,
+    exit: exitFullscreen,
+  } = useFullscreen();
 
   const openHelpModal = useCallback(() => {
     setHelpMounted(true);
@@ -250,29 +259,57 @@ export function TopNav() {
 
   return (
     <>
-      <header className="hmi-nav sticky top-0 z-40 shrink-0 border-b border-border bg-background/95 backdrop-blur">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2 md:px-5">
+      <header className="hmi-nav sticky top-0 z-40 shrink-0 border-b border-hairline bg-background/95 backdrop-blur">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4 md:px-5">
           <Link
             to="/"
-            className="flex min-h-[44px] items-center gap-2.5 sm:gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-[44px] items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="ORION: Kembali ke beranda"
           >
-            <OrionLogo variant="icon" animateDraw className="h-8 w-8 sm:h-9 sm:w-9 shrink-0" />
+            <OrionLogo variant="icon" animateDraw className="h-8 w-8 shrink-0" />
             <div className="leading-tight">
-              <div className="font-display text-sm sm:text-base font-semibold uppercase tracking-[0.14em] text-foreground">
+              <div className="font-display text-sm sm:text-base font-medium tracking-[0.06em] text-foreground">
                 ORION
               </div>
-              <div className="label-hmi hidden 2xl:block text-[11px] tracking-[0.06em] text-muted-foreground">
+              <div className="hidden 2xl:block text-xs text-muted-foreground">
                 Sistem Monitoring Baterai &amp; Telemetri Stock Yard
               </div>
-              <div className="label-hmi block 2xl:hidden text-[11px] text-muted-foreground">
+              <div className="block 2xl:hidden text-xs text-muted-foreground">
                 Telemetri Stock Yard
               </div>
             </div>
           </Link>
 
-          <div className="mr-10 flex flex-wrap items-center gap-1.5 sm:mr-11 sm:gap-2 md:mr-12">
-            {/* Global Command Palette Trigger (Ctrl+K) */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Passive telemetry status inline (no interactive button box) */}
+            <div className="hidden sm:flex items-center gap-3 px-2 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <Radio
+                  size={16}
+                  strokeWidth={1.5}
+                  className={cn("shrink-0", apToneClass)}
+                  aria-hidden="true"
+                />
+                <span className="num text-foreground hidden xl:inline">{apLabel}</span>
+                <span className="num text-foreground inline xl:hidden">{apLabelMobile}</span>
+                <Led tone={apTone} />
+              </div>
+              <div
+                className="hidden md:flex items-center gap-1.5 border-l border-hairline pl-3 num"
+                title={`Unit di area yard: ${inYardUnits.length} dari ${totalCount} unit terdaftar`}
+              >
+                <Layers
+                  size={16}
+                  strokeWidth={1.5}
+                  className="shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span>
+                  {inYardUnits.length}/{totalCount} di Yard
+                </span>
+              </div>
+            </div>
+
             <button
               type="button"
               data-guide-target="nav-tools"
@@ -283,24 +320,28 @@ export function TopNav() {
               onMouseEnter={prefetchCommandPalette}
               onFocus={prefetchCommandPalette}
               title="Buka Pencarian Cepat (Ctrl+K / Cmd+K)"
-              className="flex min-h-[44px] cursor-pointer items-center gap-1.5 panel px-2.5 py-1.5 num text-[11px] uppercase tracking-wider text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
+              aria-label="Buka Pencarian Cepat"
+              className="flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-2 rounded-[4px] border border-hairline bg-card/80 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-input hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Command
-                size={13}
-                strokeWidth={1.75}
+                size={16}
+                strokeWidth={1.5}
                 className="shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <span className="hidden md:inline">Cari Cepat (Ctrl+K)</span>
-              <span className="inline md:hidden">Ctrl+K</span>
+              <span className="hidden md:inline">Cari Cepat</span>
+              <kbd className="hidden sm:inline rounded-[4px] border border-hairline bg-background px-1.5 py-0.5 num text-[11px] font-normal text-muted-foreground">
+                Ctrl+K
+              </kbd>
             </button>
 
             <a
               href="/docs/"
               title="Buka Dokumentasi Teknis ORION (/docs/)"
-              className="flex min-h-[44px] cursor-pointer items-center gap-1.5 panel px-2.5 py-1.5 num text-[11px] uppercase tracking-wider text-muted-foreground transition-colors hover:border-foreground/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
+              aria-label="Dokumentasi Teknis ORION"
+              className="flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-2 rounded-[4px] border border-hairline bg-card/80 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-input hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <BookOpen size={13} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+              <BookOpen size={16} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
               <span className="hidden lg:inline">Docs</span>
             </a>
 
@@ -312,70 +353,40 @@ export function TopNav() {
               onFocus={prefetchWebHelp}
               title="Buka Bantuan Penggunaan Web (?)"
               aria-label="Buka bantuan penggunaan web"
-              className="flex min-h-[44px] cursor-pointer items-center gap-1.5 panel px-2.5 py-1.5 num text-[11px] uppercase tracking-wider text-muted-foreground transition-colors hover:border-foreground/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
+              className="flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-2 rounded-[4px] border border-hairline bg-card/80 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-input hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <HelpCircle size={13} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+              <HelpCircle size={16} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
               <span className="hidden lg:inline">Bantuan</span>
             </button>
-
-            <div className="flex min-h-[44px] items-center gap-1.5 panel px-2.5 py-1.5 sm:gap-2 sm:px-3">
-              <Radio
-                size={13}
-                strokeWidth={1.5}
-                className={cn("shrink-0", apToneClass)}
-                aria-hidden="true"
-              />
-              <span className="num text-[11px] text-foreground hidden xl:inline">{apLabel}</span>
-              <span className="num text-[11px] text-foreground inline xl:hidden">
-                {apLabelMobile}
-              </span>
-              <Led tone={apTone} />
-            </div>
-
-            {/* Global Fleet Presence Summary Indicator */}
-            <div
-              className="flex min-h-[44px] items-center gap-1.5 panel px-2.5 py-1.5 num text-[11px] uppercase tracking-wider text-muted-foreground sm:px-3"
-              title={`Unit di area yard: ${inYardUnits.length} dari ${totalCount} unit terdaftar`}
-            >
-              <Layers
-                size={13}
-                strokeWidth={1.75}
-                className="shrink-0 text-foreground"
-                aria-hidden="true"
-              />
-              <span>
-                {inYardUnits.length}/{totalCount} di Yard
-              </span>
-            </div>
 
             <button
               type="button"
               data-guide-target="nav-ap-alarm"
               onClick={toggleAlarm}
               aria-pressed={alarmArmed}
+              aria-label={
+                alarmArmed ? "Alarm Audio Aktif (Klik untuk Bisukan)" : "Aktifkan Alarm Suara"
+              }
               title={
                 alarmArmed
                   ? "Alarm Audio Aktif (Klik untuk Bisukan)"
                   : "Aktifkan Peringatan Suara Kritis (880Hz/660Hz)"
               }
               className={cn(
-                "flex min-h-[44px] cursor-pointer items-center gap-1.5 panel px-2.5 py-1.5 num text-[11px] uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3",
+                "flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-2 rounded-[4px] border px-2.5 sm:px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 alarmArmed
                   ? hasCriticalCondition
-                    ? "border-crimson/60 bg-crimson/15 text-crimson font-semibold"
-                    : "border-emerald/50 bg-emerald/10 text-emerald font-medium"
-                  : "text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                    ? "border-crimson/60 bg-crimson/15 text-crimson"
+                    : "border-emerald/50 bg-emerald/10 text-emerald"
+                  : "border-hairline bg-card/80 text-muted-foreground hover:border-input hover:bg-secondary hover:text-foreground",
               )}
             >
               {alarmArmed ? (
-                <Volume2 size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                <Volume2 size={16} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
               ) : (
-                <VolumeX size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                <VolumeX size={16} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
               )}
-              <span className="hidden sm:inline">
-                Alarm Suara ({alarmArmed ? "Aktif" : "Senyap"})
-              </span>
-              <span className="inline sm:hidden">{alarmArmed ? "Aktif" : "Senyap"}</span>
+              <span className="hidden sm:inline">Alarm ({alarmArmed ? "Aktif" : "Senyap"})</span>
               {alarmArmed && hasCriticalCondition && <Led tone="crimson" />}
             </button>
 
@@ -384,7 +395,7 @@ export function TopNav() {
               data-guide-target="nav-status"
               onClick={() => setDataSource(live ? "SIMULATOR" : "LIVE_API")}
               title={live ? "Kembali ke simulator sandbox" : "Polling live API setiap 3 detik"}
-              className="flex min-h-[44px] cursor-pointer items-center gap-1.5 panel px-2.5 py-1.5 num text-[11px] uppercase tracking-wider transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
+              className="flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-2 rounded-[4px] border border-hairline bg-card/80 px-2.5 sm:px-3 py-1.5 num text-xs font-medium text-foreground transition-colors hover:border-input hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Led tone={statusTone} />
               <m.span
@@ -403,11 +414,11 @@ export function TopNav() {
               >
                 {live
                   ? apiStatus === "CONNECTING"
-                    ? "MENGHUBUNGKAN..."
+                    ? "Menghubungkan..."
                     : isOfflineSnapshot
-                      ? "CACHE OFFLINE"
-                      : "LIVE API"
-                  : "MODE SIMULASI"}
+                      ? "Cache Offline"
+                      : "Live API"
+                  : "Mode Simulasi"}
               </m.span>
             </button>
 
@@ -416,12 +427,16 @@ export function TopNav() {
                 <button
                   type="button"
                   aria-label="Pengaturan endpoint Live API"
-                  className="grid min-h-[44px] min-w-[44px] cursor-pointer place-items-center panel text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  title="Pengaturan endpoint Live API"
+                  className="grid min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] cursor-pointer place-items-center rounded-[4px] border border-hairline bg-card/80 text-muted-foreground transition-colors hover:border-input hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Settings2 size={15} strokeWidth={1.5} aria-hidden="true" />
+                  <Settings2 size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-80 rounded-[2px] border-border bg-card p-4">
+              <PopoverContent
+                align="end"
+                className="w-80 rounded-[6px] border-hairline bg-card p-4"
+              >
                 <label htmlFor="orion-api-endpoint" className="label-hmi mb-2 block">
                   Endpoint ORION Live API
                 </label>
@@ -430,49 +445,64 @@ export function TopNav() {
                   value={apiUrl}
                   onChange={(e) => setApiUrl(e.target.value)}
                   spellCheck={false}
-                  className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-2.5 py-2 num text-[11px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-3 py-2 num text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
-                <div className="mt-3 space-y-1.5 num text-[11px]">
+                <div className="mt-3 space-y-2 num text-xs">
                   <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">MODE</span>
+                    <span className="text-muted-foreground">Mode</span>
                     <span>{live ? "LIVE_API" : "SIMULATOR"}</span>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">STATUS</span>
+                    <span className="text-muted-foreground">Status</span>
                     <span className={statusClass}>
-                      {isOfflineSnapshot ? "CACHE OFFLINE" : apiStatus}
+                      {isOfflineSnapshot ? "Cache Offline" : apiStatus}
                     </span>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">SINKRONISASI</span>
+                    <span className="text-muted-foreground">Sinkronisasi</span>
                     <span>{lastSyncTime ?? "--"}</span>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">CACHE SNAPSHOT</span>
-                    <span className="text-[11px] text-foreground">
-                      {lastSyncedAt ?? "Belum ada"}
-                    </span>
+                    <span className="text-muted-foreground">Cache snapshot</span>
+                    <span className="text-foreground">{lastSyncedAt ?? "Belum ada"}</span>
                   </div>
                 </div>
                 <button
                   type="button"
                   disabled={!live}
                   onClick={pollNow}
-                  className="mt-3 min-h-[44px] w-full cursor-pointer rounded-[2px] border border-border py-2 num text-[11px] uppercase tracking-wider text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                  className="mt-3 min-h-[44px] w-full cursor-pointer rounded-[4px] border border-input py-2 text-xs font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Cek Koneksi
                 </button>
-                <p className="mt-2 num text-[11px] leading-relaxed text-muted-foreground">
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                   {live
                     ? "Polling otomatis setiap 3 detik saat tab aktif (batas tunggu 2,5 detik). Saat gagal, snapshot lokal terakhir tetap dipertahankan."
                     : "Aktifkan mode Live API untuk melakukan polling endpoint MySQL setiap 3 detik."}
                 </p>
               </PopoverContent>
             </Popover>
+
+            {isFullscreenSupported && (
+              <button
+                id="fullscreen-toggle"
+                type="button"
+                onClick={isFullscreen ? exitFullscreen : enterFullscreen}
+                title={isFullscreen ? "Keluar layar penuh" : "Masuk layar penuh"}
+                aria-label={isFullscreen ? "Keluar layar penuh" : "Masuk layar penuh"}
+                className="grid min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] cursor-pointer place-items-center rounded-[4px] border border-hairline bg-card/80 text-muted-foreground transition-colors hover:border-input hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {isFullscreen ? (
+                  <Minimize2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                ) : (
+                  <Maximize2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                )}
+              </button>
+            )}
           </div>
         </div>
-        <div className="relative border-t border-border">
-          <nav data-guide-target="module-tabs" className="flex overflow-x-auto border-border">
+        <div className="relative border-t border-hairline">
+          <nav data-guide-target="module-tabs" className="flex overflow-x-auto border-hairline">
             {MODULES.map((mod) => {
               const on = mod.id === activeModule;
               return (
@@ -483,20 +513,20 @@ export function TopNav() {
                   onMouseEnter={() => prefetchHmiModule(mod.id)}
                   onFocus={() => prefetchHmiModule(mod.id)}
                   className={cn(
-                    "relative flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 border-r border-border px-3.5 py-2.5 font-display text-[12px] font-medium tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4 sm:py-3 md:px-5",
+                    "relative flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 border-r border-hairline px-4 py-2.5 font-display text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:px-5",
                     on
                       ? "bg-card text-foreground"
                       : "text-muted-foreground hover:bg-card/50 hover:text-foreground",
                   )}
                 >
-                  <span className={cn("num font-semibold", on ? "text-foreground" : "text-dim")}>
+                  <span className={cn("num font-medium", on ? "text-foreground" : "text-dim")}>
                     {mod.id}
                   </span>
                   <span>{mod.label}</span>
                   {on && (
                     <m.span
                       layoutId="module-tab-indicator"
-                      className="absolute inset-x-0 bottom-0 h-0.5 bg-foreground"
+                      className="absolute inset-x-0 bottom-0 h-0.5 bg-crimson"
                       transition={{ duration: DURATION.deliberate, ease: EASE_STANDARD }}
                     />
                   )}
@@ -504,7 +534,7 @@ export function TopNav() {
               );
             })}
           </nav>
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background via-background/70 to-transparent md:hidden" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background via-background/70 to-transparent lg:hidden" />
         </div>
       </header>
 

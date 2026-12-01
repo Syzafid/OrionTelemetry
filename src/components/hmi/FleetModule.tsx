@@ -23,6 +23,7 @@ import {
   FileCheck2,
   FileSpreadsheet,
   Layers,
+  Lock,
   Printer,
   QrCode,
   RefreshCw,
@@ -59,6 +60,7 @@ import {
   type PredictionTone,
 } from "@/lib/battery-analytics";
 import { buildFormattedExcelPrettier } from "@/lib/excel-export";
+import { TECHNICIAN_TICKETING_LOCKED, TICKETING_LOCK_REASON } from "@/lib/feature-flags";
 import {
   computeFleetStatusCounts,
   filterAndSortFleetUnits,
@@ -592,13 +594,13 @@ export function FleetModule() {
       {dataSource === "LIVE_API" && (apiStatus === "FALLBACK_ERROR" || isOfflineSnapshot) && (
         <div
           role="alert"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-[2px] border border-amber/60 bg-amber/10 px-3 py-2 num text-xs text-amber"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-[4px] border border-amber/60 bg-amber/10 px-3 py-2 num text-xs text-amber"
         >
           <span>Koneksi Live API terputus. Menampilkan cache snapshot terakhir.</span>
           <button
             type="button"
             onClick={pollNow}
-            className="inline-flex min-h-[44px] sm:min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[2px] border border-amber/60 bg-background px-3 py-1 text-[11px] font-semibold uppercase text-amber hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] sm:min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-amber/60 bg-background px-3 py-1 text-[11px] font-semibold text-amber hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <RefreshCw size={12} aria-hidden="true" />
             <span>Coba Muat Ulang</span>
@@ -609,14 +611,14 @@ export function FleetModule() {
       <section
         aria-label="Fleet Command and Triage Filter Bar"
         data-guide-target="m02-filter-bar"
-        className="panel shrink-0 flex flex-col gap-2.5 p-3"
+        className="panel panel-toolbar shrink-0 flex flex-col gap-2.5 p-2.5 lg:p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Real-time Multi-Attribute Search Input */}
           <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
             <Search
               size={14}
-              strokeWidth={1.75}
+              strokeWidth={1.5}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
@@ -626,16 +628,16 @@ export function FleetModule() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari Bay, Model, VIN, atau kode DTC (mis. P0133)..."
               aria-label="Cari armada berdasarkan Bay, Model, VIN, Unit ID, atau kode DTC"
-              className="min-h-[44px] w-full rounded-[2px] border border-border bg-background pl-9 pr-11 py-2 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-[44px] w-full rounded-[4px] border border-input bg-background pl-9 pr-11 py-2 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Hapus kata kunci pencarian"
-                className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] cursor-pointer items-center justify-center rounded-[2px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] cursor-pointer items-center justify-center rounded-[4px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X size={13} strokeWidth={1.75} aria-hidden="true" />
+                <X size={13} strokeWidth={1.5} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -662,16 +664,16 @@ export function FleetModule() {
                   type="button"
                   onClick={() => setStatusFilter(f.id)}
                   className={cn(
-                    "num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 py-1.5 text-[11px] uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                    "num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                     active
                       ? f.tone === "dim"
                         ? "border-foreground/60 bg-foreground/10 font-semibold text-foreground"
                         : cn("border-current bg-current/15 font-semibold", `text-${f.tone}`)
-                      : "border-border bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                      : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
                   )}
                 >
                   <span>{f.label}</span>
-                  <span className="rounded-[2px] bg-card px-1.5 py-0.5 text-[11px] font-bold">
+                  <span className="rounded-[4px] bg-card px-1.5 py-0.5 text-[11px] font-medium">
                     {f.count}
                   </span>
                 </button>
@@ -679,12 +681,11 @@ export function FleetModule() {
             })}
           </div>
 
-          {/* Triage Sort Selector & Global Exports */}
           <div className="flex flex-wrap items-center gap-1.5">
             <label className="relative inline-flex items-center">
               <ArrowUpDown
                 size={13}
-                strokeWidth={1.75}
+                strokeWidth={1.5}
                 className="pointer-events-none absolute left-2.5 text-muted-foreground"
                 aria-hidden="true"
               />
@@ -692,7 +693,7 @@ export function FleetModule() {
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as FleetSortMode)}
                 aria-label="Urutkan unit kendaraan berdasarkan kondisi aki"
-                className="min-h-[44px] cursor-pointer rounded-[2px] border border-border bg-background pl-8 pr-7 py-1.5 num text-[11px] font-medium uppercase tracking-wider text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-[44px] cursor-pointer rounded-[4px] border border-input bg-background pl-8 pr-7 py-1.5 num text-[11px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="PRIORITY">Urut: Prioritas Aki</option>
                 <option value="LOWEST_V">Urut: Voltase Terendah</option>
@@ -702,12 +703,12 @@ export function FleetModule() {
             </label>
 
             <div
-              className="num inline-flex min-h-[44px] items-center gap-1.5 rounded-[2px] border border-border bg-secondary/30 px-3 py-1.5 text-[11px] text-muted-foreground"
+              className="num inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] border border-hairline bg-secondary/30 px-3 py-1.5 text-[11px] text-muted-foreground"
               title={`Total ${units.length} unit kendaraan terdaftar di armada yard`}
             >
               <Layers
                 size={13}
-                strokeWidth={1.75}
+                strokeWidth={1.5}
                 className="shrink-0 text-foreground"
                 aria-hidden="true"
               />
@@ -718,10 +719,10 @@ export function FleetModule() {
               type="button"
               data-guide-target="m02-actions"
               onClick={() => openExportModal("EXCEL", activeExportTarget)}
-              className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-secondary/50 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               title={`Konfigurasi & Ekspor Workbook Excel 3-Sheet ber-AutoFilter (${exportUnitCount} unit sesuai filter aktif)`}
             >
-              <FileSpreadsheet size={13} strokeWidth={1.75} aria-hidden="true" />
+              <FileSpreadsheet size={13} strokeWidth={1.5} aria-hidden="true" />
               <span className="hidden sm:inline">Ekspor Excel ({exportUnitCount} Unit)</span>
               <span className="inline sm:hidden">Excel ({exportUnitCount})</span>
             </button>
@@ -729,10 +730,10 @@ export function FleetModule() {
             <button
               type="button"
               onClick={() => openExportModal("CSV", activeExportTarget)}
-              className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[2px] border border-border bg-secondary/50 px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wider text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               title={`Konfigurasi & Unduh Data Mentah CSV 39 Kolom (${exportUnitCount} unit sesuai filter aktif)`}
             >
-              <Download size={12} strokeWidth={1.75} aria-hidden="true" />
+              <Download size={12} strokeWidth={1.5} aria-hidden="true" />
               <span>Unduh CSV ({exportUnitCount})</span>
             </button>
           </div>
@@ -742,7 +743,7 @@ export function FleetModule() {
         {filteredUnits.length > 1 && (
           <div
             data-guide-target="m02-quickjump"
-            className="flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-2"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/80 pt-2"
           >
             <div className="flex items-center gap-1.5 overflow-x-auto card-scroll py-0.5 max-w-full">
               <span className="label-hmi mr-1 shrink-0 text-[11px]">Pilih Cepat:</span>
@@ -758,12 +759,12 @@ export function FleetModule() {
                     type="button"
                     onClick={() => handleQuickJumpUnit(u.unit_id)}
                     className={cn(
-                      "num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                      "num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                       isSelected
                         ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
                         : isOnCurrentDeck
                           ? "border-foreground/35 bg-secondary/50 font-medium text-foreground"
-                          : "border-border bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                          : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
                     )}
                     title={`${u.model} ${u.trim} (${fmtV(u.telemetry.v_bat)}V)`}
                   >
@@ -786,19 +787,19 @@ export function FleetModule() {
                   type="button"
                   disabled={safeDeckPage <= 0}
                   onClick={() => handlePageChange(safeDeckPage - 1)}
-                  className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[2px] border border-border bg-secondary/50 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                  className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <ChevronLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <ChevronLeft size={14} strokeWidth={1.5} aria-hidden="true" />
                   <span>Sebelumnya</span>
                 </button>
                 <button
                   type="button"
                   disabled={safeDeckPage >= totalPages - 1}
                   onClick={() => handlePageChange(safeDeckPage + 1)}
-                  className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[2px] border border-border bg-secondary/50 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                  className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <span>Berikutnya</span>
-                  <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -811,7 +812,7 @@ export function FleetModule() {
         <div className="panel flex flex-1 min-h-0 flex-col items-center justify-center gap-3 p-8 text-center">
           <AlertTriangle size={28} strokeWidth={1.5} className="text-amber" aria-hidden="true" />
           <div>
-            <div className="font-display text-base font-semibold uppercase tracking-wider text-foreground">
+            <div className="font-display text-base font-semibold text-foreground">
               Tidak Ada Unit Kendaraan yang Cocok
             </div>
             <p className="num mt-1 text-xs text-muted-foreground">
@@ -822,9 +823,9 @@ export function FleetModule() {
           <button
             type="button"
             onClick={resetFilters}
-            className="num inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[2px] border border-border bg-secondary px-4 py-2 text-xs font-semibold uppercase tracking-wider text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="num inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[4px] border border-input bg-secondary px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
+            <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
             <span>Reset Pencarian &amp; Filter</span>
           </button>
         </div>
@@ -904,11 +905,10 @@ export function FleetModule() {
                 )}
               >
                 <CriticalFlash flashKey={criticalFlashes[u.unit_id] ?? 0} />
-                {/* 1. LOCKED CARD HEADER (shrink-0) */}
-                <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3">
+                <header className="flex shrink-0 items-start justify-between gap-3 border-b border-hairline px-4 py-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="num rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] font-bold text-foreground">
+                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-foreground">
                         #{String(globalRank).padStart(2, "0")}
                       </span>
                       <span className="num text-xs font-semibold text-foreground">BAY {u.bay}</span>
@@ -916,7 +916,7 @@ export function FleetModule() {
                         ({u.unit_id})
                       </span>
                     </div>
-                    <h3 className="mt-1 font-display text-sm font-semibold uppercase tracking-wider text-foreground truncate">
+                    <h3 className="mt-1 font-display text-sm font-semibold text-foreground truncate">
                       {u.model} <span className="font-normal text-muted-foreground">{u.trim}</span>
                     </h3>
                     <div className="num mt-0.5 text-[11px] text-muted-foreground">
@@ -924,7 +924,7 @@ export function FleetModule() {
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className={cn("num text-xl font-bold leading-none", `text-${tone}`)}>
+                    <div className={cn("num text-xl font-semibold leading-none", `text-${tone}`)}>
                       {fmtV(t.v_bat)}{" "}
                       <span className="text-xs font-normal text-muted-foreground">V</span>
                     </div>
@@ -934,10 +934,10 @@ export function FleetModule() {
                     <div className="mt-1.5 flex items-center justify-end">
                       <span
                         className={cn(
-                          "num inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider",
+                          "num inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
                           conn.isOnline
                             ? "border-emerald/50 bg-emerald/15 text-emerald"
-                            : "border-border bg-secondary/80 text-muted-foreground",
+                            : "border-hairline bg-secondary/80 text-muted-foreground",
                         )}
                       >
                         <Led tone={conn.isOnline ? "emerald" : "dim"} />
@@ -959,16 +959,15 @@ export function FleetModule() {
                 >
                   {/* Group Left: Alert Banner, Stopwatch, OLS Forecast, and 24-Hour Curve */}
                   <div className="space-y-3 min-w-0">
-                    {/* Visual Alarm / Warm-up Banner */}
                     {isCritical ? (
-                      <div className="flex items-start gap-2 rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2">
+                      <div className="flex items-start gap-2 rounded-[4px] border border-crimson/50 bg-crimson/10 px-3 py-2">
                         <AlertTriangle
                           size={15}
                           className="mt-0.5 shrink-0 text-crimson"
                           aria-hidden="true"
                         />
                         <div className="min-w-0 leading-tight">
-                          <div className="num text-[11px] font-semibold uppercase tracking-wide text-crimson">
+                          <div className="num text-[11px] font-semibold tracking-wide text-crimson">
                             {t.dtc_cnt > 0
                               ? `Alarm Kritis & ECU Fault (${t.dtc})`
                               : `Alarm Voltase Kritis (< ${fmtV(crit)} V)`}
@@ -980,14 +979,14 @@ export function FleetModule() {
                         </div>
                       </div>
                     ) : isWarmup ? (
-                      <div className="flex items-start gap-2 rounded-[2px] border border-emerald/50 bg-emerald/10 px-3 py-2">
+                      <div className="flex items-start gap-2 rounded-[4px] border border-emerald/50 bg-emerald/10 px-3 py-2">
                         <BadgeCheck
                           size={15}
                           className="mt-0.5 shrink-0 text-emerald"
                           aria-hidden="true"
                         />
                         <div className="min-w-0 leading-tight">
-                          <div className="num text-[11px] font-semibold uppercase tracking-wide text-emerald">
+                          <div className="num text-[11px] font-semibold tracking-wide text-emerald">
                             Pemanasan Mesin Alternator Aktif
                           </div>
                           <div className="num mt-0.5 text-[11px] text-muted-foreground">
@@ -996,7 +995,7 @@ export function FleetModule() {
                         </div>
                       </div>
                     ) : isWarning ? (
-                      <div className="flex items-center gap-2 rounded-[2px] border border-amber/40 bg-amber/10 px-3 py-2">
+                      <div className="flex items-center gap-2 rounded-[4px] border border-amber/40 bg-amber/10 px-3 py-2">
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber" />
                         <span className="num text-[11px] text-amber">
                           Peringatan: Voltase mendekati ambang kritis ({fmtV(crit)} V). Jadwalkan
@@ -1005,9 +1004,8 @@ export function FleetModule() {
                       </div>
                     ) : null}
 
-                    {/* Active 10-Min Warm-Up Stopwatch */}
                     {t.engine_on && (
-                      <div className="rounded-[2px] border border-emerald/40 bg-background/70 p-2.5">
+                      <div className="rounded-[4px] border border-emerald/40 bg-background/70 p-2.5">
                         <div className="flex justify-between num text-[11px] text-muted-foreground">
                           <span className="flex items-center gap-1 text-foreground">
                             <Timer
@@ -1026,9 +1024,9 @@ export function FleetModule() {
                             {isComplete ? "100% Selesai" : `${progressPct}%`}
                           </span>
                         </div>
-                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-[1px] bg-muted">
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-[4px] bg-muted">
                           <div
-                            className="h-full bg-emerald transition-all duration-500"
+                            className="h-full bg-emerald transition-[width] duration-500"
                             style={{ width: `${progressPct}%` }}
                           />
                         </div>
@@ -1045,7 +1043,7 @@ export function FleetModule() {
                     )}
 
                     {/* OLS Battery Forecast + DS3231SN Thermal Compensation & Arrhenius Penalty */}
-                    <div className="rounded-[2px] border border-border bg-background/60 px-3 py-2 space-y-1.5">
+                    <div className="rounded-[4px] border border-hairline bg-background/60 px-3 py-2 space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="label-hmi flex items-center gap-1.5 text-[11px]">
                           <TrendingDown
@@ -1058,18 +1056,18 @@ export function FleetModule() {
                         </span>
                         <span
                           className={cn(
-                            "num inline-flex items-center rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold",
+                            "num inline-flex items-center rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
                             PREDICTION_BADGE_STYLE[prediction.tone],
                           )}
                         >
                           {prediction.statusText}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/60 pt-1.5 num text-[11px] text-muted-foreground">
+                      <div className="flex flex-wrap items-center justify-between gap-1 border-t border-hairline/60 pt-1.5 num text-[11px] text-muted-foreground">
                         <span className="flex items-center gap-1 text-foreground/90">
                           <Thermometer
                             size={11}
-                            strokeWidth={1.75}
+                            strokeWidth={1.5}
                             className="text-muted-foreground"
                             aria-hidden="true"
                           />
@@ -1095,7 +1093,6 @@ export function FleetModule() {
                       </div>
                     </div>
 
-                    {/* Battery Voltage Trend vs Critical Threshold */}
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center justify-between gap-2 num text-[11px]">
                         <span className="font-medium text-muted-foreground">
@@ -1175,8 +1172,7 @@ export function FleetModule() {
 
                   {/* Group Right: Hardware Metrics, Diagnostic Summary + Quick Nav, and Ticket Workflow */}
                   <div className="space-y-3 min-w-0">
-                    {/* Complementary Hardware Metrics (Non-duplicated from header) */}
-                    <div className="grid grid-cols-3 gap-2 border-t border-border pt-2.5 lg:border-t-0 lg:pt-0">
+                    <div className="grid grid-cols-3 gap-2 border-t border-hairline pt-2.5 lg:border-t-0 lg:pt-0">
                       <Stat
                         label="Arus Tidur"
                         value={t.engine_on ? "BYPASS" : t.shunt_sleep_ua}
@@ -1199,10 +1195,10 @@ export function FleetModule() {
                     {/* Ringkasan Diagnostik & Jaringan + Pintasan Lintas Modul */}
                     <div
                       className={cn(
-                        "rounded-[2px] border p-2.5 num text-[11px] space-y-1",
+                        "rounded-[4px] border p-2.5 num text-[11px] space-y-1",
                         isCritical
                           ? "border-crimson/35 bg-background/85"
-                          : "border-border bg-background/45",
+                          : "border-hairline bg-background/45",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2 text-muted-foreground">
@@ -1239,7 +1235,7 @@ export function FleetModule() {
                               : "Real-time")}
                         </span>
                       </div>
-                      <div className="pt-1.5 border-t border-border/50 flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="pt-1.5 border-t border-hairline/50 flex flex-wrap items-center justify-between gap-1.5">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1247,7 +1243,7 @@ export function FleetModule() {
                             selectUnit(u.unit_id);
                             setActiveModule("01");
                           }}
-                          className="num inline-flex min-h-[28px] cursor-pointer items-center rounded-[2px] border border-border bg-secondary/50 px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          className="num inline-flex min-h-[44px] md:min-h-[32px] cursor-pointer items-center rounded-[4px] border border-input bg-secondary/50 px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         >
                           Topologi &amp; Probe (01)
                         </button>
@@ -1259,7 +1255,7 @@ export function FleetModule() {
                               selectUnit(u.unit_id);
                               setActiveModule("04");
                             }}
-                            className="num inline-flex min-h-[28px] cursor-pointer items-center rounded-[2px] border border-crimson/60 bg-crimson/15 px-2 py-0.5 text-[11px] font-semibold text-crimson transition-colors hover:bg-crimson/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            className="num inline-flex min-h-[44px] md:min-h-[32px] cursor-pointer items-center rounded-[4px] border border-crimson/60 bg-crimson/15 px-2 py-0.5 text-[11px] font-semibold text-crimson transition-colors hover:bg-crimson/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                           >
                             Diagnostik DTC (04)
                           </button>
@@ -1271,13 +1267,13 @@ export function FleetModule() {
                     {(unitTicket || isCritical || isWarning) && (
                       <div
                         data-guide-target={idx === 0 ? "m02-card-ticket" : undefined}
-                        className="rounded-[2px] border border-border bg-background/70 p-2.5 space-y-2"
+                        className="rounded-[4px] border border-hairline bg-background/70 p-2.5 space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="label-hmi flex items-center gap-1.5 text-[11px] text-foreground">
                             <Wrench
                               size={12}
-                              strokeWidth={1.75}
+                              strokeWidth={1.5}
                               className="text-muted-foreground"
                               aria-hidden="true"
                             />
@@ -1287,51 +1283,71 @@ export function FleetModule() {
                                 : "Triage Pemeliharaan"}
                             </span>
                           </span>
-                          <span
-                            className={cn(
-                              "num inline-flex items-center gap-1 overflow-hidden rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider transition-colors duration-200",
-                              TICKET_BADGE_STYLE[unitTicket?.status ?? "OPEN"],
-                            )}
-                          >
-                            {unitTicket?.status === "RESOLVED" && (
-                              <ResolveCheck
-                                animateIn={!initialResolvedRef.current?.has(u.unit_id)}
-                                className="h-3 w-3"
-                              />
-                            )}
-                            <m.span
-                              key={unitTicket?.status ?? "OPEN"}
-                              initial={cardsMountedRef.current ? { opacity: 0, y: -4 } : false}
-                              animate={{ opacity: 1, y: 0 }}
-                              transition={{ duration: DURATION.quick, ease: EASE_STANDARD }}
+                          {TECHNICIAN_TICKETING_LOCKED ? (
+                            <span
+                              className="num inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-secondary/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                              title={TICKETING_LOCK_REASON}
                             >
-                              {(unitTicket?.status ?? "OPEN").replace("_", " ")}
-                            </m.span>
-                          </span>
-                        </div>
-                        <div className="num text-[11px] leading-relaxed text-muted-foreground">
-                          <div>
-                            PIC:{" "}
-                            <span className="font-medium text-foreground">
-                              {unitTicket?.assigned_to ?? "Belum Diisi"}
+                              <Lock size={11} strokeWidth={1.5} aria-hidden="true" />
+                              <span>Dikunci</span>
                             </span>
-                          </div>
-                          <div
-                            className="truncate"
-                            title={unitTicket?.handover_note ?? u.status_label}
-                          >
-                            Catatan:{" "}
-                            <span className="text-foreground/85">
-                              {unitTicket?.handover_note ?? u.status_label}
+                          ) : (
+                            <span
+                              className={cn(
+                                "num inline-flex items-center gap-1 overflow-hidden rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold transition-colors duration-200",
+                                TICKET_BADGE_STYLE[unitTicket?.status ?? "OPEN"],
+                              )}
+                            >
+                              {unitTicket?.status === "RESOLVED" && (
+                                <ResolveCheck
+                                  animateIn={!initialResolvedRef.current?.has(u.unit_id)}
+                                  className="h-3 w-3"
+                                />
+                              )}
+                              <m.span
+                                key={unitTicket?.status ?? "OPEN"}
+                                initial={cardsMountedRef.current ? { opacity: 0, y: -4 } : false}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: DURATION.quick, ease: EASE_STANDARD }}
+                              >
+                                {(unitTicket?.status ?? "OPEN").replace("_", " ")}
+                              </m.span>
                             </span>
-                          </div>
+                          )}
                         </div>
+                        {TECHNICIAN_TICKETING_LOCKED ? (
+                          <div className="num rounded-[4px] border border-hairline bg-secondary/40 px-2 py-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                            {TICKETING_LOCK_REASON}
+                          </div>
+                        ) : (
+                          <div className="num text-[11px] leading-relaxed text-muted-foreground">
+                            <div>
+                              PIC:{" "}
+                              <span className="font-medium text-foreground">
+                                {unitTicket?.assigned_to ?? "Belum Diisi"}
+                              </span>
+                            </div>
+                            <div
+                              className="truncate"
+                              title={unitTicket?.handover_note ?? u.status_label}
+                            >
+                              Catatan:{" "}
+                              <span className="text-foreground/85">
+                                {unitTicket?.handover_note ?? u.status_label}
+                              </span>
+                            </div>
+                          </div>
+                        )}
                         <div className="grid grid-cols-2 gap-1.5">
                           <button
                             type="button"
-                            disabled={unitTicket?.status === "IN_PROGRESS"}
+                            disabled={
+                              TECHNICIAN_TICKETING_LOCKED || unitTicket?.status === "IN_PROGRESS"
+                            }
+                            title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (TECHNICIAN_TICKETING_LOCKED) return;
                               updateTicketStatus(
                                 u.unit_id,
                                 "IN_PROGRESS",
@@ -1341,21 +1357,35 @@ export function FleetModule() {
                                 "Sedang diperiksa di area gudang.",
                               );
                             }}
-                            className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[2px] border border-amber/50 bg-amber/10 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber transition-colors hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                            className={cn(
+                              "num inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border px-2 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45",
+                              TECHNICIAN_TICKETING_LOCKED
+                                ? "border-hairline bg-secondary/40 text-muted-foreground"
+                                : "cursor-pointer border-amber/50 bg-amber/10 text-amber hover:bg-amber/20",
+                            )}
                           >
-                            <Wrench size={12} strokeWidth={1.75} aria-hidden="true" />
+                            <Wrench size={12} strokeWidth={1.5} aria-hidden="true" />
                             <span>Klaim Tiket</span>
                           </button>
                           <button
                             type="button"
-                            disabled={unitTicket?.status === "RESOLVED"}
+                            disabled={
+                              TECHNICIAN_TICKETING_LOCKED || unitTicket?.status === "RESOLVED"
+                            }
+                            title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (TECHNICIAN_TICKETING_LOCKED) return;
                               setResolvingTicketUnitId(u.unit_id);
                             }}
-                            className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[2px] border border-emerald/50 bg-emerald/10 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald transition-colors hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                            className={cn(
+                              "num inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border px-2 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45",
+                              TECHNICIAN_TICKETING_LOCKED
+                                ? "border-hairline bg-secondary/40 text-muted-foreground"
+                                : "cursor-pointer border-emerald/50 bg-emerald/10 text-emerald hover:bg-emerald/20",
+                            )}
                           >
-                            <ClipboardCheck size={12} strokeWidth={1.75} aria-hidden="true" />
+                            <ClipboardCheck size={12} strokeWidth={1.5} aria-hidden="true" />
                             <span>Tutup Tiket...</span>
                           </button>
                         </div>
@@ -1364,10 +1394,9 @@ export function FleetModule() {
                   </div>
                 </div>
 
-                {/* 3. LOCKED CARD FOOTER (shrink-0) */}
                 <footer
                   data-guide-target={idx === 0 ? "m02-card-actions" : undefined}
-                  className="shrink-0 border-t border-border bg-card/95 p-3 space-y-2"
+                  className="shrink-0 border-t border-hairline bg-card/95 p-3 space-y-2"
                 >
                   {!t.engine_on && u.in_yard && t.v_bat < 12.4 && (
                     <button
@@ -1378,11 +1407,11 @@ export function FleetModule() {
                         selectUnit(u.unit_id);
                         dispatchWarmup(u.unit_id);
                       }}
-                      className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] border border-amber/60 bg-amber/10 py-2 num text-[11px] font-semibold uppercase tracking-wider text-amber transition-colors hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-amber/60 bg-amber/10 py-2 num text-[11px] font-semibold text-amber transition-colors hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Thermometer
                         size={14}
-                        strokeWidth={1.75}
+                        strokeWidth={1.5}
                         className="shrink-0"
                         aria-hidden="true"
                       />
@@ -1394,19 +1423,19 @@ export function FleetModule() {
                     </button>
                   )}
 
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-2 xl:grid-cols-4 gap-1.5">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         openExportModal("EXCEL", u.unit_id);
                       }}
-                      className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[2px] border border-border bg-secondary/40 px-1.5 py-2 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-1.5 py-2 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       title="Konfigurasi & Unduh Laporan Excel (.xls)"
                     >
                       <FileSpreadsheet
                         size={13}
-                        strokeWidth={1.75}
+                        strokeWidth={1.5}
                         className="shrink-0"
                         aria-hidden="true"
                       />
@@ -1418,12 +1447,12 @@ export function FleetModule() {
                         e.stopPropagation();
                         openExportModal("CSV", u.unit_id);
                       }}
-                      className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[2px] border border-border bg-secondary/40 px-1.5 py-2 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-1.5 py-2 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       title="Konfigurasi & Unduh Log CSV"
                     >
                       <Download
                         size={13}
-                        strokeWidth={1.75}
+                        strokeWidth={1.5}
                         className="shrink-0"
                         aria-hidden="true"
                       />
@@ -1436,19 +1465,24 @@ export function FleetModule() {
                         void handleCopyDeepLink(u.unit_id);
                       }}
                       className={cn(
-                        "num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[2px] border px-1.5 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                        "num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border px-1.5 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                         isCopied
                           ? "border-foreground/60 bg-secondary text-foreground font-semibold"
-                          : "border-border bg-secondary/40 text-foreground hover:border-foreground/60 hover:bg-secondary",
+                          : "border-input bg-secondary/40 text-foreground hover:border-foreground/60 hover:bg-secondary",
                       )}
                       title={`Salin URL Deep-Link untuk ${u.unit_id}`}
                     >
                       {isCopied ? (
-                        <Check size={13} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+                        <Check
+                          size={13}
+                          strokeWidth={1.5}
+                          className="shrink-0"
+                          aria-hidden="true"
+                        />
                       ) : (
                         <QrCode
                           size={13}
-                          strokeWidth={1.75}
+                          strokeWidth={1.5}
                           className="shrink-0"
                           aria-hidden="true"
                         />
@@ -1461,11 +1495,11 @@ export function FleetModule() {
                         e.stopPropagation();
                         openPdiModal(u.unit_id);
                       }}
-                      className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[2px] border border-border bg-secondary/40 px-1.5 py-2 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-1.5 py-2 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       <FileCheck2
                         size={13}
-                        strokeWidth={1.75}
+                        strokeWidth={1.5}
                         className="shrink-0"
                         aria-hidden="true"
                       />
@@ -1534,7 +1568,7 @@ export function FleetModule() {
             onClose={() => setExportModalOpen(false)}
           />
         )}
-        {resolvingTicketUnitId && (
+        {!TECHNICIAN_TICKETING_LOCKED && resolvingTicketUnitId && (
           <TicketResolutionModal
             unitId={resolvingTicketUnitId}
             bay={units.find((u) => u.unit_id === resolvingTicketUnitId)?.bay ?? ""}
@@ -1659,7 +1693,7 @@ function PdiCertificateModal({
       }}
     >
       <m.div
-        className="pdi-certificate-sheet panel card-scroll relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-border bg-card p-4 sm:p-6 shadow-2xl"
+        className="pdi-certificate-sheet panel card-scroll rounded-[6px] relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-hairline bg-card p-4 sm:p-6 shadow-2xl"
         initial={{ opacity: 0, scale: 0.98, y: -8 }}
         animate={{
           opacity: 1,
@@ -1674,7 +1708,7 @@ function PdiCertificateModal({
           transition: { duration: DURATION.instant, ease: EASE_EXIT },
         }}
       >
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-4">
           <div className="flex flex-1 min-w-[240px] flex-wrap items-center gap-3.5">
             <OrionLogo
               variant="icon"
@@ -1686,12 +1720,12 @@ function PdiCertificateModal({
               className="print-only-logo h-12 w-12 shrink-0 rounded-[8px]"
             />
             <div className="min-w-0 flex-1">
-              <div className="num text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="num text-[11px] font-semibold text-muted-foreground">
                 ORION: SISTEM TELEMETRI &amp; DIGITAL TWIN DIPO STOCK YARD
               </div>
               <h2
                 id="pdi-cert-title"
-                className="font-display text-base sm:text-lg font-semibold uppercase tracking-wider text-foreground mt-0.5"
+                className="font-display text-base sm:text-lg font-semibold text-foreground mt-0.5"
               >
                 SERTIFIKAT INSPEKSI PRA-KIRIM (PDI) &amp; KESEHATAN BATERAI
               </h2>
@@ -1703,25 +1737,25 @@ function PdiCertificateModal({
 
           {/* Right Header: Pure SVG QR Code + Close Button */}
           <div className="flex items-start gap-3">
-            <div className="flex flex-col items-center rounded-[2px] border border-border bg-background/60 p-2 text-center">
+            <div className="flex flex-col items-center rounded-[4px] border border-hairline bg-background/60 p-2 text-center">
               <UnitQrCode value={deepLinkUrl} size={96} animateBuild />
-              <span className="num mt-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="num mt-1.5 text-[11px] font-semibold text-muted-foreground">
                 PINDAI TAUTAN MOBILE UNIT
               </span>
               <button
                 type="button"
                 onClick={() => void handleCopyModalUrl()}
                 className={cn(
-                  "print-hidden num mt-1.5 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                  "print-hidden num mt-1.5 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border px-2.5 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                   deepLinkCopied
                     ? "border-foreground/60 bg-secondary text-foreground"
-                    : "border-border bg-secondary/50 text-foreground hover:border-foreground/60 hover:bg-secondary",
+                    : "border-input bg-secondary/50 text-foreground hover:border-foreground/60 hover:bg-secondary",
                 )}
               >
                 {deepLinkCopied ? (
-                  <Check size={12} strokeWidth={2} aria-hidden="true" />
+                  <Check size={12} strokeWidth={1.5} aria-hidden="true" />
                 ) : (
-                  <Copy size={12} strokeWidth={1.75} aria-hidden="true" />
+                  <Copy size={12} strokeWidth={1.5} aria-hidden="true" />
                 )}
                 <span>{deepLinkCopied ? "URL Tersalin!" : "Salin URL Deep-Link"}</span>
               </button>
@@ -1731,16 +1765,16 @@ function PdiCertificateModal({
               type="button"
               onClick={onClose}
               aria-label="Tutup sertifikat PDI"
-              className="print-hidden inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[2px] border border-border text-muted-foreground transition-colors hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="print-hidden inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[4px] border border-input text-muted-foreground transition-colors hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <X size={18} strokeWidth={1.75} aria-hidden="true" />
+              <X size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
         </div>
 
         <div
           className={cn(
-            "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[2px] border px-4 py-3",
+            "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[4px] border px-4 py-3",
             isOverallPassed
               ? "border-emerald/50 bg-emerald/10 text-emerald"
               : "border-crimson/60 bg-crimson/10 text-crimson",
@@ -1748,12 +1782,12 @@ function PdiCertificateModal({
         >
           <div className="flex items-center gap-2.5">
             {isOverallPassed ? (
-              <CheckCircle2 size={20} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+              <CheckCircle2 size={20} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
             ) : (
-              <AlertTriangle size={20} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+              <AlertTriangle size={20} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
             )}
             <div>
-              <div className="num text-xs font-bold uppercase tracking-wider">
+              <div className="num text-xs font-semibold">
                 {isOverallPassed ? "PDI PASSED" : "PDI HOLD / ACTION REQUIRED"}
               </div>
               <div className="num text-[11px] text-foreground/85 mt-0.5">
@@ -1769,7 +1803,7 @@ function PdiCertificateModal({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 rounded-[2px] border border-border bg-background/50 p-3.5 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-2 gap-3 rounded-[4px] border border-hairline bg-background/50 p-3.5 sm:grid-cols-3">
           <div>
             <div className="label-hmi text-[11px]">Model &amp; Trim</div>
             <div className="num mt-0.5 text-xs font-semibold text-foreground">
@@ -1806,17 +1840,17 @@ function PdiCertificateModal({
           </div>
         </div>
 
-        <div className="mt-4 overflow-x-auto border border-border">
+        <div className="mt-4 overflow-x-auto border border-hairline">
           <table className="w-full border-collapse text-left num text-xs">
             <thead>
-              <tr className="border-b border-border bg-secondary/50 text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-hairline bg-secondary/50 text-[11px] text-muted-foreground">
                 <th className="py-2.5 px-3 font-medium">Parameter Teknis</th>
                 <th className="py-2.5 px-3 font-medium">Hasil Ukur</th>
                 <th className="py-2.5 px-3 font-medium">Standar Target</th>
                 <th className="py-2.5 px-3 text-right font-medium">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-hairline">
               {checklist.map((item) => (
                 <tr key={item.parameter} className="hover:bg-secondary/20">
                   <td className="py-2.5 px-3 font-sans font-medium text-foreground">
@@ -1827,16 +1861,16 @@ function PdiCertificateModal({
                   <td className="py-2.5 px-3 text-right">
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold uppercase",
+                        "inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
                         item.passed
                           ? "border-emerald/40 bg-emerald/10 text-emerald"
                           : "border-crimson/50 bg-crimson/15 text-crimson",
                       )}
                     >
                       {item.passed ? (
-                        <CheckCircle2 size={11} strokeWidth={2} aria-hidden="true" />
+                        <CheckCircle2 size={11} strokeWidth={1.5} aria-hidden="true" />
                       ) : (
-                        <XCircle size={11} strokeWidth={2} aria-hidden="true" />
+                        <XCircle size={11} strokeWidth={1.5} aria-hidden="true" />
                       )}
                       {item.passed ? "PASS" : "FAIL"}
                     </span>
@@ -1847,34 +1881,34 @@ function PdiCertificateModal({
           </table>
         </div>
 
-        <div className="mt-4 rounded-[2px] border border-border/80 bg-background/40 px-3.5 py-2.5 num text-[11px] leading-relaxed text-muted-foreground">
+        <div className="mt-4 rounded-[4px] border border-hairline/80 bg-background/40 px-3.5 py-2.5 num text-[11px] leading-relaxed text-muted-foreground">
           Proyek ORION (Magang D4 TRPL TI: Sistem Pemantauan Stock Yard). Platform telemetri
           independen; bukan produk resmi dari dan tidak berafiliasi dengan Mitsubishi Motors.
         </div>
 
-        <div className="print-hidden mt-4 flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
+        <div className="print-hidden mt-4 flex flex-wrap items-center justify-end gap-2.5 border-t border-hairline pt-4">
           <button
             type="button"
             onClick={onExportExcel}
-            className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[2px] border border-border bg-secondary/60 px-3.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-input bg-secondary/60 px-3.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <FileSpreadsheet size={15} strokeWidth={1.75} aria-hidden="true" />
+            <FileSpreadsheet size={15} strokeWidth={1.5} aria-hidden="true" />
             <span>Ekspor Laporan Excel</span>
           </button>
           <button
             type="button"
             onClick={onExportCsv}
-            className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[2px] border border-border bg-secondary/60 px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-input bg-secondary/60 px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <Download size={15} strokeWidth={1.75} aria-hidden="true" />
+            <Download size={15} strokeWidth={1.5} aria-hidden="true" />
             <span>Unduh Log CSV</span>
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[2px] border border-foreground/50 bg-secondary px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-foreground/50 bg-secondary px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <Printer size={15} strokeWidth={1.75} aria-hidden="true" />
+            <Printer size={15} strokeWidth={1.5} aria-hidden="true" />
             <span>Cetak / Simpan PDF</span>
           </button>
         </div>
@@ -1932,7 +1966,7 @@ function TicketResolutionModal({
       }}
     >
       <m.div
-        className="panel relative w-full max-w-lg border border-border bg-card p-4 sm:p-6 shadow-2xl"
+        className="panel rounded-[6px] relative w-full max-w-lg border border-hairline bg-card p-4 sm:p-6 shadow-2xl"
         initial={{ opacity: 0, scale: 0.98, y: -8 }}
         animate={{
           opacity: 1,
@@ -1947,12 +1981,12 @@ function TicketResolutionModal({
           transition: { duration: DURATION.instant, ease: EASE_EXIT },
         }}
       >
-        <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="flex items-center justify-between border-b border-hairline pb-3">
           <div className="flex items-center gap-2">
             <ClipboardCheck size={18} className="text-emerald" />
             <h2
               id="ticket-resolve-title"
-              className="font-display text-sm font-semibold text-foreground uppercase tracking-wider"
+              className="font-display text-sm font-semibold text-foreground"
             >
               Form Penanganan &amp; Penutupan Tiket Pemeliharaan
             </h2>
@@ -1961,17 +1995,17 @@ function TicketResolutionModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup formulir"
-            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] cursor-pointer items-center justify-center rounded-[2px] border border-border text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] cursor-pointer items-center justify-center rounded-[4px] border border-input text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X size={16} aria-hidden="true" />
           </button>
         </div>
 
         <div className="mt-4 space-y-3.5 num text-xs">
-          <div className="rounded-[2px] border border-border bg-background/50 p-3 flex items-center justify-between">
+          <div className="rounded-[4px] border border-hairline bg-background/50 p-3 flex items-center justify-between">
             <div>
               <div className="label-hmi text-[11px]">Target Unit &amp; Lokasi</div>
-              <div className="font-bold text-foreground mt-0.5">
+              <div className="font-medium text-foreground mt-0.5">
                 {bay} · {model}
               </div>
             </div>
@@ -1993,7 +2027,7 @@ function TicketResolutionModal({
               type="text"
               value={techName}
               onChange={(e) => setTechName(e.target.value)}
-              className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               placeholder="Contoh: Teknisi Shift Pagi"
             />
           </div>
@@ -2009,7 +2043,7 @@ function TicketResolutionModal({
               id="ticket-tech-action"
               value={techAction}
               onChange={(e) => setTechAction(e.target.value)}
-              className="min-h-[44px] w-full rounded-[2px] border border-border bg-background px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="Pengisian Daya Baterai (Charger 2 Jam)">
                 Pengisian Daya Baterai (Charger 2 Jam)
@@ -2038,24 +2072,24 @@ function TicketResolutionModal({
               value={techNotes}
               onChange={(e) => setTechNotes(e.target.value)}
               rows={3}
-              className="w-full rounded-[2px] border border-border bg-background px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full rounded-[4px] border border-input bg-background px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               placeholder="Deskripsi hasil penanganan..."
             />
           </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-end gap-2.5 border-t border-border pt-4">
+        <div className="mt-5 flex items-center justify-end gap-2.5 border-t border-hairline pt-4">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-[2px] border border-border bg-secondary/50 px-4 py-2 num text-xs font-medium text-foreground hover:bg-secondary"
+            className="inline-flex min-h-[44px] md:min-h-[38px] cursor-pointer items-center justify-center rounded-[4px] border border-input bg-secondary/50 px-4 py-2 num text-xs font-medium text-foreground hover:bg-secondary"
           >
             Batal
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-emerald/60 bg-emerald/15 px-4 py-2 num text-xs font-semibold text-emerald hover:bg-emerald/25"
+            className="inline-flex min-h-[44px] md:min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-emerald/60 bg-emerald/15 px-4 py-2 num text-xs font-semibold text-emerald hover:bg-emerald/25"
           >
             <ClipboardCheck size={14} />
             <span>Sahkan &amp; Tutup Tiket</span>
@@ -2177,7 +2211,7 @@ function ExportConfigModal({
       }}
     >
       <m.div
-        className="panel card-scroll relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-border bg-card p-4 sm:p-6 shadow-2xl"
+        className="panel card-scroll rounded-[6px] relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-hairline bg-card p-4 sm:p-6 shadow-2xl"
         initial={{ opacity: 0, scale: 0.98, y: -8 }}
         animate={{
           opacity: 1,
@@ -2192,13 +2226,13 @@ function ExportConfigModal({
           transition: { duration: DURATION.instant, ease: EASE_EXIT },
         }}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-border pb-3.5">
+        <div className="flex items-start justify-between gap-3 border-b border-hairline pb-3.5">
           <div className="flex items-center gap-2.5">
-            <Calendar size={18} strokeWidth={1.75} className="text-foreground shrink-0" />
+            <Calendar size={18} strokeWidth={1.5} className="text-foreground shrink-0" />
             <div>
               <h2
                 id="export-config-title"
-                className="font-display text-sm sm:text-base font-semibold uppercase tracking-wider text-foreground"
+                className="font-display text-sm sm:text-base font-semibold text-foreground"
               >
                 Konfigurasi Ekspor Laporan Telemetri
               </h2>
@@ -2212,9 +2246,9 @@ function ExportConfigModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup konfigurasi ekspor"
-            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[2px] border border-border text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
+            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[4px] border border-input text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
           >
-            <X size={17} strokeWidth={1.75} aria-hidden="true" />
+            <X size={17} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
 
@@ -2227,10 +2261,10 @@ function ExportConfigModal({
                 type="button"
                 onClick={() => setFormat("EXCEL")}
                 className={cn(
-                  "flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[2px] border px-3 py-2 text-left transition-colors",
+                  "flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[4px] border px-3 py-2 text-left transition-colors",
                   format === "EXCEL"
                     ? "border-foreground/70 bg-secondary text-foreground font-semibold"
-                    : "border-border bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                    : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
                 )}
               >
                 <FileSpreadsheet size={15} className="shrink-0" aria-hidden="true" />
@@ -2245,10 +2279,10 @@ function ExportConfigModal({
                 type="button"
                 onClick={() => setFormat("CSV")}
                 className={cn(
-                  "flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[2px] border px-3 py-2 text-left transition-colors",
+                  "flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[4px] border px-3 py-2 text-left transition-colors",
                   format === "CSV"
                     ? "border-foreground/70 bg-secondary text-foreground font-semibold"
-                    : "border-border bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                    : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
                 )}
               >
                 <Download size={15} className="shrink-0" aria-hidden="true" />
@@ -2270,10 +2304,10 @@ function ExportConfigModal({
                 type="button"
                 onClick={() => setUnitScope("ALL")}
                 className={cn(
-                  "min-h-[44px] cursor-pointer rounded-[2px] border px-3 py-2 text-[11px] transition-colors",
+                  "min-h-[44px] cursor-pointer rounded-[4px] border px-3 py-2 text-[11px] transition-colors",
                   unitScope === "ALL"
                     ? "border-foreground/70 bg-secondary text-foreground font-semibold"
-                    : "border-border bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                    : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
                 )}
               >
                 Seluruh Armada ({units.length})
@@ -2283,10 +2317,10 @@ function ExportConfigModal({
                 disabled={filteredCount === 0}
                 onClick={() => setUnitScope("FILTERED")}
                 className={cn(
-                  "min-h-[44px] cursor-pointer rounded-[2px] border px-3 py-2 text-[11px] transition-colors disabled:opacity-45 disabled:cursor-not-allowed",
+                  "min-h-[44px] cursor-pointer rounded-[4px] border px-3 py-2 text-[11px] transition-colors disabled:opacity-45 disabled:cursor-not-allowed",
                   unitScope === "FILTERED"
                     ? "border-foreground/70 bg-secondary text-foreground font-semibold"
-                    : "border-border bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                    : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
                 )}
               >
                 Filter Layar ({filteredCount})
@@ -2295,10 +2329,10 @@ function ExportConfigModal({
                 type="button"
                 onClick={() => setUnitScope("CUSTOM")}
                 className={cn(
-                  "min-h-[44px] cursor-pointer rounded-[2px] border px-3 py-2 text-[11px] transition-colors",
+                  "min-h-[44px] cursor-pointer rounded-[4px] border px-3 py-2 text-[11px] transition-colors",
                   unitScope === "CUSTOM"
                     ? "border-foreground/70 bg-secondary text-foreground font-semibold"
-                    : "border-border bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                    : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
                 )}
               >
                 Pilih Unit Spesifik ({customUnits.length})
@@ -2306,8 +2340,8 @@ function ExportConfigModal({
             </div>
 
             {unitScope === "CUSTOM" && (
-              <div className="mt-2 rounded-[2px] border border-border bg-background/60 p-2.5">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-border/60 text-[11px]">
+              <div className="mt-2 rounded-[4px] border border-hairline bg-background/60 p-2.5">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-hairline/60 text-[11px]">
                   <span className="text-muted-foreground">
                     Centang unit yang ingin dimasukkan ke laporan:
                   </span>
@@ -2335,10 +2369,10 @@ function ExportConfigModal({
                       <label
                         key={u.unit_id}
                         className={cn(
-                          "flex cursor-pointer items-center gap-2 rounded-[2px] border px-2.5 py-1.5 text-[11px]",
+                          "flex cursor-pointer items-center gap-2 rounded-[4px] border px-2.5 py-1.5 text-[11px]",
                           checked
                             ? "border-foreground/50 bg-secondary/70 text-foreground"
-                            : "border-border/60 bg-background/40 text-muted-foreground",
+                            : "border-hairline/60 bg-background/40 text-muted-foreground",
                         )}
                       >
                         <input
@@ -2372,10 +2406,10 @@ function ExportConfigModal({
                   type="button"
                   onClick={() => onChangePeriod(opt.id)}
                   className={cn(
-                    "min-h-[40px] cursor-pointer rounded-[2px] border px-2.5 py-1.5 text-[11px] transition-colors",
+                    "min-h-[44px] md:min-h-[38px] cursor-pointer rounded-[4px] border px-2.5 py-1.5 text-[11px] transition-colors",
                     period === opt.id
                       ? "border-foreground/70 bg-secondary text-foreground font-semibold"
-                      : "border-border bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                      : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
                   )}
                 >
                   {opt.label}
@@ -2384,7 +2418,7 @@ function ExportConfigModal({
             </div>
 
             {period === "DAILY" && (
-              <div className="mt-2 rounded-[2px] border border-border bg-background/60 p-2.5 flex flex-wrap items-center gap-3">
+              <div className="mt-2 rounded-[4px] border border-hairline bg-background/60 p-2.5 flex flex-wrap items-center gap-3">
                 <label className="text-[11px] text-muted-foreground" htmlFor="export-date-input">
                   Pilih Tanggal Harian:
                 </label>
@@ -2393,13 +2427,13 @@ function ExportConfigModal({
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="min-h-[38px] rounded-[2px] border border-border bg-background px-2.5 py-1 text-xs text-foreground"
+                  className="min-h-[44px] md:min-h-[38px] rounded-[4px] border border-input bg-background px-2.5 py-1 text-xs text-foreground"
                 />
               </div>
             )}
 
             {period === "MONTHLY" && (
-              <div className="mt-2 rounded-[2px] border border-border bg-background/60 p-2.5 flex flex-wrap items-center gap-2.5">
+              <div className="mt-2 rounded-[4px] border border-hairline bg-background/60 p-2.5 flex flex-wrap items-center gap-2.5">
                 <label className="text-[11px] text-muted-foreground" htmlFor="export-month-select">
                   Pilih Bulan &amp; Tahun:
                 </label>
@@ -2408,7 +2442,7 @@ function ExportConfigModal({
                   aria-label="Pilih bulan laporan"
                   value={selectedMonthNum}
                   onChange={(e) => setMonth(`${selectedMonthYear}-${e.target.value}`)}
-                  className="min-h-[38px] rounded-[2px] border border-border bg-background px-2.5 py-1 text-xs text-foreground"
+                  className="min-h-[44px] md:min-h-[38px] rounded-[4px] border border-input bg-background px-2.5 py-1 text-xs text-foreground"
                 >
                   {MONTH_OPTIONS.map((mOpt) => (
                     <option key={mOpt.value} value={mOpt.value}>
@@ -2420,7 +2454,7 @@ function ExportConfigModal({
                   aria-label="Pilih tahun untuk laporan bulanan"
                   value={selectedMonthYear}
                   onChange={(e) => setMonth(`${e.target.value}-${selectedMonthNum}`)}
-                  className="min-h-[38px] rounded-[2px] border border-border bg-background px-2.5 py-1 text-xs text-foreground"
+                  className="min-h-[44px] md:min-h-[38px] rounded-[4px] border border-input bg-background px-2.5 py-1 text-xs text-foreground"
                 >
                   {yearOptions.map((yOpt) => (
                     <option key={yOpt} value={yOpt}>
@@ -2432,7 +2466,7 @@ function ExportConfigModal({
             )}
 
             {period === "YEARLY" && (
-              <div className="mt-2 rounded-[2px] border border-border bg-background/60 p-2.5 flex flex-wrap items-center gap-3">
+              <div className="mt-2 rounded-[4px] border border-hairline bg-background/60 p-2.5 flex flex-wrap items-center gap-3">
                 <label className="text-[11px] text-muted-foreground" htmlFor="export-year-select">
                   Pilih Tahun Laporan:
                 </label>
@@ -2440,7 +2474,7 @@ function ExportConfigModal({
                   id="export-year-select"
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
-                  className="min-h-[38px] rounded-[2px] border border-border bg-background px-2.5 py-1 text-xs text-foreground"
+                  className="min-h-[44px] md:min-h-[38px] rounded-[4px] border border-input bg-background px-2.5 py-1 text-xs text-foreground"
                 >
                   {yearOptions.map((yOpt) => (
                     <option key={yOpt} value={yOpt}>
@@ -2452,7 +2486,7 @@ function ExportConfigModal({
             )}
 
             {period === "CUSTOM" && (
-              <div className="mt-2 rounded-[2px] border border-border bg-background/60 p-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="mt-2 rounded-[4px] border border-hairline bg-background/60 p-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
                   <label
                     className="block text-[11px] text-muted-foreground mb-1"
@@ -2465,7 +2499,7 @@ function ExportConfigModal({
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="min-h-[38px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1 text-xs text-foreground"
+                    className="min-h-[44px] md:min-h-[38px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1 text-xs text-foreground"
                   />
                 </div>
                 <div>
@@ -2480,7 +2514,7 @@ function ExportConfigModal({
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="min-h-[38px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1 text-xs text-foreground"
+                    className="min-h-[44px] md:min-h-[38px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1 text-xs text-foreground"
                   />
                 </div>
               </div>
@@ -2500,7 +2534,7 @@ function ExportConfigModal({
                 id="export-resolution-select"
                 value={resolution}
                 onChange={(e) => setResolution(e.target.value as ExportResolutionMode)}
-                className="min-h-[42px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
+                className="min-h-[44px] md:min-h-[40px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-xs text-foreground"
               >
                 {EXPORT_RESOLUTION_OPTIONS.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -2517,7 +2551,7 @@ function ExportConfigModal({
                 id="export-limit-select"
                 value={String(limit)}
                 onChange={(e) => setLimit(Number(e.target.value))}
-                className="min-h-[42px] w-full rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
+                className="min-h-[44px] md:min-h-[40px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-xs text-foreground"
               >
                 <option value="0">Semua Data dalam Periode (Otomatis Aman)</option>
                 <option value="500">Maksimum 500 Baris Terbaru</option>
@@ -2528,7 +2562,7 @@ function ExportConfigModal({
           </div>
 
           {/* 5. Ringkasan Output & Nama Berkas */}
-          <div className="rounded-[2px] border border-border/80 bg-background/50 p-3 text-[11px] space-y-1">
+          <div className="rounded-[4px] border border-hairline/80 bg-background/50 p-3 text-[11px] space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-muted-foreground">Periode Terpilih:</span>
               <span className="font-semibold text-foreground">
@@ -2541,17 +2575,17 @@ function ExportConfigModal({
                 {isLiveConnected ? "Database Live Server (MySQL)" : "Snapshot Lokal / Simulator"}
               </span>
             </div>
-            <div className="pt-1 border-t border-border/60 text-muted-foreground break-all">
+            <div className="pt-1 border-t border-hairline/60 text-muted-foreground break-all">
               Berkas: <span className="text-foreground">{filenamePreview}</span>
             </div>
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-hairline pt-4">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[2px] border border-border bg-secondary/50 px-4 py-2 num text-xs font-medium text-foreground hover:bg-secondary"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[4px] border border-input bg-secondary/50 px-4 py-2 num text-xs font-medium text-foreground hover:bg-secondary"
           >
             Batal
           </button>
@@ -2559,7 +2593,7 @@ function ExportConfigModal({
             type="button"
             disabled={isCustomInvalid}
             onClick={onConfirm}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[2px] border border-foreground/60 bg-secondary px-4 py-2 num text-xs font-semibold text-foreground hover:border-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-foreground/60 bg-secondary px-4 py-2 num text-xs font-semibold text-foreground hover:border-foreground disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {format === "EXCEL" ? (
               <FileSpreadsheet size={14} aria-hidden="true" />

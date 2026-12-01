@@ -31,6 +31,7 @@ import {
   type VoltagePoint,
 } from "@/data/mockTelemetry";
 import { resolveSafeSelectedUnitId } from "@/lib/fleet-filter";
+import { TECHNICIAN_TICKETING_LOCKED, TICKETING_LOCK_REASON } from "@/lib/feature-flags";
 import { applyRemoteUpdate } from "@/lib/telemetry-sync";
 
 export type ModuleId = "01" | "02" | "03" | "04" | "05" | "06";
@@ -477,6 +478,9 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       assignedTo?: string,
       handoverNote?: string,
     ): Promise<MutationResult> => {
+      if (TECHNICIAN_TICKETING_LOCKED) {
+        return Promise.resolve({ ok: false, error: TICKETING_LOCK_REASON });
+      }
       const targetUnit = allUnits.find((u) => u.unit_id === unitId) ?? allUnits[0]!;
       setTickets((prev) =>
         applyTicketTransition(prev, targetUnit, status, assignedTo, handoverNote),
