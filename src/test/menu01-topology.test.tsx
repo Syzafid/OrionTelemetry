@@ -41,6 +41,34 @@ describe("Menu 01 Utilities (vehicle-topology.ts)", () => {
     expect(l300.alternatorAmps).toBe("110A");
     expect(l300.batteryAh).toBe("65Ah");
     expect(l300.engineCode).toContain("4N14");
+
+    const destinator = getVehicleElectricalProfile("DESTINATOR");
+    expect(destinator.engineCode).toContain("4B40");
+    expect(destinator.fuelType).toBe("Bensin");
+    expect(destinator.fuelTankLiters).toBe(45);
+    expect(destinator.rpmMax).toBe(7000);
+
+    const triton = getVehicleElectricalProfile("TRITON");
+    expect(triton.engineCode).toContain("4N16");
+    expect(triton.fuelTankLiters).toBe(75);
+
+    const eclipse = getVehicleElectricalProfile("ECLIPSE CROSS");
+    expect(eclipse.engineCode).toContain("4B40");
+    expect(eclipse.fuelTankLiters).toBe(63);
+
+    const outlanderSport = getVehicleElectricalProfile("OUTLANDER SPORT");
+    expect(outlanderSport.engineCode).toContain("4B11");
+
+    const outlanderPhev = getVehicleElectricalProfile("OUTLANDER PHEV");
+    expect(outlanderPhev.engineCode).toContain("4B12");
+
+    const mirage = getVehicleElectricalProfile("MIRAGE");
+    expect(mirage.engineCode).toContain("3A92");
+    expect(mirage.fuelTankLiters).toBe(35);
+
+    const l100 = getVehicleElectricalProfile("L100 EV");
+    expect(l100.fuelType).toBe("Listrik (EV)");
+    expect(l100.fuelTankLiters).toBe(0);
   });
 
   it("formats elapsed durations and deep-sleep intervals cleanly", () => {

@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS `vehicles` (
   `rtc_temp_c` DECIMAL(5,2) NOT NULL DEFAULT 30.00,
   `can_ok` TINYINT(1) NOT NULL DEFAULT 1,
   `rssi` INT NOT NULL DEFAULT -60,
+  `net_zone` VARCHAR(24) NOT NULL DEFAULT 'UNKNOWN',
+  `sync_ssid` VARCHAR(32) NOT NULL DEFAULT '',
+  `net_zone_boot` INT UNSIGNED NOT NULL DEFAULT 0,
+  `net_zone_seq` INT UNSIGNED NOT NULL DEFAULT 0,
+  `net_zone_ts` INT UNSIGNED NOT NULL DEFAULT 0,
   `buffer_used` INT NOT NULL DEFAULT 0,
   `last_boot` INT NOT NULL DEFAULT 1,
   `last_seq` INT NOT NULL DEFAULT 0,
@@ -72,6 +77,9 @@ CREATE TABLE IF NOT EXISTS `telemetry_logs` (
   `rtc_temp_c` DECIMAL(5,2) NOT NULL DEFAULT 30.00,
   `shunt_sleep_ua` INT NOT NULL DEFAULT 0,
   `can_ok` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = TWAI CAN Loopback OK, 0 = CAN Fault',
+  `net_zone` VARCHAR(24) NOT NULL DEFAULT 'UNKNOWN',
+  `zone_exit_epoch` INT UNSIGNED NOT NULL DEFAULT 0,
+  `sync_ssid` VARCHAR(32) NOT NULL DEFAULT '',
   `engine_on` TINYINT(1) NOT NULL DEFAULT 0,
   `crit_alert` TINYINT(1) NOT NULL DEFAULT 0,
   `rpm` INT NOT NULL DEFAULT -1,
@@ -101,6 +109,7 @@ CREATE TABLE IF NOT EXISTS `telemetry_logs` (
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY `uniq_unit_boot_seq` (`unit_id`, `boot`, `seq`),
   KEY `idx_unit_created` (`unit_id`, `created_at`),
+  KEY `idx_created_at` (`created_at`),
   CONSTRAINT `fk_telemetry_vehicles`
     FOREIGN KEY (`unit_id`) REFERENCES `vehicles` (`unit_id`)
     ON DELETE CASCADE ON UPDATE CASCADE
@@ -134,6 +143,15 @@ CREATE TABLE IF NOT EXISTS `node_configs` (
 CREATE TABLE IF NOT EXISTS `movement_events` (
   `id` VARCHAR(32) NOT NULL,
   `unit_id` VARCHAR(64) NOT NULL,
+  `event_type` VARCHAR(24) NOT NULL DEFAULT 'EXIT_YARD',
+  `from_zone` VARCHAR(24) NOT NULL DEFAULT 'YARD',
+  `to_zone` VARCHAR(24) NOT NULL DEFAULT 'OFFLINE',
+  `event_epoch` INT UNSIGNED NOT NULL DEFAULT 0,
+  `boot_id` INT UNSIGNED NOT NULL DEFAULT 1,
+  `seq_no` INT UNSIGNED NOT NULL DEFAULT 0,
+  `v_bat` DECIMAL(5,2) NOT NULL DEFAULT 12.60,
+  `rpm` INT NOT NULL DEFAULT 0,
+  `speed_kmh` SMALLINT NOT NULL DEFAULT 0,
   `departed` DATETIME NOT NULL,
   `returned` DATETIME NULL,
   `away_min` INT NULL,
@@ -141,7 +159,9 @@ CREATE TABLE IF NOT EXISTS `movement_events` (
   `tag` ENUM('Test Drive', 'PDI Workshop', 'Detailing', 'Customer Delivery') NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_mv_unit_boot_seq_type` (`unit_id`, `boot_id`, `seq_no`, `event_type`),
   KEY `idx_unit_departed` (`unit_id`, `departed`),
+  KEY `idx_mv_epoch_dep` (`event_epoch`, `departed`, `id`),
   CONSTRAINT `fk_movement_vehicles`
     FOREIGN KEY (`unit_id`) REFERENCES `vehicles` (`unit_id`)
     ON DELETE CASCADE ON UPDATE CASCADE
@@ -153,7 +173,7 @@ CREATE TABLE IF NOT EXISTS `movement_events` (
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `system_events` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
-  `unit_id` VARCHAR(32) NOT NULL,
+  `unit_id` VARCHAR(64) NOT NULL,
   `event_type` VARCHAR(32) NOT NULL,
   `severity` ENUM('INFO', 'WARN', 'CRITICAL') NOT NULL DEFAULT 'INFO',
   `message` VARCHAR(255) NOT NULL,

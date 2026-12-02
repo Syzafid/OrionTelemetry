@@ -380,17 +380,13 @@ try {
     $curZoneTs   = $vehRow ? (int)($vehRow['net_zone_ts'] ?? 0) : 0;
 
     // Prepared statements untuk State Machine Transisi Lintas-Batch & Batch Terlambat (Task 2.1)
-    // 1. Query predecessor terdekat di telemetry_logs dengan urutan (boot, seq, ts_epoch) lebih kecil dan net_zone valid
+    // 1. Query predecessor terdekat di telemetry_logs via tuple seek B-Tree (`uniq_unit_boot_seq`)
     $stmtPred = $pdo->prepare("
         SELECT `net_zone`, `boot`, `seq`, `ts_epoch`
         FROM `telemetry_logs`
         WHERE `unit_id` = :uid
           AND `net_zone` IN ('YARD', 'TECH_HOTSPOT', 'OFFLINE')
-          AND (
-            `boot` < :b1
-            OR (`boot` = :b2 AND `seq` < :s1)
-            OR (`boot` = :b3 AND `seq` = :s2 AND `ts_epoch` < :ts1)
-          )
+          AND (`boot`, `seq`, `ts_epoch`) < (:b1, :s1, :ts1)
         ORDER BY `boot` DESC, `seq` DESC, `ts_epoch` DESC, `id` DESC
         LIMIT 1
     ");
@@ -407,11 +403,7 @@ try {
         FROM `telemetry_logs`
         WHERE `unit_id` = :uid
           AND `net_zone` IN ('YARD', 'TECH_HOTSPOT', 'OFFLINE')
-          AND (
-            `boot` > :b1
-            OR (`boot` = :b2 AND `seq` > :s1)
-            OR (`boot` = :b3 AND `seq` = :s2 AND `ts_epoch` > :ts1)
-          )
+          AND (`boot`, `seq`, `ts_epoch`) > (:b1, :s1, :ts1)
         ORDER BY `boot` ASC, `seq` ASC, `ts_epoch` ASC, `id` ASC
         LIMIT 1
     ");
@@ -501,10 +493,7 @@ try {
                 $stmtPred->execute([
                     ':uid' => $rec['unit_id'],
                     ':b1'  => (int)$rec['boot'],
-                    ':b2'  => (int)$rec['boot'],
                     ':s1'  => (int)$rec['seq'],
-                    ':b3'  => (int)$rec['boot'],
-                    ':s2'  => (int)$rec['seq'],
                     ':ts1' => (int)$rec['ts_epoch'],
                 ]);
                 $predRow = $stmtPred->fetch();
@@ -585,10 +574,7 @@ try {
                 $stmtSucc->execute([
                     ':uid' => $rec['unit_id'],
                     ':b1'  => (int)$rec['boot'],
-                    ':b2'  => (int)$rec['boot'],
                     ':s1'  => (int)$rec['seq'],
-                    ':b3'  => (int)$rec['boot'],
-                    ':s2'  => (int)$rec['seq'],
                     ':ts1' => (int)$rec['ts_epoch'],
                 ]);
                 $succRow = $stmtSucc->fetch();
@@ -600,10 +586,7 @@ try {
                 $stmtPred->execute([
                     ':uid' => $succRow['unit_id'],
                     ':b1'  => (int)$succRow['boot'],
-                    ':b2'  => (int)$succRow['boot'],
                     ':s1'  => (int)$succRow['seq'],
-                    ':b3'  => (int)$succRow['boot'],
-                    ':s2'  => (int)$succRow['seq'],
                     ':ts1' => (int)$succRow['ts_epoch'],
                 ]);
                 $succPredRow = $stmtPred->fetch();
@@ -855,46 +838,61 @@ try {
 
             $dtcCode = strtoupper(trim((string)$newestBatchRec['dtc']));
             $hasActiveDtc = ((int)$newestBatchRec['dtc_cnt'] > 0 && $dtcCode !== '' && $dtcCode !== 'NONE');
+            $ticketingLocked = orionEnv('TICKETING_LOCKED', '1') !== '0';
+
             if ($newState === 'CRITICAL' || $hasActiveDtc) {
                 try {
-                    $stmtChkTk = $pdo->prepare("SELECT `status` FROM `maintenance_tickets` WHERE `unit_id` = :uid LIMIT 1");
-                    $stmtChkTk->execute([':uid' => $primaryUnitId]);
-                    $tkRow = $stmtChkTk->fetch();
+                    $issueParts = [];
+                    if ($vBat < $critV) {
+                        $issueParts[] = sprintf('Tegangan kritis %.2fV (< %.2fV)', $vBat, $critV);
+                    }
+                    if ($hasActiveDtc) {
+                        $issueParts[] = "Kode DTC {$dtcCode} aktif";
+                    }
+                    if (empty($issueParts)) {
+                        $issueParts[] = 'Peringatan kritis telemetri node';
+                    }
+                    $issueSummary = substr(implode(' & ', $issueParts), 0, 128);
+                    $evType = $hasActiveDtc ? 'DTC_ALERT' : 'CRITICAL_BATTERY';
 
-                    if (!$tkRow || strtoupper((string)$tkRow['status']) === 'RESOLVED') {
-                        $issueParts = [];
-                        if ($vBat < $critV) {
-                            $issueParts[] = sprintf('Tegangan kritis %.2fV (< %.2fV)', $vBat, $critV);
-                        }
-                        if ($hasActiveDtc) {
-                            $issueParts[] = "Kode DTC {$dtcCode} aktif";
-                        }
-                        if (empty($issueParts)) {
-                            $issueParts[] = 'Peringatan kritis telemetri node';
-                        }
-                        $issueSummary = substr(implode(' & ', $issueParts), 0, 128);
-                        $tkBay = ($vehRow && !empty($vehRow['bay'])) ? (string)$vehRow['bay'] : 'A-01';
-                        $ticketCode = 'TKT-' . substr(preg_replace('/[^0-9]/', '', (string)$primaryUnitId) ?: '0400', -2) . '99';
+                    if (!$ticketingLocked) {
+                        $stmtChkTk = $pdo->prepare("SELECT `status` FROM `maintenance_tickets` WHERE `unit_id` = :uid LIMIT 1");
+                        $stmtChkTk->execute([':uid' => $primaryUnitId]);
+                        $tkRow = $stmtChkTk->fetch();
 
-                        $stmtOpenTk = $pdo->prepare("
-                            INSERT INTO `maintenance_tickets` (`ticket_code`, `unit_id`, `bay`, `issue_summary`, `status`, `assigned_to`, `handover_note`)
-                            VALUES (:tcode, :uid, :bay, :issue, 'OPEN', 'Unassigned', 'Dibuka otomatis oleh telemetri ESP32')
-                            ON DUPLICATE KEY UPDATE
-                                `bay`           = VALUES(`bay`),
-                                `issue_summary` = VALUES(`issue_summary`),
-                                `status`        = 'OPEN',
-                                `assigned_to`   = 'Unassigned',
-                                `handover_note` = VALUES(`handover_note`),
-                                `updated_at`    = NOW()
-                        ");
-                        $stmtOpenTk->execute([
-                            ':tcode' => $ticketCode,
-                            ':uid'   => $primaryUnitId,
-                            ':bay'   => $tkBay,
-                            ':issue' => $issueSummary,
-                        ]);
+                        if (!$tkRow || strtoupper((string)$tkRow['status']) === 'RESOLVED') {
+                            $tkBay = ($vehRow && !empty($vehRow['bay'])) ? (string)$vehRow['bay'] : 'A-01';
+                            $ticketCode = 'TKT-' . substr(preg_replace('/[^0-9]/', '', (string)$primaryUnitId) ?: '0400', -2) . '99';
 
-                        $evType = $hasActiveDtc ? 'DTC_ALERT' : 'CRITICAL_BATTERY';
+                            $stmtOpenTk = $pdo->prepare("
+                                INSERT INTO `maintenance_tickets` (`ticket_code`, `unit_id`, `bay`, `issue_summary`, `status`, `assigned_to`, `handover_note`)
+                                VALUES (:tcode, :uid, :bay, :issue, 'OPEN', 'Unassigned', 'Dibuka otomatis oleh telemetri ESP32')
+                                ON DUPLICATE KEY UPDATE
+                                    `bay`           = VALUES(`bay`),
+                                    `issue_summary` = VALUES(`issue_summary`),
+                                    `status`        = 'OPEN',
+                                    `assigned_to`   = 'Unassigned',
+                                    `handover_note` = VALUES(`handover_note`),
+                                    `updated_at`    = NOW()
+                            ");
+                            $stmtOpenTk->execute([
+                                ':tcode' => $ticketCode,
+                                ':uid'   => $primaryUnitId,
+                                ':bay'   => $tkBay,
+                                ':issue' => $issueSummary,
+                            ]);
+                        }
+                    }
+
+                    // Deduplikasi audit log kritis maks 1 entri tiap 15 menit per unit/event_type agar polling 5s tidak memenuhi system_events
+                    $stmtRecentEv = $pdo->prepare("
+                        SELECT 1 FROM `system_events`
+                        WHERE `unit_id` = :uid AND `event_type` = :etype
+                          AND `created_at` >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+                        LIMIT 1
+                    ");
+                    $stmtRecentEv->execute([':uid' => $primaryUnitId, ':etype' => $evType]);
+                    if (!$stmtRecentEv->fetch()) {
                         $stmtCritEv = $pdo->prepare("
                             INSERT INTO `system_events` (`unit_id`, `event_type`, `severity`, `message`, `created_at`)
                             VALUES (:uid, :etype, 'CRITICAL', :msg, NOW())
@@ -945,8 +943,38 @@ try {
         }
     }
 
+    // 5. Atomik check & clear flag one-shot pending_ack di `node_configs` sebelum COMMIT
+    $piggybackConfig = null;
+    $hasPendingAck = false;
+    if ($primaryUnitId) {
+        $stmtAckCfg = $pdo->prepare("SELECT * FROM `node_configs` WHERE `unit_id` = :uid FOR UPDATE");
+        $stmtAckCfg->execute([':uid' => $primaryUnitId]);
+        $piggybackConfig = $stmtAckCfg->fetch();
+        $hasPendingAck = $piggybackConfig && !empty($piggybackConfig['pending_ack']);
+        if ($hasPendingAck) {
+            $stmtClearAck = $pdo->prepare("UPDATE `node_configs` SET `pending_ack` = 0 WHERE `unit_id` = :uid");
+            $stmtClearAck->execute([':uid' => $primaryUnitId]);
+        }
+    }
+
     $pdo->commit();
     @unlink(sys_get_temp_dir() . '/orion_get_data_cache.json');
+
+    // Retensi data otomatis maks 1x/jam untuk menjaga kuota penyimpanan MySQL (TELEMETRY_RETENTION_DAYS, default 30 hari)
+    $retentionDays = (int)orionEnv('TELEMETRY_RETENTION_DAYS', '30');
+    if ($retentionDays > 0) {
+        $pruneStamp = sys_get_temp_dir() . '/orion_prune_logs.ts';
+        $lastPrune = is_file($pruneStamp) ? (int)@file_get_contents($pruneStamp) : 0;
+        if ((time() - $lastPrune) >= 3600) {
+            @file_put_contents($pruneStamp, (string)time());
+            try {
+                $safeDays = max(1, min(3650, $retentionDays));
+                $pdo->exec("DELETE FROM `telemetry_logs` WHERE `created_at` < DATE_SUB(NOW(), INTERVAL {$safeDays} DAY) LIMIT 500");
+            } catch (Exception $ignored) {
+                // Non-blocking retention cleanup
+            }
+        }
+    }
 
 } catch (Exception $e) {
     $pdo->rollBack();
@@ -956,21 +984,7 @@ try {
     ], 500);
 }
 
-// 5. Cek flag one-shot pending_ack di `node_configs` untuk Piggyback ACK (Firmware v1.4.1)
-$piggybackConfig = null;
-if ($primaryUnitId) {
-    $stmtAckCfg = $pdo->prepare("SELECT * FROM `node_configs` WHERE `unit_id` = :uid");
-    $stmtAckCfg->execute([':uid' => $primaryUnitId]);
-    $piggybackConfig = $stmtAckCfg->fetch();
-}
-
-$hasPendingAck = $piggybackConfig && !empty($piggybackConfig['pending_ack']);
-
-if ($hasPendingAck) {
-    // Tandai pending_ack = 0 segera setelah diambil agar konfigurasi tidak dikirim berulang-ulang
-    $stmtClearAck = $pdo->prepare("UPDATE `node_configs` SET `pending_ack` = 0 WHERE `unit_id` = :uid");
-    $stmtClearAck->execute([':uid' => $primaryUnitId]);
-
+if ($hasPendingAck && $piggybackConfig) {
     $responsePayload = [
         'status'      => 'ok',
         'saved'       => $insertedCount,

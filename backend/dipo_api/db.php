@@ -605,7 +605,7 @@ if (!function_exists('ensureNetZoneAndMovementSchema')) {
         } catch (Exception $ignored) {
             $activeDb = 'default';
         }
-        $lockFile = sys_get_temp_dir() . '/orion_netzone_v161_' . substr(md5($activeDb), 0, 8) . '.ok';
+        $lockFile = sys_get_temp_dir() . '/orion_netzone_v162_' . substr(md5($activeDb), 0, 8) . '.ok';
 
         $tableColumnDefs = [
             'telemetry_logs' => [
@@ -683,6 +683,29 @@ if (!function_exists('ensureNetZoneAndMovementSchema')) {
         if (!$stmtIdx->fetch()) {
             $pdo->exec("ALTER TABLE `movement_events` ADD UNIQUE KEY `uniq_mv_unit_boot_seq_type` (`unit_id`, `boot_id`, `seq_no`, `event_type`)");
             $added[] = 'movement_events.UNIQUE(uniq_mv_unit_boot_seq_type)';
+        }
+
+        $stmtIdxMv = $pdo->query("SHOW INDEX FROM `movement_events` WHERE Key_name = 'idx_mv_epoch_dep'");
+        if (!$stmtIdxMv->fetch()) {
+            $pdo->exec("ALTER TABLE `movement_events` ADD KEY `idx_mv_epoch_dep` (`event_epoch`, `departed`, `id`)");
+            $added[] = 'movement_events.KEY(idx_mv_epoch_dep)';
+        }
+
+        $stmtIdxCreated = $pdo->query("SHOW INDEX FROM `telemetry_logs` WHERE Key_name = 'idx_created_at'");
+        if (!$stmtIdxCreated->fetch()) {
+            $pdo->exec("ALTER TABLE `telemetry_logs` ADD KEY `idx_created_at` (`created_at`)");
+            $added[] = 'telemetry_logs.KEY(idx_created_at)';
+        }
+
+        try {
+            $stmtSysCol = $pdo->query("SHOW COLUMNS FROM `system_events` LIKE 'unit_id'");
+            $sysColInfo = $stmtSysCol->fetch();
+            if ($sysColInfo && stripos((string)$sysColInfo['Type'], 'varchar(32)') !== false) {
+                $pdo->exec("ALTER TABLE `system_events` MODIFY COLUMN `unit_id` VARCHAR(64) NOT NULL");
+                $added[] = 'system_events.unit_id(VARCHAR64)';
+            }
+        } catch (Exception $ignored) {
+            // Optional column widening
         }
 
         try {

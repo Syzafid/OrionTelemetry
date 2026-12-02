@@ -18,6 +18,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendJson(['error' => 'METHOD_NOT_ALLOWED', 'message' => 'Use POST method for mutations.'], 405);
 }
 
+$expectedAdminToken = orionEnv('ADMIN_AUTH_TOKEN');
+if ($expectedAdminToken) {
+    $incomingAdminToken = $_SERVER['HTTP_X_ADMIN_TOKEN'] ?? '';
+    if (!hash_equals($expectedAdminToken, $incomingAdminToken)) {
+        sendJson(['error' => 'UNAUTHORIZED', 'message' => 'Invalid or missing X-Admin-Token header.'], 401);
+    }
+}
+
 $payload = readJsonBody();
 
 $action = $payload['action'] ?? null;
@@ -41,7 +49,7 @@ function recordSystemEvent(PDO $pdo, string $unitId, string $eventType, string $
             $pdo->exec("
                 CREATE TABLE IF NOT EXISTS `system_events` (
                   `id` INT AUTO_INCREMENT PRIMARY KEY,
-                  `unit_id` VARCHAR(32) NOT NULL,
+                  `unit_id` VARCHAR(64) NOT NULL,
                   `event_type` VARCHAR(32) NOT NULL,
                   `severity` ENUM('INFO', 'WARN', 'CRITICAL') NOT NULL DEFAULT 'INFO',
                   `message` VARCHAR(255) NOT NULL,
@@ -55,7 +63,7 @@ function recordSystemEvent(PDO $pdo, string $unitId, string $eventType, string $
             VALUES (:uid, :etype, :sev, :msg)
         ");
         $stmt->execute([
-            ':uid'   => substr($unitId, 0, 32),
+            ':uid'   => substr($unitId, 0, 64),
             ':etype' => substr($eventType, 0, 32),
             ':sev'   => in_array($severity, ['INFO', 'WARN', 'CRITICAL'], true) ? $severity : 'INFO',
             ':msg'   => substr($message, 0, 255),
@@ -397,6 +405,12 @@ try {
         // ACTION 6: UPDATE_TICKET (Modul 02 & 05 - Shift Handover & Ticket Workflow)
         // ----------------------------------------------------------------------
         case 'UPDATE_TICKET':
+            if (orionEnv('TICKETING_LOCKED', '1') !== '0') {
+                sendJson([
+                    'error'   => 'TICKETING_LOCKED',
+                    'message' => 'Fitur tiket teknisi dikunci sementara selama fokus pada pengambilan dan penampilan data kendaraan.',
+                ], 423);
+            }
             $unitId = $payload['unit_id'] ?? null;
             if (!$unitId) {
                 sendJson(['error' => 'MISSING_UNIT_ID', 'message' => 'unit_id is required for UPDATE_TICKET.'], 400);

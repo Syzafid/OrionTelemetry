@@ -35,6 +35,7 @@ import {
 } from "@/lib/config-validation";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
 import { TECHNICIAN_TICKETING_LOCKED, TICKETING_LOCK_REASON } from "@/lib/feature-flags";
+import { MITSUBISHI_MODEL_CATALOG } from "@/lib/vehicle-topology";
 import { cn } from "@/lib/utils";
 import { Led, Panel, fmtV } from "./primitives";
 
@@ -832,9 +833,10 @@ export function ConfigModule() {
                     <input
                       id="onboard-model"
                       type="text"
+                      list="mitsubishi-model-presets"
                       value={modelInput}
                       onChange={(e) => setModelInput(e.target.value)}
-                      placeholder="Mis. PAJERO SPORT"
+                      placeholder="Mis. PAJERO SPORT / DESTINATOR"
                       className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 font-medium uppercase text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       required
                     />
@@ -1214,9 +1216,10 @@ export function ConfigModule() {
                                 <input
                                   id={`repair-model-${u.unit_id}`}
                                   type="text"
+                                  list="mitsubishi-model-presets"
                                   value={repairModel}
                                   onChange={(e) => setRepairModel(e.target.value)}
-                                  placeholder="Mis. XPANDER CROSS"
+                                  placeholder="Mis. XPANDER CROSS / DESTINATOR"
                                   className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2 py-1 uppercase text-foreground"
                                   required
                                 />
@@ -1278,6 +1281,11 @@ export function ConfigModule() {
                   })}
                 </div>
               )}
+              <datalist id="mitsubishi-model-presets">
+                {MITSUBISHI_MODEL_CATALOG.map((modelName) => (
+                  <option key={modelName} value={modelName} />
+                ))}
+              </datalist>
             </div>
           </Panel>
         </div>

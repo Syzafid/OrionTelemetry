@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS `telemetry_logs` (
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY `uniq_unit_boot_seq` (`unit_id`, `boot`, `seq`),
   KEY `idx_unit_created` (`unit_id`, `created_at`),
+  KEY `idx_created_at` (`created_at`),
   CONSTRAINT `fk_telemetry_vehicles`
     FOREIGN KEY (`unit_id`) REFERENCES `vehicles` (`unit_id`)
     ON DELETE CASCADE ON UPDATE CASCADE
@@ -153,6 +154,7 @@ CREATE TABLE IF NOT EXISTS `movement_events` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_mv_unit_boot_seq_type` (`unit_id`, `boot_id`, `seq_no`, `event_type`),
   KEY `idx_unit_departed` (`unit_id`, `departed`),
+  KEY `idx_mv_epoch_dep` (`event_epoch`, `departed`, `id`),
   CONSTRAINT `fk_movement_vehicles`
     FOREIGN KEY (`unit_id`) REFERENCES `vehicles` (`unit_id`)
     ON DELETE CASCADE ON UPDATE CASCADE
@@ -164,7 +166,7 @@ CREATE TABLE IF NOT EXISTS `movement_events` (
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `system_events` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
-  `unit_id` VARCHAR(32) NOT NULL,
+  `unit_id` VARCHAR(64) NOT NULL,
   `event_type` VARCHAR(32) NOT NULL,
   `severity` ENUM('INFO', 'WARN', 'CRITICAL') NOT NULL DEFAULT 'INFO',
   `message` VARCHAR(255) NOT NULL,

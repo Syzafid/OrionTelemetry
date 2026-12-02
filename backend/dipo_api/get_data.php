@@ -61,53 +61,31 @@ try {
     $timedOutUnits = [];
     $now = time();
 
-    // 2. Ambil 24 log terakhir per unit sekaligus log terbaru (rn = 1) dalam 1 bulk query
+    // 2. Ambil 24 log terakhir per unit langsung via index idx_unit_created (hindari full-table scan ROW_NUMBER)
     $latestLogs = [];
     $historyMap = [];
     foreach ($vehicles as $v) {
         $historyMap[$v['unit_id']] = [];
     }
     $rawHistoryByUnit = [];
-    try {
-        $stmtBulkLogs = $pdo->query("
-            SELECT *,
-                   DATE_FORMAT(`created_at`, '%H:%i:%s') AS `t`,
-                   UNIX_TIMESTAMP(`created_at`) AS `created_ts`
-            FROM (
-                SELECT *,
-                       ROW_NUMBER() OVER (PARTITION BY `unit_id` ORDER BY `created_at` DESC, `id` DESC) AS `rn`
-                FROM `telemetry_logs`
-            ) ranked
-            WHERE `rn` <= 24
-            ORDER BY `unit_id` ASC, `rn` DESC
-        ");
-        foreach ($stmtBulkLogs->fetchAll() as $r) {
-            $uid = $r['unit_id'];
-            $rawHistoryByUnit[$uid][] = $r;
-            if ((int)$r['rn'] === 1) {
-                $latestLogs[$uid] = $r;
-            }
-        }
-    } catch (Exception $e) {
-        $stmtHist = $pdo->prepare("
-            SELECT *,
-                   DATE_FORMAT(`created_at`, '%H:%i:%s') AS `t`,
-                   UNIX_TIMESTAMP(`created_at`) AS `created_ts`
-            FROM `telemetry_logs`
-            WHERE `unit_id` = :uid
-            ORDER BY `created_at` DESC, `id` DESC
-            LIMIT 24
-        ");
-        foreach ($vehicles as $v) {
-            $uid = $v['unit_id'];
-            $stmtHist->execute([':uid' => $uid]);
-            $rows = $stmtHist->fetchAll();
-            if (!empty($rows)) {
-                $latestLogs[$uid] = $rows[0];
-                $rawHistoryByUnit[$uid] = array_reverse($rows);
-            } else {
-                $rawHistoryByUnit[$uid] = [];
-            }
+    $stmtHist = $pdo->prepare("
+        SELECT *,
+               DATE_FORMAT(`created_at`, '%H:%i:%s') AS `t`,
+               UNIX_TIMESTAMP(`created_at`) AS `created_ts`
+        FROM `telemetry_logs`
+        WHERE `unit_id` = :uid
+        ORDER BY `created_at` DESC, `id` DESC
+        LIMIT 24
+    ");
+    foreach ($vehicles as $v) {
+        $uid = $v['unit_id'];
+        $stmtHist->execute([':uid' => $uid]);
+        $rows = $stmtHist->fetchAll();
+        if (!empty($rows)) {
+            $latestLogs[$uid] = $rows[0];
+            $rawHistoryByUnit[$uid] = array_reverse($rows);
+        } else {
+            $rawHistoryByUnit[$uid] = [];
         }
     }
     foreach ($rawHistoryByUnit as $uid => $rows) {
@@ -336,6 +314,8 @@ try {
     // Task 1.2: Hitung durasi di luar dengan guard lonjakan jam RTC->NTP & honor kolom returned historis
     $pairedMoves = [];
     $movementPairs = [];
+    $allMoves = [];
+    $movesLoaded = false;
     $maxValidTripGapSec = 30 * 86400; // Lonjakan epoch > 30 hari menandakan jam RTC awal belum sinkron NTP
 
     $computeSafeElapsed = static function (
@@ -367,6 +347,7 @@ try {
             ORDER BY `unit_id` ASC, `boot_id` ASC, `seq_no` ASC, `event_epoch` ASC, `id` ASC
         ");
         $allMoves = $stmtAllMoves->fetchAll();
+        $movesLoaded = true;
         $pendingExitByUnit = [];
 
         foreach ($allMoves as $m) {
@@ -555,13 +536,30 @@ try {
         $pairedMoves = [];
     }
 
-    try {
-        $stmtMovements = $pdo->query("SELECT * FROM `movement_events` ORDER BY `event_epoch` DESC, `departed` DESC, `id` DESC LIMIT 50");
-    } catch (Exception $e) {
-        $stmtMovements = $pdo->query("SELECT * FROM `movement_events` ORDER BY `departed` DESC LIMIT 50");
+    if ($movesLoaded) {
+        $recentMoves = $allMoves;
+        usort($recentMoves, static function (array $a, array $b): int {
+            $ep = ((int)($b['event_epoch'] ?? 0)) <=> ((int)($a['event_epoch'] ?? 0));
+            if ($ep !== 0) {
+                return $ep;
+            }
+            $dep = strcmp((string)($b['departed'] ?? ''), (string)($a['departed'] ?? ''));
+            if ($dep !== 0) {
+                return $dep;
+            }
+            return strcmp((string)($b['id'] ?? ''), (string)($a['id'] ?? ''));
+        });
+        $movementRows = array_slice($recentMoves, 0, 50);
+    } else {
+        try {
+            $stmtMovements = $pdo->query("SELECT * FROM `movement_events` ORDER BY `event_epoch` DESC, `departed` DESC, `id` DESC LIMIT 50");
+        } catch (Exception $e) {
+            $stmtMovements = $pdo->query("SELECT * FROM `movement_events` ORDER BY `departed` DESC LIMIT 50");
+        }
+        $movementRows = $stmtMovements->fetchAll();
     }
     $movementsList = [];
-    foreach ($stmtMovements->fetchAll() as $m) {
+    foreach ($movementRows as $m) {
         $id = (string)$m['id'];
         $durSec = isset($pairedMoves[$id]['durasi_di_luar_sec']) ? $pairedMoves[$id]['durasi_di_luar_sec'] : null;
         $masihDiLuar = isset($pairedMoves[$id]['masih_di_luar']) ? $pairedMoves[$id]['masih_di_luar'] : false;

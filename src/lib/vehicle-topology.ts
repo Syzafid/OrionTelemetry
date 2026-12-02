@@ -11,16 +11,47 @@ export interface VehicleElectricalProfile {
   cutInRpm: string;
   chassisLabel: string;
   fuelTankLiters: number;
-  fuelType: "Bensin" | "Diesel";
+  fuelType: "Bensin" | "Diesel" | "Listrik (EV)";
   rpmMax: number;
   rpmRedline: number;
 }
 
+export const MITSUBISHI_MODEL_CATALOG = [
+  "PAJERO SPORT",
+  "XPANDER",
+  "XPANDER CROSS",
+  "XFORCE",
+  "DESTINATOR",
+  "TRITON",
+  "L300",
+  "ECLIPSE CROSS",
+  "OUTLANDER SPORT",
+  "OUTLANDER PHEV",
+  "MIRAGE",
+  "L100 EV",
+] as const;
+
 /**
- * Resolves OEM electrical & engine parameters by Mitsubishi vehicle model.
+ * Resolves OEM electrical & engine parameters by Mitsubishi vehicle model (12V architectures).
  */
 export function getVehicleElectricalProfile(model: string): VehicleElectricalProfile {
   const upper = model.toUpperCase();
+  if (upper.includes("DESTINATOR")) {
+    return {
+      engineCode: "1.5L 4B40 MIVEC Turbo DOHC",
+      batterySpec: "Aki 12V 60Ah (Q-85 / 55D23L)",
+      alternatorSpec: "Alternator 12V 120A",
+      alternatorAmps: "120A",
+      batteryAh: "60Ah",
+      idleRpmRange: "650 - 750 RPM (Idle)",
+      cutInRpm: "600 RPM",
+      chassisLabel: "3-Row Midsize SUV Unibody",
+      fuelTankLiters: 45,
+      fuelType: "Bensin",
+      rpmMax: 7000,
+      rpmRedline: 6200,
+    };
+  }
   if (upper.includes("XFORCE") || upper.includes("XPANDER")) {
     const isXforce = upper.includes("XFORCE");
     return {
@@ -36,6 +67,86 @@ export function getVehicleElectricalProfile(model: string): VehicleElectricalPro
       fuelType: "Bensin",
       rpmMax: 7000,
       rpmRedline: 6000,
+    };
+  }
+  if (upper.includes("ECLIPSE")) {
+    return {
+      engineCode: "1.5L 4B40 MIVEC Turbo DOHC",
+      batterySpec: "Aki 12V 60Ah (Q-85)",
+      alternatorSpec: "Alternator 12V 120A",
+      alternatorAmps: "120A",
+      batteryAh: "60Ah",
+      idleRpmRange: "650 - 750 RPM (Idle)",
+      cutInRpm: "600 RPM",
+      chassisLabel: "Compact Coupe SUV Unibody",
+      fuelTankLiters: 63,
+      fuelType: "Bensin",
+      rpmMax: 7000,
+      rpmRedline: 6200,
+    };
+  }
+  if (upper.includes("OUTLANDER")) {
+    if (upper.includes("PHEV")) {
+      return {
+        engineCode: "2.4L 4B12 Atkinson + Dual Motor PHEV",
+        batterySpec: "Aki 12V 60Ah (Aux S46B24R)",
+        alternatorSpec: "DC-DC Converter 12V 120A",
+        alternatorAmps: "120A",
+        batteryAh: "60Ah",
+        idleRpmRange: "0 - 1100 RPM (EV / Series Hybrid)",
+        cutInRpm: "DC-DC Active",
+        chassisLabel: "Plug-In Hybrid SUV Unibody",
+        fuelTankLiters: 45,
+        fuelType: "Bensin",
+        rpmMax: 6500,
+        rpmRedline: 5500,
+      };
+    }
+    return {
+      engineCode: "2.0L 4B11 MIVEC DOHC",
+      batterySpec: "Aki 12V 60Ah (75D23L)",
+      alternatorSpec: "Alternator 12V 120A",
+      alternatorAmps: "120A",
+      batteryAh: "60Ah",
+      idleRpmRange: "650 - 750 RPM (Idle)",
+      cutInRpm: "600 RPM",
+      chassisLabel: "Compact SUV Unibody",
+      fuelTankLiters: 63,
+      fuelType: "Bensin",
+      rpmMax: 7000,
+      rpmRedline: 6200,
+    };
+  }
+  if (upper.includes("MIRAGE")) {
+    return {
+      engineCode: "1.2L 3A92 MIVEC 3-Cyl DOHC",
+      batterySpec: "Aki 12V 45Ah (44B19L)",
+      alternatorSpec: "Alternator 12V 80A",
+      alternatorAmps: "80A",
+      batteryAh: "45Ah",
+      idleRpmRange: "700 - 800 RPM (Idle)",
+      cutInRpm: "650 RPM",
+      chassisLabel: "Compact Hatchback Unibody",
+      fuelTankLiters: 35,
+      fuelType: "Bensin",
+      rpmMax: 7000,
+      rpmRedline: 6200,
+    };
+  }
+  if (upper.includes("L100") || upper.includes("MINICAB")) {
+    return {
+      engineCode: "Motor Listrik 31 kW (20.1 kWh HV + 12V Aux)",
+      batterySpec: "Aki 12V 38Ah (38B19L Aux)",
+      alternatorSpec: "DC-DC Converter 12V 90A",
+      alternatorAmps: "90A",
+      batteryAh: "38Ah",
+      idleRpmRange: "0 RPM (Electric Drive)",
+      cutInRpm: "DC-DC Active",
+      chassisLabel: "Kei Van Electric",
+      fuelTankLiters: 0,
+      fuelType: "Listrik (EV)",
+      rpmMax: 5000,
+      rpmRedline: 4200,
     };
   }
   if (upper.includes("L300")) {
@@ -54,7 +165,22 @@ export function getVehicleElectricalProfile(model: string): VehicleElectricalPro
       rpmRedline: 4200,
     };
   }
-  const isTriton = upper.includes("TRITON");
+  if (upper.includes("TRITON")) {
+    return {
+      engineCode: "2.4L 4N16 / 4N15 MIVEC Turbo Diesel",
+      batterySpec: "Aki 12V 70Ah (80D26L)",
+      alternatorSpec: "Alternator Denso 12V 130A",
+      alternatorAmps: "130A",
+      batteryAh: "70Ah",
+      idleRpmRange: "700 - 800 RPM (Idle)",
+      cutInRpm: "650 RPM",
+      chassisLabel: "Pick-Up Ladder Frame 4x4",
+      fuelTankLiters: 75,
+      fuelType: "Diesel",
+      rpmMax: 5000,
+      rpmRedline: 4200,
+    };
+  }
   return {
     engineCode: "2.4L 4N15 MIVEC / 2.5L 4D56 Diesel",
     batterySpec: "Aki 12V 70Ah (80D26L)",
@@ -64,7 +190,7 @@ export function getVehicleElectricalProfile(model: string): VehicleElectricalPro
     idleRpmRange: "700 - 800 RPM (Idle)",
     cutInRpm: "650 RPM",
     chassisLabel: "Ladder Frame Chassis",
-    fuelTankLiters: isTriton ? 75 : 68,
+    fuelTankLiters: 68,
     fuelType: "Diesel",
     rpmMax: 5000,
     rpmRedline: 4200,
