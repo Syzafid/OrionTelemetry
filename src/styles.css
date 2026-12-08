@@ -4,6 +4,7 @@
 @source inline("text-emerald text-crimson text-amber text-dim");
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant light (&:is(.light *));
 
 @theme inline {
   --font-display: "Outfit", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
@@ -42,7 +43,9 @@
   --color-dim: var(--dim);
 }
 
-:root {
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
   --radius: 4px;
 
   /* Official ORION Brand Identity Palette (Tuned for WCAG AA/AAA Dark UI Legibility) */
@@ -54,9 +57,9 @@
 
   --obsidian: var(--orion-charcoal);
   --carbon: oklch(0.205 0.01 265);
-  --hairline: #2c323e;
+  --hairline: #333a48;
   --chart-grid: #3b4252;
-  --crimson: #ff6b70;
+  --crimson: #ff7e83;
   --emerald: oklch(0.78 0.155 163);
   --amber: oklch(0.83 0.165 75);
   --dim: oklch(0.74 0.012 260);
@@ -83,6 +86,93 @@
 
   --softbox: linear-gradient(180deg, oklch(1 0 0 / 0.025) 0%, transparent 48%);
   --glass: var(--carbon);
+  --scrim-backdrop: rgba(0, 0, 0, 0.78);
+  --guide-dim-mini: rgba(0, 0, 0, 0.16);
+  --guide-dim-full: rgba(0, 0, 0, 0.28);
+  --hero-scrim: radial-gradient(ellipse at 25% 60%, rgba(14, 17, 22, 0.95) 0%, rgba(14, 17, 22, 0.78) 62%, rgba(14, 17, 22, 0.45) 100%);
+  --panel-overlay-shadow: none;
+
+  /* Topology CAD blueprint palette (Dark Mode) */
+  --topo-chassis: oklch(0.14 0.008 265 / 0.85);
+  --topo-cabin: oklch(0.13 0.008 265);
+  --topo-surface: oklch(0.12 0.01 265 / 0.95);
+  --topo-surface-solid: oklch(0.12 0.01 265);
+  --topo-surface-elevated: oklch(0.18 0.01 265);
+  --topo-surface-mid: oklch(0.16 0.01 265);
+  --topo-surface-deep: oklch(0.10 0.008 265);
+  --topo-wheel: oklch(0.20 0.01 265);
+  --topo-badge-bg: oklch(0.24 0.02 265);
+  --topo-stroke: oklch(0.48 0.015 265);
+  --topo-stroke-mid: oklch(0.42 0.015 265);
+  --topo-stroke-muted: oklch(0.38 0.015 265);
+  --topo-stroke-subtle: oklch(0.35 0.015 265);
+  --topo-wire-idle: oklch(0.40 0.015 265);
+  --topo-centerline: oklch(0.45 0.015 265 / 0.6);
+  --topo-label: oklch(0.72 0.01 260);
+  --topo-label-bright: oklch(0.75 0.01 260);
+  --topo-label-muted: oklch(0.50 0.01 260);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --orion-text-dark: #11161f;
+
+  --obsidian: #f4f5f7;
+  --carbon: #ffffff;
+  --hairline: #bfc9d8;
+  --chart-grid: #d5dce6;
+  --crimson: #a8141a;
+  --emerald: #046c4e;
+  --amber: #8a4100;
+  --dim: #525e70;
+
+  --background: #f4f5f7;
+  --foreground: #11161f;
+  --card: #ffffff;
+  --card-foreground: #11161f;
+  --popover: #ffffff;
+  --popover-foreground: #11161f;
+  --primary: var(--crimson);
+  --primary-foreground: #ffffff;
+  --secondary: #e8ecf1;
+  --secondary-foreground: #11161f;
+  --muted: #eceff4;
+  --muted-foreground: #434e5e;
+  --accent: #e2e8f0;
+  --accent-foreground: #11161f;
+  --destructive: var(--crimson);
+  --destructive-foreground: #ffffff;
+  --border: #bfc9d8;
+  --input: #7b8798;
+  --ring: #a8141a;
+
+  --softbox: none;
+  --glass: #ffffff;
+  --scrim-backdrop: rgba(17, 22, 31, 0.45);
+  --guide-dim-mini: rgba(17, 22, 31, 0.14);
+  --guide-dim-full: rgba(17, 22, 31, 0.24);
+  --hero-scrim: radial-gradient(ellipse at 25% 60%, rgba(244, 245, 247, 0.96) 0%, rgba(244, 245, 247, 0.88) 55%, rgba(244, 245, 247, 0.64) 100%);
+  --panel-overlay-shadow: 0 12px 32px rgba(17, 22, 31, 0.14), 0 2px 6px rgba(17, 22, 31, 0.08);
+
+  /* Topology CAD blueprint palette (Light Mode) */
+  --topo-chassis: #e9eef4;
+  --topo-cabin: #f4f6f9;
+  --topo-surface: rgba(255, 255, 255, 0.96);
+  --topo-surface-solid: #ffffff;
+  --topo-surface-elevated: #edf1f6;
+  --topo-surface-mid: #e2e8f0;
+  --topo-surface-deep: #f8fafc;
+  --topo-wheel: #cfd8e3;
+  --topo-badge-bg: #e2e8f0;
+  --topo-stroke: #526074;
+  --topo-stroke-mid: #64748b;
+  --topo-stroke-muted: #7c8ba1;
+  --topo-stroke-subtle: #94a3b8;
+  --topo-wire-idle: #64748b;
+  --topo-centerline: rgba(82, 96, 116, 0.45);
+  --topo-label: #334155;
+  --topo-label-bright: #11161f;
+  --topo-label-muted: #475569;
 }
 
 @layer base {
@@ -118,8 +208,8 @@
 }
 
 .dashboard-shell {
-  background-color: var(--orion-charcoal);
-  color: var(--orion-text-dark);
+  background-color: var(--background);
+  color: var(--foreground);
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -156,7 +246,7 @@ html.is-fullscreen body::-webkit-scrollbar {
   background-color: var(--carbon);
   background-image: var(--softbox);
   border: 1px solid var(--hairline);
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 @utility glass {
@@ -183,6 +273,17 @@ html.is-fullscreen body::-webkit-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: var(--dim) transparent;
   overscroll-behavior: auto;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 @utility led {

@@ -149,7 +149,7 @@ export function UnitQrCode({
       viewBox="0 0 25 25"
       role="img"
       aria-label={`QR Code deep-link for ${value}`}
-      className={cn("shrink-0 rounded-[2px] border border-border bg-white p-0.5", className)}
+      className={cn("shrink-0 rounded-[2px] border border-input bg-white p-0.5", className)}
     >
       <title>{`ORION Deep-Link QR: ${value}`}</title>
       <rect x="0" y="0" width="25" height="25" fill="#FFFFFF" />

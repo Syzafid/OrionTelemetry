@@ -71,7 +71,7 @@ function renderFleet(showLiveToggle = false) {
 }
 
 describe("Menu 02 FleetModule (UI, Workflows & Live API Honesty)", () => {
-  it("adapts card layout safely across 1-unit, 2-unit, and 3+-unit simulator states and filters/resets", () => {
+  it("slices paginated cards, supports table mode, and filters/resets across 1/2/12-unit views", () => {
     renderFleet();
 
     expect(screen.getByText("Armada: 12 Unit")).toBeInTheDocument();
@@ -80,17 +80,33 @@ describe("Menu 02 FleetModule (UI, Workflows & Live API Honesty)", () => {
     expect(screen.getByRole("button", { name: /^Peringatan/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Normal \/ Mengisi/i })).toBeInTheDocument();
 
-    // 12 units (3+ units simulator deck): 3-column desktop deck classes
+    // True page slicing: only 3 cards mounted per page (out of 12 total)
     const initialCards = screen.getAllByRole("article");
-    expect(initialCards).toHaveLength(12);
-    expect(initialCards[0]!.className).toContain("lg:w-[calc((100%-2rem)/3)]");
+    expect(initialCards).toHaveLength(3);
+    expect(screen.getByText("1-3")).toBeInTheDocument();
 
-    // 2 units ("TRITON"): 2-column 50/50 split without single-card 2-col body grid
+    // Jump to page 2 via numbered pagination button
+    fireEvent.click(screen.getByRole("button", { name: "Halaman 2" }));
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(screen.getByText("4-6")).toBeInTheDocument();
+
+    // Switch to compact Table mode (10 rows on page 1, 2 rows on page 2)
+    fireEvent.click(screen.getByRole("button", { name: /^Tabel$/i }));
+    const pager = screen.getByRole("navigation", { name: /Navigasi halaman armada/i });
+    expect(within(pager).getByText("1-10")).toBeInTheDocument();
+    fireEvent.click(within(pager).getByRole("button", { name: "Halaman 2" }));
+    expect(within(pager).getByText("11-12")).toBeInTheDocument();
+
+    // Switch back to Card view
+    fireEvent.click(screen.getByRole("button", { name: /^Kartu$/i }));
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+
+    // 2 units ("TRITON"): 2-column split without single-card 2-col body grid
     const searchInput = screen.getByPlaceholderText(/Cari Bay, Model, VIN, atau kode DTC/i);
     fireEvent.change(searchInput, { target: { value: "TRITON" } });
     const twoCards = screen.getAllByRole("article");
     expect(twoCards).toHaveLength(2);
-    expect(twoCards[0]!.className).toContain("lg:w-[calc((100%-1rem)/2)]");
+    expect(twoCards[0]!.className).toContain("w-full");
     expect(twoCards[0]!.querySelector(".lg\\:grid-cols-\\[1\\.15fr_1fr\\]")).toBeNull();
     expect(screen.getByText(/Pilih Cepat:/i)).toBeInTheDocument();
     expect(screen.getByText(/Ekspor Excel \(2 Unit\)/i)).toBeInTheDocument();
@@ -101,7 +117,6 @@ describe("Menu 02 FleetModule (UI, Workflows & Live API Honesty)", () => {
     expect(articlesAfterSearch).toHaveLength(1);
     expect(within(articlesAfterSearch[0]!).getByText(/BAY A-02/i)).toBeInTheDocument();
     expect(articlesAfterSearch[0]!.className).toContain("w-full");
-    expect(articlesAfterSearch[0]!.className).not.toContain("lg:w-[calc((100%-2rem)/3)]");
     expect(
       articlesAfterSearch[0]!.querySelector(".lg\\:grid-cols-\\[1\\.15fr_1fr\\]"),
     ).not.toBeNull();
@@ -127,7 +142,7 @@ describe("Menu 02 FleetModule (UI, Workflows & Live API Honesty)", () => {
     expect(screen.getByText(/Tidak Ada Unit Kendaraan yang Cocok/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Reset Pencarian & Filter/i }));
-    expect(screen.getAllByRole("article")).toHaveLength(12);
+    expect(screen.getAllByRole("article")).toHaveLength(3);
   }, 25000);
 
   it("opens and closes PdiCertificateModal with 6 standardized Indonesian rows and sync evidence", async () => {

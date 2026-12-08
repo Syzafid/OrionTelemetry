@@ -5,12 +5,15 @@ import {
   HardDriveUpload,
   Layers,
   LayoutGrid,
+  Moon,
   Search,
+  Sun,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
 import { useTelemetry, type ModuleId } from "@/context/TelemetryContext";
+import { useTheme } from "@/context/theme-store";
 import { getGuideTrack, type GuideTrackId } from "@/data/webGuideSteps";
 import { resolveExportEndpointUrl } from "@/lib/battery-analytics";
 import { buildFormattedExcelPrettier } from "@/lib/excel-export";
@@ -75,6 +78,7 @@ export function CommandPaletteModal({
     tickets,
     auditLogs,
   } = useTelemetry();
+  const { theme, toggleTheme } = useTheme();
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -198,6 +202,19 @@ export function CommandPaletteModal({
         },
       },
       {
+        id: "act-toggle-theme",
+        group: "ACTIONS",
+        title:
+          theme === "light" ? "Beralih ke Mode Gelap (Dark)" : "Beralih ke Mode Terang (Light)",
+        subtitle: `Tampilan aktif saat ini: ${theme === "light" ? "Mode Terang (Siang)" : "Mode Gelap (Bengkel)"}`,
+        badge: theme === "light" ? "DARK" : "LIGHT",
+        tone: "dim",
+        onSelect: () => {
+          toggleTheme();
+          onClose();
+        },
+      },
+      {
         id: "act-alarm",
         group: "ACTIONS",
         title: alarmArmed ? "Bisukan Alarm Suara" : "Aktifkan Alarm Suara (880Hz/660Hz)",
@@ -301,6 +318,8 @@ export function CommandPaletteModal({
     simulateBurstSync,
     onOpenHelp,
     onStartGuide,
+    theme,
+    toggleTheme,
   ]);
 
   useEffect(() => {
@@ -345,7 +364,7 @@ export function CommandPaletteModal({
       {open && (
         <m.div
           key="command-palette"
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/80 p-3 pt-14 sm:p-6 sm:pt-20"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--scrim-backdrop)] p-3 pt-14 sm:p-6 sm:pt-20"
           role="dialog"
           aria-modal="true"
           aria-label="Palet Perintah Global ORION"
@@ -358,7 +377,7 @@ export function CommandPaletteModal({
           onKeyDown={handleKeyDown}
         >
           <m.div
-            className="panel flex max-h-[82dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[6px] border border-hairline bg-card shadow-xl"
+            className="panel flex max-h-[82dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[6px] border border-hairline bg-card shadow-[var(--panel-overlay-shadow)]"
             initial={{ opacity: 0, scale: 0.98, y: -8 }}
             animate={{
               opacity: 1,
@@ -510,6 +529,20 @@ export function CommandPaletteModal({
                                     className="shrink-0 text-muted-foreground"
                                     aria-hidden="true"
                                   />
+                                ) : item.id === "act-toggle-theme" ? (
+                                  theme === "light" ? (
+                                    <Moon
+                                      size={14}
+                                      className="shrink-0 text-muted-foreground"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Sun
+                                      size={14}
+                                      className="shrink-0 text-muted-foreground"
+                                      aria-hidden="true"
+                                    />
+                                  )
                                 ) : item.id === "act-alarm" ? (
                                   alarmArmed ? (
                                     <VolumeX

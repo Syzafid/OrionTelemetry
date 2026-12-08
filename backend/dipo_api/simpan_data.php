@@ -205,6 +205,9 @@ foreach ($records as $r) {
         'mil_on'          => !empty($r['mil_on']) ? 1 : 0,
         'ecu_v'           => round((float)($r['ecu_v'] ?? 0.0), 2),
         'dist_clr_km'     => max(0, (int)($r['dist_clr_km'] ?? 0)),
+        'ecu_vin'         => (isset($r['ecu_vin']) && is_string($r['ecu_vin']))
+            ? strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $r['ecu_vin']))
+            : '',
     ];
 }
 
@@ -836,6 +839,31 @@ try {
 
             $statusUpdated = true;
 
+            // Auto-update VIN kendaraan jika ECU mengirimkan VIN 17-karakter valid (Mode 0x09 PID 0x02)
+            // dan VIN di database masih kosong, UNREGISTERED, atau placeholder default Mirage
+            $incomingEcuVin = (string)($newestBatchRec['ecu_vin'] ?? '');
+            if (preg_match('/^[A-HJ-NPR-Z0-9]{17}$/', $incomingEcuVin)) {
+                $curVin = strtoupper(trim((string)($vehRow['vin'] ?? '')));
+                if ($curVin === '' || $curVin === 'UNREGISTERED' || $curVin === 'MMBXNA03AFH001201') {
+                    if ($curVin !== $incomingEcuVin) {
+                        $stmtVin = $pdo->prepare("UPDATE `vehicles` SET `vin` = :vin WHERE `unit_id` = :uid");
+                        $stmtVin->execute([':vin' => $incomingEcuVin, ':uid' => $primaryUnitId]);
+                        try {
+                            $stmtVinEv = $pdo->prepare("
+                                INSERT INTO `system_events` (`unit_id`, `event_type`, `severity`, `message`, `created_at`)
+                                VALUES (:uid, 'VIN_AUTO_DETECTED', 'INFO', :msg, NOW())
+                            ");
+                            $stmtVinEv->execute([
+                                ':uid' => $primaryUnitId,
+                                ':msg' => "ECU Mode 0x09 VIN terdeteksi otomatis: {$incomingEcuVin}",
+                            ]);
+                        } catch (Exception $ignored) {
+                            // Non-blocking audit logging
+                        }
+                    }
+                }
+            }
+
             $dtcCode = strtoupper(trim((string)$newestBatchRec['dtc']));
             $hasActiveDtc = ((int)$newestBatchRec['dtc_cnt'] > 0 && $dtcCode !== '' && $dtcCode !== 'NONE');
             $ticketingLocked = orionEnv('TICKETING_LOCKED', '1') !== '0';
@@ -928,6 +956,31 @@ try {
                 ':uid'           => $primaryUnitId,
             ]);
             $statusUpdated = true;
+
+            // Auto-update VIN kendaraan jika ECU mengirimkan VIN 17-karakter valid (Mode 0x09 PID 0x02)
+            // dan VIN di database masih kosong, UNREGISTERED, atau placeholder default Mirage
+            $incomingEcuVin = (string)($newestBatchRec['ecu_vin'] ?? '');
+            if (preg_match('/^[A-HJ-NPR-Z0-9]{17}$/', $incomingEcuVin)) {
+                $curVin = strtoupper(trim((string)($vehRow['vin'] ?? '')));
+                if ($curVin === '' || $curVin === 'UNREGISTERED' || $curVin === 'MMBXNA03AFH001201') {
+                    if ($curVin !== $incomingEcuVin) {
+                        $stmtVin = $pdo->prepare("UPDATE `vehicles` SET `vin` = :vin WHERE `unit_id` = :uid");
+                        $stmtVin->execute([':vin' => $incomingEcuVin, ':uid' => $primaryUnitId]);
+                        try {
+                            $stmtVinEv = $pdo->prepare("
+                                INSERT INTO `system_events` (`unit_id`, `event_type`, `severity`, `message`, `created_at`)
+                                VALUES (:uid, 'VIN_AUTO_DETECTED', 'INFO', :msg, NOW())
+                            ");
+                            $stmtVinEv->execute([
+                                ':uid' => $primaryUnitId,
+                                ':msg' => "ECU Mode 0x09 VIN terdeteksi otomatis: {$incomingEcuVin}",
+                            ]);
+                        } catch (Exception $ignored) {
+                            // Non-blocking audit logging
+                        }
+                    }
+                }
+            }
         }
 
         // Catat audit trail saat terjadi Burst Sync offline

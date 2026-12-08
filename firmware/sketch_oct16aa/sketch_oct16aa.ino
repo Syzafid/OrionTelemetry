@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * ORION — Onboard Reporting for Inventory & Operational Notifications
- * Firmware Version : v1.6.2 (Auto-Protocol ISO 15765-4 11/29-bit x 500/250k + Passive Listen-Only Sniffer)
+ * Firmware Version : v1.6.3 (Auto-Protocol ISO 15765-4 + Mirage 3A92 Speed-Density + ECU 0x7E8 Lock + Anti-ETACS Bus Silence)
  * Target Hardware  : ESP32 DevKit V1 + Expansion Base (PCB v1.0 / v3.3 & v2.0)
  * ============================================================================
  * Pinout Summary (PCB v1.0/v3.3 -> PCB v2.0 Step 2.1 Header H kolom c23):
@@ -288,11 +288,16 @@ uint32_t pollIntervalMs      = 5000;  // Default 5 detik sesuai ORION Hardware B
 uint32_t lastWifiRetryMs     = 0;
 const uint32_t WIFI_RETRY_MS = 15000; // Auto-reconnect tiap 15 detik
 
-// Cache Bitmask PID & VIN Otomatis (Mode 0x09 PID 0x02) Per Sesi ECU Menyala
+// Fallback kapasitas silinder untuk kalkulasi Speed-Density saat ECU (seperti Mirage 3A92) tanpa sensor MAF
+#define ORION_FALLBACK_DISP_L 1.193f
+#define ORION_FALLBACK_VE     0.80f
+
+// Cache Bitmask PID, Alamat Fisik ECU Engine & VIN Otomatis (Mode 0x09 PID 0x02) Per Sesi ECU Menyala
 static bool     obdPidMaskCached    = false;
 static uint32_t obdSupported01_20   = 0;
 static uint32_t obdSupported21_40   = 0;
 static uint32_t obdSupported41_60   = 0;
+static uint32_t obdEngineTxId       = 0;
 static bool     obdVinQueried       = false;
 static char     detectedEcuVin[20]  = "";
 
@@ -657,7 +662,7 @@ void commitFlushedLittleFSBatch(uint8_t flushedCount) {
 // ==================== HELPER OBD-II CAN BUS 100% READ-ONLY ===================
 // KEBIJAKAN MUTLAK: Hanya mengizinkan Mode 0x01 (Live Sensor), Mode 0x03/0x07 (Read DTC),
 // dan Mode 0x09 (Read Vehicle Info/VIN). Mode 0x04 (Clear DTC) DILARANG KERAS.
-bool queryObdPid(uint8_t mode, uint8_t pid, uint8_t *respData, uint8_t &respLen, uint8_t maxRespLen = 16, uint32_t timeoutMs = 40, bool useExt29Bit = false) {
+bool queryObdPid(uint8_t mode, uint8_t pid, uint8_t *respData, uint8_t &respLen, uint8_t maxRespLen = 16, uint32_t timeoutMs = 40, bool useExt29Bit = false, uint32_t targetPhysTxId = 0) {
   respLen = 0;
   if (mode != 0x01 && mode != 0x03 && mode != 0x07 && mode != 0x09) {
     return false;
@@ -667,7 +672,7 @@ bool queryObdPid(uint8_t mode, uint8_t pid, uint8_t *respData, uint8_t &respLen,
   while (twai_receive(&stale, 0) == ESP_OK) {}
 
   twai_message_t txMsg = {};
-  txMsg.identifier = useExt29Bit ? 0x18DB33F1UL : 0x7DFUL;
+  txMsg.identifier = (targetPhysTxId != 0) ? targetPhysTxId : (useExt29Bit ? 0x18DB33F1UL : 0x7DFUL);
   txMsg.extd = useExt29Bit ? 1 : 0;
   txMsg.rtr  = 0;
   txMsg.data_length_code = 8;
@@ -699,9 +704,16 @@ bool queryObdPid(uint8_t mode, uint8_t pid, uint8_t *respData, uint8_t &respLen,
     if (twai_receive(&rxMsg, pdMS_TO_TICKS(5)) != ESP_OK) {
       continue;
     }
-    bool validRespId = useExt29Bit
-      ? (rxMsg.extd && ((rxMsg.identifier & 0x1FFFFF00UL) == 0x18DAF100UL))
-      : (!rxMsg.extd && rxMsg.identifier >= 0x7E8UL && rxMsg.identifier <= 0x7EFUL);
+    bool validRespId = false;
+    if (targetPhysTxId != 0) {
+      validRespId = useExt29Bit
+        ? (rxMsg.extd && rxMsg.identifier == (0x18DAF100UL | ((targetPhysTxId >> 8) & 0xFFUL)))
+        : (!rxMsg.extd && rxMsg.identifier == (targetPhysTxId + 8UL));
+    } else {
+      validRespId = useExt29Bit
+        ? (rxMsg.extd && ((rxMsg.identifier & 0x1FFFFF00UL) == 0x18DAF100UL))
+        : (!rxMsg.extd && rxMsg.identifier >= 0x7E8UL && rxMsg.identifier <= 0x7EFUL);
+    }
     if (!validRespId || rxMsg.data_length_code < 3) {
       continue;
     }
@@ -887,28 +899,34 @@ bool installTwaiForObdProto(uint8_t proto) {
   return true;
 }
 
-// Handshake cepat PID 0x01 / 0x0C. Jika berhasil, TWAI dibiarkan aktif untuk polling sensor lengkap.
-bool tryHandshakeObdProto(uint8_t proto, bool &hasPid01, bool &hasPid0C, uint8_t *d, uint8_t &len, uint8_t *rpmBuf, uint8_t &rpmLen) {
-  hasPid01 = false;
-  hasPid0C = false;
-  len      = 0;
-  rpmLen   = 0;
+// Handshake cepat PID 0x01 / 0x0C. Prioritaskan Engine ECU fisik (0x7E0 -> 0x7E8) agar tidak balapan dengan TCM CVT (0x7E9).
+bool tryHandshakeObdProto(uint8_t proto, bool &hasPid01, bool &hasPid0C, uint8_t *d, uint8_t &len, uint8_t *rpmBuf, uint8_t &rpmLen, uint32_t &outPhysTxId) {
+  hasPid01     = false;
+  hasPid0C     = false;
+  len          = 0;
+  rpmLen       = 0;
+  outPhysTxId  = 0;
 
   if (!installTwaiForObdProto(proto)) {
     return false;
   }
 
-  bool useExt29 = isObdProto29Bit(proto);
-  hasPid01      = queryObdPid(0x01, 0x01, d, len, 8, 35, useExt29);
-
-  twai_status_info_t st = {};
-  if (!hasPid01 && twai_get_status_info(&st) == ESP_OK && (st.state == TWAI_STATE_BUS_OFF || st.bus_error_count > 4)) {
-    twai_stop();
-    twai_driver_uninstall();
-    return false;
+  bool useExt29    = isObdProto29Bit(proto);
+  uint32_t engTx   = useExt29 ? 0x18DA10F1UL : 0x7E0UL;
+  hasPid01         = queryObdPid(0x01, 0x01, d, len, 8, 35, useExt29, engTx);
+  if (hasPid01) {
+    outPhysTxId = engTx;
+  } else {
+    twai_status_info_t st = {};
+    if (twai_get_status_info(&st) == ESP_OK && (st.state == TWAI_STATE_BUS_OFF || st.bus_error_count > 4)) {
+      twai_stop();
+      twai_driver_uninstall();
+      return false;
+    }
+    hasPid01 = queryObdPid(0x01, 0x01, d, len, 8, 35, useExt29, 0);
   }
 
-  hasPid0C = queryObdPid(0x01, 0x0C, rpmBuf, rpmLen, 8, 35, useExt29);
+  hasPid0C = queryObdPid(0x01, 0x0C, rpmBuf, rpmLen, 8, 35, useExt29, outPhysTxId);
   if (hasPid01 || hasPid0C) {
     return true;
   }
@@ -918,7 +936,7 @@ bool tryHandshakeObdProto(uint8_t proto, bool &hasPid01, bool &hasPid0C, uint8_t
   return false;
 }
 
-bool pollRealEcuObd2(TelemetryItem &pkt) {
+bool pollRealEcuObd2(TelemetryItem &pkt, bool allowActiveProbeOnSilentBus = true) {
   uint8_t d[32]      = {0};
   uint8_t len        = 0;
   uint8_t rpmBuf[8]  = {0};
@@ -929,17 +947,18 @@ bool pollRealEcuObd2(TelemetryItem &pkt) {
 
   // Fast path: gunakan protokol CAN yang sudah terkunci di RTC (0 ms overhead sniff)
   if (isObdProtoValid(rtcLockedObdProto)) {
-    if (tryHandshakeObdProto(rtcLockedObdProto, hasPid01, hasPid0C, d, len, rpmBuf, rpmLen)) {
+    if (tryHandshakeObdProto(rtcLockedObdProto, hasPid01, hasPid0C, d, len, rpmBuf, rpmLen, obdEngineTxId)) {
       activeProto = rtcLockedObdProto;
     } else {
       rtcLockedObdProto = OBD_PROTO_NONE;
       obdPidMaskCached  = false;
+      obdEngineTxId     = 0;
       obdVinQueried     = false;
       detectedEcuVin[0] = '\0';
     }
   }
 
-  // Auto-detect aman: Listen-Only sniff dulu sebelum mengirim TX agar tidak memicu error frame di bus mobil
+  // Auto-detect aman: Listen-Only sniff dulu sebelum mengirim TX agar tidak memicu wake-up ETACS / error frame
   if (activeProto == OBD_PROTO_NONE) {
     uint8_t candidates[4] = {0};
     uint8_t candCount     = 0;
@@ -953,7 +972,7 @@ bool pollRealEcuObd2(TelemetryItem &pkt) {
       if (sniff250 == 1) {
         candidates[candCount++] = OBD_PROTO_11B_250K;
         candidates[candCount++] = OBD_PROTO_29B_250K;
-      } else {
+      } else if (allowActiveProbeOnSilentBus) {
         if (sniff500 == 0) {
           candidates[candCount++] = OBD_PROTO_11B_500K;
           candidates[candCount++] = OBD_PROTO_29B_500K;
@@ -966,13 +985,16 @@ bool pollRealEcuObd2(TelemetryItem &pkt) {
     }
 
     for (uint8_t i = 0; i < candCount; i++) {
-      if (tryHandshakeObdProto(candidates[i], hasPid01, hasPid0C, d, len, rpmBuf, rpmLen)) {
+      uint32_t matchedPhysTx = 0;
+      if (tryHandshakeObdProto(candidates[i], hasPid01, hasPid0C, d, len, rpmBuf, rpmLen, matchedPhysTx)) {
         activeProto       = candidates[i];
         rtcLockedObdProto = activeProto;
+        obdEngineTxId     = matchedPhysTx;
         obdPidMaskCached  = false;
         obdVinQueried     = false;
         detectedEcuVin[0] = '\0';
-        Serial.printf("[OBD PROTO] Terkunci otomatis: %s\n", obdProtoToString(activeProto));
+        Serial.printf("[OBD PROTO] Terkunci otomatis: %s (ECU TX: 0x%lX)\n",
+                      obdProtoToString(activeProto), (unsigned long)(obdEngineTxId != 0 ? obdEngineTxId : (isObdProto29Bit(activeProto) ? 0x18DB33F1UL : 0x7DFUL)));
         break;
       }
     }
@@ -980,6 +1002,7 @@ bool pollRealEcuObd2(TelemetryItem &pkt) {
 
   if (activeProto == OBD_PROTO_NONE) {
     obdPidMaskCached = false;
+    obdEngineTxId    = 0;
     obdVinQueried    = false;
     return false;
   }
@@ -1000,11 +1023,11 @@ bool pollRealEcuObd2(TelemetryItem &pkt) {
     obdSupported01_20 = 0;
     obdSupported21_40 = 0;
     obdSupported41_60 = 0;
-    if (queryObdPid(0x01, 0x00, d, len, 8, 40, useExt29) && len >= 4) {
+    if (queryObdPid(0x01, 0x00, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 4) {
       obdSupported01_20 = ((uint32_t)d[0] << 24) | ((uint32_t)d[1] << 16) | ((uint32_t)d[2] << 8) | d[3];
-      if ((obdSupported01_20 & 0x01UL) && queryObdPid(0x01, 0x20, d, len, 8, 40, useExt29) && len >= 4) {
+      if ((obdSupported01_20 & 0x01UL) && queryObdPid(0x01, 0x20, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 4) {
         obdSupported21_40 = ((uint32_t)d[0] << 24) | ((uint32_t)d[1] << 16) | ((uint32_t)d[2] << 8) | d[3];
-        if ((obdSupported21_40 & 0x01UL) && queryObdPid(0x01, 0x40, d, len, 8, 40, useExt29) && len >= 4) {
+        if ((obdSupported21_40 & 0x01UL) && queryObdPid(0x01, 0x40, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 4) {
           obdSupported41_60 = ((uint32_t)d[0] << 24) | ((uint32_t)d[1] << 16) | ((uint32_t)d[2] << 8) | d[3];
         }
       }
@@ -1017,7 +1040,7 @@ bool pollRealEcuObd2(TelemetryItem &pkt) {
     obdVinQueried = true;
     uint8_t vinBuf[24] = {0};
     uint8_t vinLen = 0;
-    if (queryObdPid(0x09, 0x02, vinBuf, vinLen, sizeof(vinBuf), 100, useExt29) && vinLen >= 17) {
+    if (queryObdPid(0x09, 0x02, vinBuf, vinLen, sizeof(vinBuf), 100, useExt29, obdEngineTxId) && vinLen >= 17) {
       uint8_t startIdx = (vinLen >= 18 && vinBuf[0] == 0x01) ? 1 : 0;
       if ((vinLen - startIdx) >= 17) {
         char tmpVin[18] = {0};
@@ -1039,61 +1062,69 @@ bool pollRealEcuObd2(TelemetryItem &pkt) {
     }
   }
 
-  if (isObdPidSupported(0x05) && queryObdPid(0x01, 0x05, d, len, 8, 40, useExt29) && len >= 1) {
+  if (isObdPidSupported(0x05) && queryObdPid(0x01, 0x05, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 1) {
     pkt.temp_c = (d[0] > 40) ? (uint8_t)(d[0] - 40) : 0;
   }
-  if (isObdPidSupported(0x0D) && queryObdPid(0x01, 0x0D, d, len, 8, 40, useExt29) && len >= 1) {
+  if (isObdPidSupported(0x0D) && queryObdPid(0x01, 0x0D, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 1) {
     pkt.speed_kmh = d[0];
   }
-  if (isObdPidSupported(0x0F) && queryObdPid(0x01, 0x0F, d, len, 8, 40, useExt29) && len >= 1) {
+  if (isObdPidSupported(0x0F) && queryObdPid(0x01, 0x0F, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 1) {
     pkt.iat_c = (int16_t)d[0] - 40;
   }
-  if (isObdPidSupported(0x0B) && queryObdPid(0x01, 0x0B, d, len, 8, 40, useExt29) && len >= 1) {
+  if (isObdPidSupported(0x0B) && queryObdPid(0x01, 0x0B, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 1) {
     pkt.map_kpa = (uint16_t)d[0];
   }
-  if (isObdPidSupported(0x04) && queryObdPid(0x01, 0x04, d, len, 8, 40, useExt29) && len >= 1) {
+  if (isObdPidSupported(0x04) && queryObdPid(0x01, 0x04, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 1) {
     pkt.load_pct = ((float)d[0] * 100.0f) / 255.0f;
   }
-  if (isObdPidSupported(0x11) && queryObdPid(0x01, 0x11, d, len, 8, 40, useExt29) && len >= 1) {
+  if (isObdPidSupported(0x11) && queryObdPid(0x01, 0x11, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 1) {
     pkt.tps_pct = ((float)d[0] * 100.0f) / 255.0f;
   }
-  if (isObdPidSupported(0x0E) && queryObdPid(0x01, 0x0E, d, len, 8, 40, useExt29) && len >= 1) {
+  if (isObdPidSupported(0x0E) && queryObdPid(0x01, 0x0E, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 1) {
     pkt.ign_deg = ((float)d[0] / 2.0f) - 64.0f;
   }
-  if (isObdPidSupported(0x10) && queryObdPid(0x01, 0x10, d, len, 8, 40, useExt29) && len >= 2) {
+  if (isObdPidSupported(0x10) && queryObdPid(0x01, 0x10, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 2) {
     pkt.maf_gs = (((float)d[0] * 256.0f) + (float)d[1]) / 100.0f;
   }
-  if (isObdPidSupported(0x1F) && queryObdPid(0x01, 0x1F, d, len, 8, 40, useExt29) && len >= 2) {
+  if (isObdPidSupported(0x1F) && queryObdPid(0x01, 0x1F, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 2) {
     pkt.run_time_s = ((uint32_t)d[0] << 8) | (uint32_t)d[1];
   }
-  if (isObdPidSupported(0x2F) && queryObdPid(0x01, 0x2F, d, len, 8, 40, useExt29) && len >= 1) {
+  if (isObdPidSupported(0x2F) && queryObdPid(0x01, 0x2F, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 1) {
     pkt.fuel_pct = ((float)d[0] * 100.0f) / 255.0f;
   }
-  if (isObdPidSupported(0x5E) && queryObdPid(0x01, 0x5E, d, len, 8, 40, useExt29) && len >= 2) {
+  if (isObdPidSupported(0x5E) && queryObdPid(0x01, 0x5E, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 2) {
     pkt.fuel_rate_lh = (((float)d[0] * 256.0f) + (float)d[1]) * 0.05f;
   } else if (pkt.maf_gs > 0.0f) {
     // Jika PID 0x0E (Ignition Timing) tidak didukung pada ECU aktif -> mesin Diesel (AFR ~22.0, densitas 835 g/L)
     bool likelyDiesel = obdPidMaskCached && !isObdPidSupported(0x0E);
     float afrXdensity = likelyDiesel ? (22.0f * 835.0f) : (14.7f * 740.0f);
     pkt.fuel_rate_lh  = (pkt.maf_gs * 3600.0f) / afrXdensity;
+  } else if (pkt.map_kpa > 0 && pkt.rpm > 0) {
+    // Speed-Density Fallback (khas Mitsubishi Mirage 1.2L 3A92 tanpa sensor MAF PID 0x10)
+    float iatK        = ((pkt.iat_c > -40 && pkt.iat_c < 120) ? (float)pkt.iat_c : 35.0f) + 273.15f;
+    float imap        = ((float)pkt.rpm * (float)pkt.map_kpa) / iatK;
+    float estMafGs    = (imap / 120.0f) * ORION_FALLBACK_VE * ORION_FALLBACK_DISP_L * (28.97f / 8.314f);
+    bool likelyDiesel = obdPidMaskCached && !isObdPidSupported(0x0E);
+    float afrXdensity = likelyDiesel ? (22.0f * 835.0f) : (14.7f * 740.0f);
+    pkt.fuel_rate_lh  = (estMafGs * 3600.0f) / afrXdensity;
   }
-  if (isObdPidSupported(0x14) && queryObdPid(0x01, 0x14, d, len, 8, 40, useExt29) && len >= 1) {
+  if (isObdPidSupported(0x14) && queryObdPid(0x01, 0x14, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 1) {
     pkt.o2_v = (float)d[0] / 200.0f;
   }
-  if (isObdPidSupported(0x06) && queryObdPid(0x01, 0x06, d, len, 8, 40, useExt29) && len >= 1) {
+  if (isObdPidSupported(0x06) && queryObdPid(0x01, 0x06, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 1) {
     pkt.stft_pct = ((float)d[0] - 128.0f) * (100.0f / 128.0f);
   }
-  if (isObdPidSupported(0x42) && queryObdPid(0x01, 0x42, d, len, 8, 40, useExt29) && len >= 2) {
+  if (isObdPidSupported(0x42) && queryObdPid(0x01, 0x42, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 2) {
     pkt.ecu_v = (((float)d[0] * 256.0f) + (float)d[1]) / 1000.0f;
   } else {
     pkt.ecu_v = pkt.v_bat;
   }
-  if (isObdPidSupported(0x31) && queryObdPid(0x01, 0x31, d, len, 8, 40, useExt29) && len >= 2) {
+  if (isObdPidSupported(0x31) && queryObdPid(0x01, 0x31, d, len, 8, 40, useExt29, obdEngineTxId) && len >= 2) {
     pkt.dist_clr_km = ((uint16_t)d[0] << 8) | (uint16_t)d[1];
   }
 
-  // Mode 0x03 Read-Only Stored DTCs (termasuk ISO-TP multi-frame >2 DTC)
-  if (queryObdPid(0x03, 0x00, d, len, 32, 45, useExt29) && len >= 3 && d[0] > 0 && (d[1] != 0 || d[2] != 0)) {
+  // Mode 0x03 Read-Only Stored DTCs tetap broadcast (targetPhysTxId=0) agar DTC Engine & CVT TCM terbaca
+  if (queryObdPid(0x03, 0x00, d, len, 32, 45, useExt29, 0) && len >= 3 && d[0] > 0 && (d[1] != 0 || d[2] != 0)) {
     decodeObdDtcBytes(d[1], d[2], pkt.dtc, sizeof(pkt.dtc));
     if (pkt.dtc_cnt == 0) pkt.dtc_cnt = d[0];
   } else if (pkt.dtc_cnt == 0) {
@@ -1622,13 +1653,27 @@ void sampleBatteryAndCan(TelemetryItem &pkt) {
   digitalWrite(PIN_GATE_CAN, LOW);
   delay(20); // Tunggu kapasitor filter 10uF (U8) di jalur 3V3_CAN stabil
 
-  bool ecuConnected = pollRealEcuObd2(pkt);
+  static bool coldBootProbePending = true;
+  static bool coldBootCanOk        = true;
+  bool vehiclePlugged     = (rawMv > 400 && !benchWaveRequested);
+  bool allowActiveProbe   = !vehiclePlugged || coldBootProbePending || (pkt.v_bat >= 13.0f);
+
+  bool ecuConnected = pollRealEcuObd2(pkt, allowActiveProbe);
   if (ecuConnected) {
-    canLoopbackOk = true;
+    canLoopbackOk        = true;
+    coldBootCanOk        = true;
+    coldBootProbePending = false;
     if (pkt.rpm > 0) pkt.engine_on = 1;
   } else {
-    // Bench Test tanpa ECU mobil nyata -> validasi kesehatan fisik WCMCU-230 via loopback
-    canLoopbackOk = runCanTransceiverLoopbackTest();
+    // Saat unit terpasang di mobil dan ECU standby/kontak OFF, jalankan TX loopback HANYA sekali saat cold boot
+    // agar bus CAN Mitsubishi Mirage / ETACS tidak terbangun setiap 5 detik.
+    if (!vehiclePlugged || coldBootProbePending) {
+      canLoopbackOk        = runCanTransceiverLoopbackTest();
+      coldBootCanOk        = canLoopbackOk;
+      coldBootProbePending = false;
+    } else {
+      canLoopbackOk = coldBootCanOk;
+    }
 
     bool allowBenchFallback = (ORION_BENCH_SIM_FALLBACK == 1) || (rawMv <= 400) || benchWaveRequested || simDtcActive;
     if (allowBenchFallback) {

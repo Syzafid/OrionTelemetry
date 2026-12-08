@@ -36,7 +36,9 @@ import {
 import { matchesFleetSearch } from "@/lib/fleet-filter";
 import { TECHNICIAN_TICKETING_LOCKED, TICKETING_LOCK_REASON } from "@/lib/feature-flags";
 import { MITSUBISHI_MODEL_CATALOG } from "@/lib/vehicle-topology";
+import { paginateSlice } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
+import { PaginationBar } from "./PaginationBar";
 import { Led, Panel, fmtV } from "./primitives";
 
 type ConfigSubTab = "ONBOARDING" | "CALIBRATION" | "TICKETS";
@@ -157,9 +159,7 @@ export function ConfigModule() {
   const conn = getUnitConnectionState(selected, isLiveApi);
   const t = selected.telemetry;
 
-  // --------------------------------------------------------------------------
   // Sub-Tab 01 State: Onboarding & Directory Search / Re-Pair
-  // --------------------------------------------------------------------------
   const [nodeFilter, setNodeFilter] = useState("");
   const [nodeIdInput, setNodeIdInput] = useState("");
   const [pcbVersion, setPcbVersion] = useState<PcbVersionKey>("1");
@@ -183,9 +183,7 @@ export function ConfigModule() {
     null,
   );
 
-  // --------------------------------------------------------------------------
   // Sub-Tab 02 State: NVS Config Draft & 4-Point OLS Calibration
-  // --------------------------------------------------------------------------
   const [critVDraft, setCritVDraft] = useState(cfg.crit_v.toFixed(2));
   const [sleepCfgDraft, setSleepCfgDraft] = useState(String(cfg.sleep_cfg));
   const [debounceDraft, setDebounceDraft] = useState(cfg.debounce_cnt);
@@ -207,9 +205,7 @@ export function ConfigModule() {
     setFastPollDraft(String(cfg.fast_poll_s));
   }, [selected.unit_id, cfg.crit_v, cfg.sleep_cfg, cfg.debounce_cnt, cfg.fast_poll_s]);
 
-  // --------------------------------------------------------------------------
   // Sub-Tab 03 State: Tickets & Audit Log Filtering
-  // --------------------------------------------------------------------------
   const selectedTicket = useMemo(
     () => tickets.find((tk) => tk.unit_id === selected.unit_id) ?? null,
     [tickets, selected.unit_id],
@@ -222,6 +218,12 @@ export function ConfigModule() {
   const [auditQuery, setAuditQuery] = useState("");
   const [auditSeverity, setAuditSeverity] = useState<AuditSeverity | "ALL">("ALL");
   const [auditSelectedUnitOnly, setAuditSelectedUnitOnly] = useState(false);
+  const [auditPage, setAuditPage] = useState(0);
+  const [auditPageSize, setAuditPageSize] = useState(10);
+
+  useEffect(() => {
+    setAuditPage(0);
+  }, [auditQuery, auditSeverity, auditSelectedUnitOnly]);
 
   useEffect(() => {
     const existingAssignee = selectedTicket?.assigned_to?.trim() ?? "";
@@ -230,9 +232,7 @@ export function ConfigModule() {
     setTicketFeedback(null);
   }, [selected.unit_id, selectedTicket]);
 
-  // --------------------------------------------------------------------------
   // Derived Computations
-  // --------------------------------------------------------------------------
   const activeTicketCount = useMemo(
     () => tickets.filter((tk) => tk.status !== "RESOLVED").length,
     [tickets],
@@ -252,6 +252,11 @@ export function ConfigModule() {
         auditSelectedUnitOnly ? selected.unit_id : undefined,
       ),
     [auditLogs, auditQuery, auditSeverity, auditSelectedUnitOnly, selected.unit_id],
+  );
+
+  const auditPagination = useMemo(
+    () => paginateSlice(filteredAuditLogs, auditPage, auditPageSize),
+    [filteredAuditLogs, auditPage, auditPageSize],
   );
 
   const parsedCritV = Number.parseFloat(critVDraft);
@@ -294,9 +299,7 @@ export function ConfigModule() {
 
   const activePreset = PCB_ADC_PRESETS[pcbVersion];
 
-  // --------------------------------------------------------------------------
   // Event Handlers
-  // --------------------------------------------------------------------------
   const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     let nextIdx = -1;
     if (e.key === "ArrowRight") nextIdx = (idx + 1) % SUB_TABS.length;
@@ -638,11 +641,15 @@ export function ConfigModule() {
               <span>
                 V_bat: <strong className="text-foreground">{fmtV(t.v_bat)}V</strong>
               </span>
-              <span className="text-border">|</span>
+              <span className="text-border" aria-hidden="true">
+                |
+              </span>
               <span>
                 ADC Raw: <strong className="text-foreground">{t.adc_raw_mv} mV</strong>
               </span>
-              <span className="text-border">|</span>
+              <span className="text-border" aria-hidden="true">
+                |
+              </span>
               <span>
                 Slope: <strong className="text-foreground">{cfg.cal_slope.toFixed(7)}</strong> |
                 Offset: <strong className="text-foreground">{cfg.cal_offset.toFixed(4)}V</strong>
@@ -2096,7 +2103,7 @@ export function ConfigModule() {
               ) : (
                 <>
                   <div className="space-y-2 md:hidden num text-xs">
-                    {filteredAuditLogs.slice(0, 30).map((log) => (
+                    {auditPagination.items.map((log) => (
                       <div
                         key={log.id}
                         className="rounded-[4px] border border-hairline bg-card/60 p-2.5 space-y-1.5"
@@ -2134,7 +2141,7 @@ export function ConfigModule() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-hairline">
-                        {filteredAuditLogs.slice(0, 30).map((log) => (
+                        {auditPagination.items.map((log) => (
                           <tr key={log.id} className="hover:bg-secondary/20 transition-colors">
                             <td className="py-2 px-2.5 whitespace-nowrap align-top text-muted-foreground">
                               {log.created_at}
@@ -2165,6 +2172,22 @@ export function ConfigModule() {
                       </tbody>
                     </table>
                   </div>
+
+                  <PaginationBar
+                    compact
+                    className="mt-3"
+                    page={auditPagination.safePage}
+                    totalItems={auditPagination.totalItems}
+                    pageSize={auditPageSize}
+                    onPageChange={setAuditPage}
+                    pageSizeOptions={[10, 25, 50]}
+                    onPageSizeChange={(nextSize) => {
+                      setAuditPageSize(nextSize);
+                      setAuditPage(0);
+                    }}
+                    itemLabel="aktivitas"
+                    ariaLabel="Navigasi halaman log aktivitas"
+                  />
                 </>
               )}
             </div>

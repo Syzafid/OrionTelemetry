@@ -195,22 +195,23 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
       },
       {
         id: "m02-quickjump",
-        title: "Bilah Pilih Cepat & Navigasi Halaman Kartu",
+        title: "Bilah Pilih Cepat & Filter Zona Yard",
         description:
-          "Saat menampilkan lebih dari satu unit, bar Pilih Cepat memungkinkan Anda melompat langsung ke kartu unit tertentu tanpa menggeser dek secara manual. Tombol Sebelumnya/Berikutnya berpindah halaman dek kartu.",
-        tip: "Titik warna pada tiap tombol bay menandakan status voltase terakhir unit tersebut.",
-        tryAction: "Klik salah satu tombol bay di bar Pilih Cepat untuk menggeser dek kartu.",
+          "Saat menampilkan lebih dari satu unit, bilah ini menyediakan tombol bay Pilih Cepat (atau filter Zona dan dropdown Lompat Unit ketika armada besar) agar Anda dapat langsung menuju unit target.",
+        tip: "Gunakan bar halaman bernomor di bawah kartu atau tombol mode Kartu/Tabel untuk meninjau armada skala besar.",
+        tryAction:
+          "Klik salah satu tombol bay atau filter Zona untuk langsung berpindah halaman unit.",
         moduleId: "02",
         targetSelector: '[data-guide-target="m02-quickjump"]',
       },
       {
         id: "m02-cards",
-        title: "Kartu Kesehatan Baterai & Laju Kuras",
+        title: "Kartu Kesehatan Baterai & Mode Tabel",
         description:
-          "Setiap kartu memuat informasi lengkap satu unit: lokasi bay, grafik tren tegangan, nilai ADC mentah, suhu RTC, serta laju kuras dan estimasi sisa waktu aman sebelum mencapai batas kritis.",
-        tip: "Anda dapat menggulir dek kartu secara horizontal maupun menggulir isi di dalam kartu saat layar sempit.",
+          "Area utama menampilkan kartu baterai tiap unit lengkap dengan lokasi bay, grafik tren tegangan, nilai ADC mentah, suhu RTC, dan estimasi sisa waktu aman. Anda juga dapat beralih ke mode Tabel untuk ringkasan padat.",
+        tip: "Isi tiap kartu dapat digulir saat layar sempit, dan jumlah tampilan per halaman bisa diatur 3 atau 6 kartu (10-50 baris di mode Tabel).",
         tryAction:
-          "Geser dek kartu ke kanan/kiri atau gulir isi salah satu kartu untuk melihat metrik lengkapnya.",
+          "Coba pindah halaman di bilah bawah atau tekan tombol mode Tabel untuk melihat daftar ringkas banyak unit.",
         moduleId: "02",
         targetSelector: '[data-guide-target="m02-cards"]',
       },

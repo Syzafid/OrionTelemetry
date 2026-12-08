@@ -15,20 +15,20 @@ import {
   Calendar,
   Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   ClipboardCheck,
   Copy,
   Download,
   FileCheck2,
   FileSpreadsheet,
   Layers,
+  LayoutGrid,
   Lock,
   Printer,
   QrCode,
   RefreshCw,
   RotateCcw,
   Search,
+  Table2,
   Thermometer,
   Timer,
   TrendingDown,
@@ -45,8 +45,10 @@ import {
   type VehicleUnit,
 } from "@/data/mockTelemetry";
 import { OrionLogo } from "./OrionLogo";
+import { PaginationBar } from "./PaginationBar";
 import { UnitQrCode, buildUnitDeepLinkUrl } from "./UnitQrCode";
 import { Led, Stat, unitTone, fmtV } from "./primitives";
+import { computeZoneCounts, extractBayZone, paginateSlice } from "@/lib/pagination";
 import {
   buildExportFilename,
   buildTelemetryCsv,
@@ -81,7 +83,6 @@ const HEX = {
   dim: "var(--muted-foreground)",
 };
 const WARMUP_TARGET_SEC = 600; // 10 minutes SOP alternator charge
-const CARDS_PER_DECK = 3;
 
 const PREDICTION_BADGE_STYLE: Record<PredictionTone, string> = {
   emerald: "border-emerald/40 bg-emerald/10 text-emerald",
@@ -204,9 +205,12 @@ export function FleetModule() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<FleetStatusFilter>("ALL");
+  const [zoneFilter, setZoneFilter] = useState<string>("ALL");
   const [sortBy, setSortBy] = useState<FleetSortMode>("PRIORITY");
-  const [deckPage, setDeckPage] = useState(0);
-  const carouselRef = useRef<HTMLDivElement>(null);
+  const [viewMode, setViewMode] = useState<"CARDS" | "TABLE">("CARDS");
+  const [cardPageSize, setCardPageSize] = useState<number>(3);
+  const [tablePageSize, setTablePageSize] = useState<number>(10);
+  const [page, setPage] = useState(0);
 
   const initialWibDate = formatWibTimestamp(Math.floor(Date.now() / 1000));
   const [exportModalOpen, setExportModalOpen] = useState(false);
@@ -232,11 +236,10 @@ export function FleetModule() {
   const [techName, setTechName] = useState("");
   const [techNotes, setTechNotes] = useState("");
 
-  // Reset deck page and scroll track to start whenever filter, search, or sort changes
+  // Reset page to first slice whenever search, status, zone, sort, or view changes
   useEffect(() => {
-    setDeckPage(0);
-    carouselRef.current?.scrollTo?.({ left: 0, behavior: "instant" });
-  }, [searchQuery, statusFilter, sortBy]);
+    setPage(0);
+  }, [searchQuery, statusFilter, zoneFilter, sortBy, viewMode]);
 
   useEffect(() => {
     const hasRunningUnit = units.some((u) => u.in_yard && u.telemetry.engine_on);
@@ -391,14 +394,33 @@ export function FleetModule() {
     [units, configs, history, searchQuery, statusFilter, sortBy],
   );
 
+  const zoneCounts = useMemo(() => computeZoneCounts(filteredUnits), [filteredUnits]);
+
+  const effectiveZoneFilter = useMemo(() => {
+    if (zoneFilter === "ALL") return "ALL";
+    return zoneCounts.some((z) => z.zone === zoneFilter) ? zoneFilter : "ALL";
+  }, [zoneFilter, zoneCounts]);
+
+  const zoneFilteredUnits = useMemo(() => {
+    if (effectiveZoneFilter === "ALL") return filteredUnits;
+    return filteredUnits.filter((u) => extractBayZone(u.bay) === effectiveZoneFilter);
+  }, [filteredUnits, effectiveZoneFilter]);
+
+  const activePageSize = viewMode === "TABLE" ? tablePageSize : cardPageSize;
+
+  const pagination = useMemo(
+    () => paginateSlice(zoneFilteredUnits, page, activePageSize),
+    [zoneFilteredUnits, page, activePageSize],
+  );
+
   const activeExportTarget = useMemo(() => {
-    if (filteredUnits.length === 0 || filteredUnits.length === units.length) {
+    if (zoneFilteredUnits.length === 0 || zoneFilteredUnits.length === units.length) {
       return "ALL";
     }
-    return filteredUnits.map((u) => u.unit_id).join(",");
-  }, [filteredUnits, units.length]);
+    return zoneFilteredUnits.map((u) => u.unit_id).join(",");
+  }, [zoneFilteredUnits, units.length]);
 
-  const exportUnitCount = filteredUnits.length > 0 ? filteredUnits.length : units.length;
+  const exportUnitCount = zoneFilteredUnits.length > 0 ? zoneFilteredUnits.length : units.length;
 
   const openExportModal = useCallback(
     (format: "EXCEL" | "CSV", initialTargetUnitId: string) => {
@@ -406,9 +428,9 @@ export function FleetModule() {
       if (initialTargetUnitId === "ALL") {
         setExportUnitScope("ALL");
         setExportCustomUnits(units.map((u) => u.unit_id));
-      } else if (filteredUnits.length > 1 && initialTargetUnitId === activeExportTarget) {
+      } else if (zoneFilteredUnits.length > 1 && initialTargetUnitId === activeExportTarget) {
         setExportUnitScope("FILTERED");
-        setExportCustomUnits(filteredUnits.map((u) => u.unit_id));
+        setExportCustomUnits(zoneFilteredUnits.map((u) => u.unit_id));
       } else {
         setExportUnitScope("CUSTOM");
         setExportCustomUnits(
@@ -420,7 +442,7 @@ export function FleetModule() {
       }
       setExportModalOpen(true);
     },
-    [units, filteredUnits, activeExportTarget],
+    [units, zoneFilteredUnits, activeExportTarget],
   );
 
   const handleExportPeriodChange = useCallback((nextPeriod: ExportPeriodMode) => {
@@ -505,83 +527,40 @@ export function FleetModule() {
     );
   }
 
-  const totalPages = Math.max(1, Math.ceil(filteredUnits.length / CARDS_PER_DECK));
-  const safeDeckPage = Math.min(deckPage, Math.max(0, totalPages - 1));
-
-  const scrollCarouselTo = useCallback((targetIndex: number) => {
-    if (!carouselRef.current) return;
-    const cardEl = carouselRef.current.children[targetIndex] as HTMLElement | undefined;
-    if (cardEl && typeof cardEl.offsetLeft === "number") {
-      carouselRef.current.scrollTo?.({ left: cardEl.offsetLeft, behavior: "smooth" });
-    }
-  }, []);
-
-  // Auto-scroll carousel and sync deckPage when selectedId or fleetScale changes (including URL deep-link entry)
+  // Sync active page only when selectedId or fleetScale genuinely changes
+  const prevSyncTriggerRef = useRef({ selectedId, fleetScale });
   useEffect(() => {
-    const idx = filteredUnits.findIndex((u) => u.unit_id === selectedId);
+    const prev = prevSyncTriggerRef.current;
+    if (prev.selectedId === selectedId && prev.fleetScale === fleetScale) return;
+    prevSyncTriggerRef.current = { selectedId, fleetScale };
+
+    const idx = zoneFilteredUnits.findIndex((u) => u.unit_id === selectedId);
     if (idx < 0) return;
-    const targetDeck = Math.floor(idx / CARDS_PER_DECK);
-    setDeckPage((prev) => (prev !== targetDeck ? targetDeck : prev));
-    const raf = requestAnimationFrame(() => {
-      scrollCarouselTo(idx);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [selectedId, fleetScale, filteredUnits, scrollCarouselTo]);
+    const targetPage = Math.floor(idx / activePageSize);
+    setPage((curr) => (curr !== targetPage ? targetPage : curr));
+  }, [selectedId, fleetScale, zoneFilteredUnits, activePageSize]);
 
   const handleQuickJumpUnit = useCallback(
     (unitId: string) => {
-      const idx = filteredUnits.findIndex((u) => u.unit_id === unitId);
+      let idx = zoneFilteredUnits.findIndex((u) => u.unit_id === unitId);
+      if (idx < 0 && effectiveZoneFilter !== "ALL") {
+        setZoneFilter("ALL");
+        idx = filteredUnits.findIndex((u) => u.unit_id === unitId);
+      }
       if (idx >= 0) {
-        setDeckPage(Math.floor(idx / CARDS_PER_DECK));
-        scrollCarouselTo(idx);
+        setPage(Math.floor(idx / activePageSize));
       }
       selectUnit(unitId);
     },
-    [filteredUnits, selectUnit, scrollCarouselTo],
+    [zoneFilteredUnits, filteredUnits, effectiveZoneFilter, activePageSize, selectUnit],
   );
-
-  const handlePageChange = useCallback(
-    (newPage: number) => {
-      const clampedPage = Math.max(0, Math.min(totalPages - 1, newPage));
-      setDeckPage(clampedPage);
-      const targetCardIndex = clampedPage * CARDS_PER_DECK;
-      scrollCarouselTo(targetCardIndex);
-    },
-    [totalPages, scrollCarouselTo],
-  );
-
-  const handleCarouselScroll = useCallback(() => {
-    if (!carouselRef.current) return;
-    const container = carouselRef.current;
-    const scrollLeft = container.scrollLeft;
-    if (scrollLeft <= 4) {
-      setDeckPage(0);
-      return;
-    }
-    const children = Array.from(container.children) as HTMLElement[];
-    if (children.length === 0) return;
-
-    let closestIndex = 0;
-    let minDistance = Infinity;
-    for (let i = 0; i < children.length; i++) {
-      const child = children[i];
-      if (!child) continue;
-      const dist = Math.abs(child.offsetLeft - scrollLeft);
-      if (dist < minDistance) {
-        minDistance = dist;
-        closestIndex = i;
-      }
-    }
-    const computedDeck = Math.floor(closestIndex / CARDS_PER_DECK);
-    setDeckPage((prev) => (prev !== computedDeck ? computedDeck : prev));
-  }, []);
 
   const resetFilters = useCallback(() => {
     setSearchQuery("");
     setStatusFilter("ALL");
+    setZoneFilter("ALL");
     setSortBy("PRIORITY");
-    setDeckPage(0);
-    carouselRef.current?.scrollTo?.({ left: 0, behavior: "instant" });
+    setPage(0);
   }, []);
 
   const pdiUnit: VehicleUnit | null = pdiUnitId
@@ -607,19 +586,19 @@ export function FleetModule() {
           </button>
         </div>
       )}
-      {/* Sticky Command & Filter Bar (shrink-0) */}
+      {/* Compact Sticky Command & Filter Bar (shrink-0) */}
       <section
         aria-label="Fleet Command and Triage Filter Bar"
         data-guide-target="m02-filter-bar"
-        className="panel panel-toolbar shrink-0 flex flex-col gap-2.5 p-2.5 lg:p-3"
+        className="panel panel-toolbar shrink-0 flex flex-col gap-1.5 p-2 lg:px-2.5 lg:py-2"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
           {/* Real-time Multi-Attribute Search Input */}
-          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+          <div className="relative min-w-[165px] flex-1 xl:flex-none xl:w-[175px]">
             <Search
               size={14}
               strokeWidth={1.5}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <input
@@ -628,22 +607,22 @@ export function FleetModule() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari Bay, Model, VIN, atau kode DTC (mis. P0133)..."
               aria-label="Cari armada berdasarkan Bay, Model, VIN, Unit ID, atau kode DTC"
-              className="min-h-[44px] w-full rounded-[4px] border border-input bg-background pl-9 pr-11 py-2 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-[44px] md:min-h-[34px] w-full rounded-[4px] border border-input bg-background pl-8 pr-9 py-1 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Hapus kata kunci pencarian"
-                className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] cursor-pointer items-center justify-center rounded-[4px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-[30px] cursor-pointer items-center justify-center rounded-[4px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X size={13} strokeWidth={1.5} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          {/* Status Filter Pills (min-h-[44px]) */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Status Filter Pills (1 horizontal swipe row on phone, wrapped on sm+) */}
+          <div className="scrollbar-none flex flex-nowrap sm:flex-wrap xl:flex-nowrap items-center gap-1 overflow-x-auto sm:overflow-visible max-w-full">
             {(
               [
                 { id: "ALL", label: "Semua", count: counts.ALL, tone: "dim" },
@@ -664,7 +643,7 @@ export function FleetModule() {
                   type="button"
                   onClick={() => setStatusFilter(f.id)}
                   className={cn(
-                    "num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                    "num inline-flex min-h-[44px] md:min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-[4px] border px-2 py-1 text-[11px] whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                     active
                       ? f.tone === "dim"
                         ? "border-foreground/60 bg-foreground/10 font-semibold text-foreground"
@@ -673,7 +652,7 @@ export function FleetModule() {
                   )}
                 >
                   <span>{f.label}</span>
-                  <span className="rounded-[4px] bg-card px-1.5 py-0.5 text-[11px] font-medium">
+                  <span className="rounded-[4px] bg-card px-1 py-0.5 text-[11px] font-medium">
                     {f.count}
                   </span>
                 </button>
@@ -681,19 +660,19 @@ export function FleetModule() {
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 xl:ml-auto">
             <label className="relative inline-flex items-center">
               <ArrowUpDown
                 size={13}
                 strokeWidth={1.5}
-                className="pointer-events-none absolute left-2.5 text-muted-foreground"
+                className="pointer-events-none absolute left-2 text-muted-foreground"
                 aria-hidden="true"
               />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as FleetSortMode)}
                 aria-label="Urutkan unit kendaraan berdasarkan kondisi aki"
-                className="min-h-[44px] cursor-pointer rounded-[4px] border border-input bg-background pl-8 pr-7 py-1.5 num text-[11px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-[44px] md:min-h-[34px] max-w-[152px] cursor-pointer rounded-[4px] border border-input bg-background pl-7 pr-5 py-1 num text-[11px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="PRIORITY">Urut: Prioritas Aki</option>
                 <option value="LOWEST_V">Urut: Voltase Terendah</option>
@@ -703,11 +682,11 @@ export function FleetModule() {
             </label>
 
             <div
-              className="num inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] border border-hairline bg-secondary/30 px-3 py-1.5 text-[11px] text-muted-foreground"
+              className="hidden sm:inline-flex min-h-[44px] md:min-h-[34px] items-center gap-1 rounded-[4px] border border-hairline bg-secondary/30 px-2 py-1 num text-[11px] text-muted-foreground whitespace-nowrap"
               title={`Total ${units.length} unit kendaraan terdaftar di armada yard`}
             >
               <Layers
-                size={13}
+                size={12}
                 strokeWidth={1.5}
                 className="shrink-0 text-foreground"
                 aria-hidden="true"
@@ -715,11 +694,46 @@ export function FleetModule() {
               <span>Armada: {units.length} Unit</span>
             </div>
 
+            <div
+              role="group"
+              aria-label="Mode tampilan armada"
+              className="inline-flex items-center rounded-[4px] border border-input bg-background/60 p-0.5 shrink-0"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === "CARDS"}
+                onClick={() => setViewMode("CARDS")}
+                className={cn(
+                  "num inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[3px] px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  viewMode === "CARDS"
+                    ? "bg-foreground/10 font-semibold text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <LayoutGrid size={12} strokeWidth={1.6} aria-hidden="true" />
+                <span>Kartu</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "TABLE"}
+                onClick={() => setViewMode("TABLE")}
+                className={cn(
+                  "num inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[3px] px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  viewMode === "TABLE"
+                    ? "bg-foreground/10 font-semibold text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Table2 size={12} strokeWidth={1.6} aria-hidden="true" />
+                <span>Tabel</span>
+              </button>
+            </div>
+
             <button
               type="button"
               data-guide-target="m02-actions"
               onClick={() => openExportModal("EXCEL", activeExportTarget)}
-              className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="num inline-flex min-h-[44px] md:min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-2 py-1 text-[11px] font-semibold text-foreground whitespace-nowrap transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               title={`Konfigurasi & Ekspor Workbook Excel 3-Sheet ber-AutoFilter (${exportUnitCount} unit sesuai filter aktif)`}
             >
               <FileSpreadsheet size={13} strokeWidth={1.5} aria-hidden="true" />
@@ -730,7 +744,7 @@ export function FleetModule() {
             <button
               type="button"
               onClick={() => openExportModal("CSV", activeExportTarget)}
-              className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="num inline-flex min-h-[44px] md:min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-2 py-1 text-[11px] font-medium text-foreground whitespace-nowrap transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               title={`Konfigurasi & Unduh Data Mentah CSV 39 Kolom (${exportUnitCount} unit sesuai filter aktif)`}
             >
               <Download size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -739,76 +753,143 @@ export function FleetModule() {
           </div>
         </div>
 
-        {/* Deck Pagination & Quick-Jump Bay Pills (Hidden when <= 1 unit) */}
+        {/* Compact Quick-Jump & Zone Filter Bar (adapts cleanly for > 12 units) */}
         {filteredUnits.length > 1 && (
           <div
             data-guide-target="m02-quickjump"
-            className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/80 pt-2"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/80 pt-1.5"
           >
-            <div className="flex items-center gap-1.5 overflow-x-auto card-scroll py-0.5 max-w-full">
-              <span className="label-hmi mr-1 shrink-0 text-[11px]">Pilih Cepat:</span>
-              {filteredUnits.map((u, idx) => {
-                const crit = configs[u.unit_id]?.crit_v ?? 11.8;
-                const tn = unitTone(u, crit);
-                const isOnCurrentDeck =
-                  idx >= safeDeckPage * CARDS_PER_DECK && idx < (safeDeckPage + 1) * CARDS_PER_DECK;
-                const isSelected = u.unit_id === selectedId;
-                return (
-                  <button
-                    key={u.unit_id}
-                    type="button"
-                    onClick={() => handleQuickJumpUnit(u.unit_id)}
-                    className={cn(
-                      "num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                      isSelected
-                        ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                        : isOnCurrentDeck
-                          ? "border-foreground/35 bg-secondary/50 font-medium text-foreground"
-                          : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
-                    )}
-                    title={`${u.model} ${u.trim} (${fmtV(u.telemetry.v_bat)}V)`}
-                  >
-                    <Led tone={tn} />
-                    <span>{u.bay}</span>
-                    <span className="text-[11px] text-dim">{fmtV(u.telemetry.v_bat)}V</span>
-                  </button>
-                );
-              })}
-            </div>
+            {filteredUnits.length <= 12 ? (
+              <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto py-0.5 max-w-full">
+                {zoneCounts.length > 1 && (
+                  <div className="flex items-center gap-1 pr-1.5 mr-1 border-r border-hairline/80 shrink-0">
+                    <button
+                      type="button"
+                      aria-pressed={effectiveZoneFilter === "ALL"}
+                      onClick={() => setZoneFilter("ALL")}
+                      className={cn(
+                        "num inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center rounded-[4px] border px-2 py-0.5 text-[11px] transition-colors",
+                        effectiveZoneFilter === "ALL"
+                          ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
+                          : "border-input bg-background/50 text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Semua
+                    </button>
+                    {zoneCounts.map((z) => (
+                      <button
+                        key={z.zone}
+                        type="button"
+                        aria-pressed={effectiveZoneFilter === z.zone}
+                        onClick={() => setZoneFilter(z.zone)}
+                        className={cn(
+                          "num inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center rounded-[4px] border px-2 py-0.5 text-[11px] transition-colors",
+                          effectiveZoneFilter === z.zone
+                            ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
+                            : "border-input bg-background/50 text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        Zona {z.zone}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
-            {filteredUnits.length > CARDS_PER_DECK && (
-              <div className="flex shrink-0 items-center gap-1.5 ml-auto">
-                <span className="num text-[11px] text-muted-foreground mr-1">
-                  Hal <strong className="text-foreground">{safeDeckPage + 1}</strong> /{" "}
-                  <strong className="text-foreground">{totalPages}</strong> ({filteredUnits.length}{" "}
-                  Unit)
-                </span>
-                <button
-                  type="button"
-                  disabled={safeDeckPage <= 0}
-                  onClick={() => handlePageChange(safeDeckPage - 1)}
-                  className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronLeft size={14} strokeWidth={1.5} aria-hidden="true" />
-                  <span>Sebelumnya</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={safeDeckPage >= totalPages - 1}
-                  onClick={() => handlePageChange(safeDeckPage + 1)}
-                  className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <span>Berikutnya</span>
-                  <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />
-                </button>
+                <span className="label-hmi mr-1 shrink-0 text-[11px]">Pilih Cepat:</span>
+                {zoneFilteredUnits.map((u, idx) => {
+                  const crit = configs[u.unit_id]?.crit_v ?? 11.8;
+                  const tn = unitTone(u, crit);
+                  const isOnCurrentPage =
+                    idx >= pagination.safePage * activePageSize &&
+                    idx < (pagination.safePage + 1) * activePageSize;
+                  const isSelected = u.unit_id === selectedId;
+                  return (
+                    <button
+                      key={u.unit_id}
+                      type="button"
+                      onClick={() => handleQuickJumpUnit(u.unit_id)}
+                      className={cn(
+                        "num inline-flex min-h-[44px] md:min-h-[28px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                        isSelected
+                          ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
+                          : isOnCurrentPage
+                            ? "border-foreground/35 bg-secondary/50 font-medium text-foreground"
+                            : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                      )}
+                      title={`${u.model} ${u.trim} (${fmtV(u.telemetry.v_bat)}V)`}
+                    >
+                      <Led tone={tn} />
+                      <span>{u.bay}</span>
+                      <span className="text-[11px] text-dim">{fmtV(u.telemetry.v_bat)}V</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                <div className="scrollbar-none flex items-center gap-1 overflow-x-auto max-w-full">
+                  <span className="label-hmi mr-1 shrink-0 text-[11px]">Zona Yard:</span>
+                  <button
+                    type="button"
+                    aria-pressed={effectiveZoneFilter === "ALL"}
+                    onClick={() => setZoneFilter("ALL")}
+                    className={cn(
+                      "num inline-flex min-h-[44px] md:min-h-[30px] shrink-0 cursor-pointer items-center rounded-[4px] border px-2.5 py-0.5 text-[11px] transition-colors",
+                      effectiveZoneFilter === "ALL"
+                        ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
+                        : "border-input bg-background/50 text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    Semua ({filteredUnits.length})
+                  </button>
+                  {zoneCounts.map((z) => (
+                    <button
+                      key={z.zone}
+                      type="button"
+                      aria-pressed={effectiveZoneFilter === z.zone}
+                      onClick={() => setZoneFilter(z.zone)}
+                      className={cn(
+                        "num inline-flex min-h-[44px] md:min-h-[30px] shrink-0 cursor-pointer items-center rounded-[4px] border px-2.5 py-0.5 text-[11px] transition-colors",
+                        effectiveZoneFilter === z.zone
+                          ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
+                          : "border-input bg-background/50 text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Zona {z.zone} ({z.count})
+                    </button>
+                  ))}
+                </div>
+
+                <label className="inline-flex items-center gap-1.5 num text-[11px] text-muted-foreground">
+                  <span className="shrink-0">Lompat Unit:</span>
+                  <select
+                    value={
+                      zoneFilteredUnits.some((u) => u.unit_id === selectedId) ? selectedId : ""
+                    }
+                    onChange={(e) => {
+                      if (e.target.value) handleQuickJumpUnit(e.target.value);
+                    }}
+                    aria-label="Lompat cepat ke unit"
+                    className="min-h-[44px] md:min-h-[30px] max-w-[250px] cursor-pointer rounded-[4px] border border-input bg-background px-2 py-1 text-[11px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="" disabled>
+                      Pilih Bay ({zoneFilteredUnits.length} unit)
+                    </option>
+                    {zoneFilteredUnits.map((u) => (
+                      <option key={u.unit_id} value={u.unit_id}>
+                        Bay {u.bay} - {u.model} ({fmtV(u.telemetry.v_bat)}V)
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
             )}
           </div>
         )}
       </section>
 
-      {/* Active Carousel Viewport (Horizontal Snap-Scroll with per-card internal scroll) */}
-      {filteredUnits.length === 0 ? (
+      {/* Active Paginated Viewport (Cards or Compact Triage Table) */}
+      {zoneFilteredUnits.length === 0 ? (
         <div className="panel flex flex-1 min-h-0 flex-col items-center justify-center gap-3 p-8 text-center">
           <AlertTriangle size={28} strokeWidth={1.5} className="text-amber" aria-hidden="true" />
           <div>
@@ -829,18 +910,264 @@ export function FleetModule() {
             <span>Reset Pencarian &amp; Filter</span>
           </button>
         </div>
+      ) : viewMode === "TABLE" ? (
+        <div
+          data-guide-target="m02-cards"
+          className="panel flex flex-1 min-h-0 flex-col overflow-hidden"
+        >
+          {/* Mobile Cards for Table Mode (< md) */}
+          <div className="md:hidden space-y-2 p-2.5 overflow-y-auto">
+            {pagination.items.map((u, idx) => {
+              const globalRank = pagination.safePage * activePageSize + idx + 1;
+              const crit = configs[u.unit_id]?.crit_v ?? 11.8;
+              const t = u.telemetry;
+              const tone = unitTone(u, crit);
+              const data = resolveUnitHistory(u, dataSource, history);
+              const prediction = computeBatteryPrediction(
+                data,
+                t.v_bat,
+                crit,
+                t.engine_on,
+                t.rtc_temp_c,
+              );
+              const isSelected = u.unit_id === selectedId;
+              return (
+                <div
+                  key={u.unit_id}
+                  onClick={() => selectUnit(u.unit_id)}
+                  className={cn(
+                    "rounded-[4px] border p-2.5 space-y-2 cursor-pointer transition-colors",
+                    isSelected
+                      ? "border-foreground/70 bg-foreground/[0.06]"
+                      : "border-hairline bg-card/70",
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 num text-[11px]">
+                        <span className="rounded-[4px] bg-secondary px-1.5 py-0.5 font-semibold text-foreground">
+                          #{String(globalRank).padStart(2, "0")}
+                        </span>
+                        <span className="font-semibold text-foreground">BAY {u.bay}</span>
+                        <span className="text-muted-foreground truncate">({u.unit_id})</span>
+                      </div>
+                      <div className="mt-1 font-display text-xs font-semibold text-foreground truncate">
+                        {u.model}{" "}
+                        <span className="font-normal text-muted-foreground">{u.trim}</span>
+                      </div>
+                    </div>
+                    <div className={cn("num text-base font-semibold shrink-0", `text-${tone}`)}>
+                      {fmtV(t.v_bat)}V
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 num text-[11px]">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-0.5 font-medium",
+                        PREDICTION_BADGE_STYLE[prediction.tone],
+                      )}
+                    >
+                      <Led tone={prediction.tone} />
+                      <span>{prediction.statusText}</span>
+                    </span>
+                    <span className="text-muted-foreground">
+                      DTC: <strong className="text-foreground">{t.dtc_cnt}</strong> ({t.dtc || "OK"}
+                      )
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 pt-1 border-t border-hairline/70">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectUnit(u.unit_id);
+                        setActiveModule("01");
+                      }}
+                      className="num inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-[4px] border border-input bg-secondary/40 px-2 py-1 text-[11px] font-medium text-foreground"
+                    >
+                      Topologi (01)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectUnit(u.unit_id);
+                        setActiveModule("04");
+                      }}
+                      className="num inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-[4px] border border-input bg-secondary/40 px-2 py-1 text-[11px] font-medium text-foreground"
+                    >
+                      DTC (04)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openPdiModal(u.unit_id);
+                      }}
+                      className="num inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-[4px] border border-input bg-secondary/40 px-2 py-1 text-[11px] font-medium text-foreground"
+                    >
+                      PDI Cert
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop High-Density Triage Table (md+) */}
+          <div className="hidden md:block flex-1 min-h-0 overflow-auto card-scroll">
+            <table className="w-full border-collapse text-left num text-[11px]">
+              <thead className="sticky top-0 z-10 border-b border-hairline bg-card/95 backdrop-blur-xs">
+                <tr className="text-muted-foreground">
+                  <th className="py-2.5 pl-3 pr-2 font-medium">#</th>
+                  <th className="py-2.5 px-2 font-medium">Bay &amp; Unit</th>
+                  <th className="py-2.5 px-2 font-medium">Model &amp; VIN</th>
+                  <th className="py-2.5 px-2 font-medium">Tegangan &amp; Tren</th>
+                  <th className="py-2.5 px-2 font-medium">Status &amp; Sisa Waktu</th>
+                  <th className="py-2.5 px-2 font-medium">DTC &amp; CAN</th>
+                  <th className="py-2.5 pl-2 pr-3 text-right font-medium">Aksi Cepat</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline/70">
+                {pagination.items.map((u, idx) => {
+                  const globalRank = pagination.safePage * activePageSize + idx + 1;
+                  const crit = configs[u.unit_id]?.crit_v ?? 11.8;
+                  const t = u.telemetry;
+                  const tone = unitTone(u, crit);
+                  const data = resolveUnitHistory(u, dataSource, history);
+                  const prediction = computeBatteryPrediction(
+                    data,
+                    t.v_bat,
+                    crit,
+                    t.engine_on,
+                    t.rtc_temp_c,
+                  );
+                  const isSelected = u.unit_id === selectedId;
+                  return (
+                    <tr
+                      key={u.unit_id}
+                      onClick={() => selectUnit(u.unit_id)}
+                      className={cn(
+                        "cursor-pointer transition-colors hover:bg-secondary/35",
+                        isSelected && "bg-foreground/[0.06]",
+                      )}
+                    >
+                      <td className="py-2 pl-3 pr-2 font-semibold text-foreground whitespace-nowrap">
+                        #{String(globalRank).padStart(2, "0")}
+                      </td>
+                      <td className="py-2 px-2 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                          <Led tone={tone} />
+                          <span>BAY {u.bay}</span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">{u.unit_id}</div>
+                      </td>
+                      <td className="py-2 px-2">
+                        <div className="font-display font-semibold text-foreground truncate max-w-[200px]">
+                          {u.model}{" "}
+                          <span className="font-normal text-muted-foreground">{u.trim}</span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">{u.vin}</div>
+                      </td>
+                      <td className="py-2 px-2 whitespace-nowrap">
+                        <div className={cn("text-sm font-semibold", `text-${tone}`)}>
+                          {fmtV(t.v_bat)} V
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {prediction.slopeMvPerHour >= 0 ? "+" : ""}
+                          {prediction.slopeMvPerHour.toFixed(0)} mV/jam · Suhu{" "}
+                          {t.rtc_temp_c.toFixed(1)}°C
+                        </div>
+                      </td>
+                      <td className="py-2 px-2 whitespace-nowrap">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-medium",
+                            PREDICTION_BADGE_STYLE[prediction.tone],
+                          )}
+                        >
+                          <Led tone={prediction.tone} />
+                          <span>{prediction.statusText}</span>
+                        </span>
+                      </td>
+                      <td className="py-2 px-2 whitespace-nowrap">
+                        <div
+                          className={
+                            t.dtc_cnt > 0 ? "font-semibold text-crimson" : "text-foreground"
+                          }
+                        >
+                          {t.dtc_cnt > 0 ? `${t.dtc_cnt} DTC (${t.dtc})` : "0 DTC (Bersih)"}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          CAN {t.can_ok ? "OK" : "OFF"} · Buf {u.buffer_used}
+                        </div>
+                      </td>
+                      <td className="py-2 pl-2 pr-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectUnit(u.unit_id);
+                              setActiveModule("01");
+                            }}
+                            className="inline-flex min-h-[30px] cursor-pointer items-center rounded-[4px] border border-input bg-background/70 px-2 py-0.5 text-[11px] font-medium text-foreground hover:border-foreground/60"
+                            title="Buka Topologi 3D (Menu 01)"
+                          >
+                            01
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectUnit(u.unit_id);
+                              setActiveModule("04");
+                            }}
+                            className="inline-flex min-h-[30px] cursor-pointer items-center rounded-[4px] border border-input bg-background/70 px-2 py-0.5 text-[11px] font-medium text-foreground hover:border-foreground/60"
+                            title="Buka Diagnostik DTC (Menu 04)"
+                          >
+                            04
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openPdiModal(u.unit_id);
+                            }}
+                            className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-2 py-0.5 text-[11px] font-medium text-foreground hover:border-foreground/60"
+                          >
+                            <FileCheck2 size={12} strokeWidth={1.5} aria-hidden="true" />
+                            <span>PDI</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : (
-        <m.div
-          ref={carouselRef}
-          layoutScroll
-          onScroll={handleCarouselScroll}
-          tabIndex={0}
+        <div
           aria-label="Daftar kartu kesehatan baterai armada"
           data-guide-target="m02-cards"
-          className="fleet-carousel-track flex flex-nowrap gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth card-scroll flex-1 min-h-0 pb-1 [&>*]:min-w-0"
+          className={cn(
+            "grid flex-1 min-h-0 gap-3.5 [&>*]:min-w-0",
+            pagination.items.length === 1
+              ? "grid-cols-1"
+              : pagination.items.length === 2
+                ? "grid-cols-1 md:grid-cols-2"
+                : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3",
+            cardPageSize > 3 &&
+              pagination.items.length > 3 &&
+              "lg:overflow-y-auto card-scroll pr-0.5",
+          )}
         >
-          {filteredUnits.map((u, idx) => {
-            const globalRank = idx + 1;
+          {pagination.items.map((u, idx) => {
+            const globalRank = pagination.safePage * activePageSize + idx + 1;
             const crit = configs[u.unit_id]?.crit_v ?? 11.8;
             const t = u.telemetry;
             const tone = unitTone(u, crit);
@@ -877,12 +1204,13 @@ export function FleetModule() {
             const isComplete = elapsedSec >= WARMUP_TARGET_SEC;
             const isCopied = copiedUnitId === u.unit_id;
 
-            const isSingleCard = filteredUnits.length === 1;
-            const cardWidthClasses = isSingleCard
-              ? "w-full md:max-h-none md:h-full md:min-h-0"
-              : filteredUnits.length === 2
-                ? "w-[88vw] sm:w-[380px] snap-center max-h-[75dvh] md:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-1rem)/2)] md:snap-start md:max-h-none md:h-full md:min-h-0"
-                : "w-[88vw] sm:w-[380px] snap-center max-h-[75dvh] md:w-[calc((100%-1rem)/2)] md:snap-start md:max-h-none md:h-full md:min-h-0 lg:w-[calc((100%-2rem)/3)] lg:snap-start lg:h-full lg:min-h-0";
+            const isSingleCard = pagination.items.length === 1;
+            const cardWidthClasses = cn(
+              "w-full",
+              cardPageSize > 3 && pagination.items.length > 3
+                ? "min-h-[420px] lg:min-h-[430px]"
+                : "max-h-[75dvh] md:max-h-none md:h-full md:min-h-0",
+            );
 
             return (
               <m.article
@@ -897,9 +1225,9 @@ export function FleetModule() {
                 aria-label={`${u.model} ${u.trim} Bay ${u.bay}`}
                 onClick={() => selectUnit(u.unit_id)}
                 className={cn(
-                  "panel relative flex flex-col shrink-0 overflow-hidden transition-[border-color,background-color,box-shadow] duration-200",
+                  "panel relative flex flex-col shrink-0 overflow-hidden transition-[border-color,background-color] duration-200",
                   cardWidthClasses,
-                  isCritical && "border-crimson/70 bg-crimson/[0.03] shadow-md shadow-crimson/10",
+                  isCritical && "border-crimson/80 bg-crimson/[0.04]",
                   isWarmup && "border-emerald/60 bg-emerald/[0.03]",
                   isSelected && "ring-1 ring-foreground/60",
                 )}
@@ -911,7 +1239,9 @@ export function FleetModule() {
                       <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-foreground">
                         #{String(globalRank).padStart(2, "0")}
                       </span>
-                      <span className="num text-xs font-semibold text-foreground">BAY {u.bay}</span>
+                      <span className="num shrink-0 whitespace-nowrap text-xs font-semibold text-foreground">
+                        BAY {u.bay}
+                      </span>
                       <span className="num text-[11px] text-muted-foreground truncate">
                         ({u.unit_id})
                       </span>
@@ -950,10 +1280,10 @@ export function FleetModule() {
                 {/* 2. INTERNAL CARD SCROLLABLE BODY (Adaptive 2-Col for Single Card, 1-Col for 2 or 3+ Cards) */}
                 <div
                   className={cn(
-                    "card-scroll flex-1 min-h-0 overflow-y-auto p-4",
+                    "card-scroll flex-1 min-h-0 overflow-y-auto px-4 pt-3.5 pb-4",
                     isSingleCard
                       ? "space-y-3 lg:grid lg:grid-cols-[1.15fr_1fr] lg:gap-4 lg:space-y-0 lg:items-start"
-                      : "space-y-3",
+                      : "space-y-2.5",
                   )}
                   tabIndex={0}
                 >
@@ -1108,7 +1438,7 @@ export function FleetModule() {
                       <div
                         className={cn(
                           "fleet-chart -mx-1 touch-pan-y",
-                          isSingleCard ? "h-36 lg:h-44" : "h-32",
+                          isSingleCard ? "h-36 lg:h-44" : "h-28",
                         )}
                       >
                         <ResponsiveContainer width="100%" height="100%">
@@ -1127,12 +1457,13 @@ export function FleetModule() {
                                 fontFamily: "JetBrains Mono",
                               }}
                               interval="preserveStartEnd"
+                              minTickGap={28}
                               axisLine={{ stroke: "var(--chart-grid)" }}
                               tickLine={false}
                             />
                             <YAxis
                               domain={[11.0, 14.8]}
-                              width={34}
+                              width={44}
                               tick={{
                                 fill: "var(--muted-foreground)",
                                 fontSize: 10,
@@ -1144,12 +1475,14 @@ export function FleetModule() {
                             <ReferenceLine y={crit} stroke="var(--crimson)" strokeDasharray="3 3" />
                             <Tooltip
                               contentStyle={{
-                                background: "var(--background)",
+                                background: "var(--card)",
+                                color: "var(--foreground)",
                                 border: "1px solid var(--border)",
-                                borderRadius: 2,
+                                borderRadius: 4,
                                 fontFamily: "JetBrains Mono",
                                 fontSize: 11,
                               }}
+                              labelStyle={{ color: "var(--muted-foreground)" }}
                               formatter={(val: unknown) => [
                                 `${Number(val).toFixed(2)} V`,
                                 "Baterai",
@@ -1510,7 +1843,27 @@ export function FleetModule() {
               </m.article>
             );
           })}
-        </m.div>
+        </div>
+      )}
+
+      {zoneFilteredUnits.length > 0 && (
+        <PaginationBar
+          page={pagination.safePage}
+          totalItems={pagination.totalItems}
+          pageSize={activePageSize}
+          onPageChange={setPage}
+          pageSizeOptions={viewMode === "TABLE" ? [10, 20, 50] : [3, 6]}
+          onPageSizeChange={(nextSize) => {
+            if (viewMode === "TABLE") {
+              setTablePageSize(nextSize);
+            } else {
+              setCardPageSize(nextSize);
+            }
+            setPage(0);
+          }}
+          itemLabel="unit"
+          ariaLabel="Navigasi halaman armada"
+        />
       )}
 
       <AnimatePresence>
@@ -1681,7 +2034,7 @@ function PdiCertificateModal({
 
   return (
     <m.div
-      className="pdi-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6"
+      className="pdi-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim-backdrop)] p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pdi-cert-title"
@@ -1693,7 +2046,7 @@ function PdiCertificateModal({
       }}
     >
       <m.div
-        className="pdi-certificate-sheet panel card-scroll rounded-[6px] relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-hairline bg-card p-4 sm:p-6 shadow-2xl"
+        className="pdi-certificate-sheet panel card-scroll rounded-[6px] relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-hairline bg-card p-4 sm:p-6 shadow-[var(--panel-overlay-shadow)]"
         initial={{ opacity: 0, scale: 0.98, y: -8 }}
         animate={{
           opacity: 1,
@@ -1713,11 +2066,11 @@ function PdiCertificateModal({
             <OrionLogo
               variant="icon"
               theme="dark"
-              className="screen-only-logo h-12 w-12 shrink-0 rounded-[8px]"
+              className="screen-only-logo h-12 w-12 shrink-0 rounded-[6px]"
             />
             <OrionLogo
               variant="mono-light"
-              className="print-only-logo h-12 w-12 shrink-0 rounded-[8px]"
+              className="print-only-logo h-12 w-12 shrink-0 rounded-[6px]"
             />
             <div className="min-w-0 flex-1">
               <div className="num text-[11px] font-semibold text-muted-foreground">
@@ -1954,7 +2307,7 @@ function TicketResolutionModal({
 
   return (
     <m.div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim-backdrop)] p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ticket-resolve-title"
@@ -1966,7 +2319,7 @@ function TicketResolutionModal({
       }}
     >
       <m.div
-        className="panel rounded-[6px] relative w-full max-w-lg border border-hairline bg-card p-4 sm:p-6 shadow-2xl"
+        className="panel rounded-[6px] relative w-full max-w-lg border border-hairline bg-card p-4 sm:p-6 shadow-[var(--panel-overlay-shadow)]"
         initial={{ opacity: 0, scale: 0.98, y: -8 }}
         animate={{
           opacity: 1,
@@ -2199,7 +2552,7 @@ function ExportConfigModal({
 
   return (
     <m.div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim-backdrop)] p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-config-title"
@@ -2211,7 +2564,7 @@ function ExportConfigModal({
       }}
     >
       <m.div
-        className="panel card-scroll rounded-[6px] relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-hairline bg-card p-4 sm:p-6 shadow-2xl"
+        className="panel card-scroll rounded-[6px] relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto border border-hairline bg-card p-4 sm:p-6 shadow-[var(--panel-overlay-shadow)]"
         initial={{ opacity: 0, scale: 0.98, y: -8 }}
         animate={{
           opacity: 1,

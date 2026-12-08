@@ -286,7 +286,7 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
 
           <div className="flex items-center gap-3 text-muted-foreground">
             <span>
-              Protokol: <strong className="font-medium text-foreground">ORION v1.6.0</strong>
+              Protokol: <strong className="font-medium text-foreground">ORION v1.6.2</strong>
             </span>
             <span className="border-l border-hairline pl-3">
               Sinyal: <strong className="font-medium text-foreground">{t.rssi} dBm</strong>
@@ -362,10 +362,12 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="num text-xs text-muted-foreground">Bay {u.bay}</span>
+                    <span className="num shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                      Bay {u.bay}
+                    </span>
                     <span
                       className={cn(
-                        "num inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-xs font-medium",
+                        "num inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap",
                         uConn.isOnline
                           ? "border-emerald/45 bg-emerald/15 text-emerald"
                           : "border-hairline bg-secondary/70 text-muted-foreground",
@@ -379,16 +381,20 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                     {u.model}
                   </div>
                   <div className="text-xs text-muted-foreground">{u.trim}</div>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className={cn("num text-xs truncate", `text-${tn}`)}>
-                      {u.status_label}
-                    </span>
-                    <span className="num shrink-0 text-xs">
-                      {fmtV(u.telemetry.v_bat)} V{" "}
-                      <span className="text-xs text-muted-foreground">
-                        ({u.telemetry.adc_raw_mv}mV)
+                  <div className="mt-2 flex flex-col gap-1 border-t border-hairline/60 pt-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={cn("num text-xs font-medium", `text-${tn}`)}>
+                        {u.status_label}
                       </span>
-                    </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 num text-xs">
+                      <span className="font-medium text-foreground">
+                        {fmtV(u.telemetry.v_bat)} V
+                      </span>
+                      <span className="text-muted-foreground">
+                        ({u.telemetry.adc_raw_mv}mV ADC)
+                      </span>
+                    </div>
                   </div>
                 </button>
               );
@@ -420,38 +426,44 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
           guideTarget="m01-summary"
           className="shrink-0"
         >
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:gap-y-1.5">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 sm:gap-y-2">
             <Stat
+              compact
               label="Kecepatan / Beban"
               value={!t.engine_on ? "----" : (t.speed_kmh ?? 0)}
               unit={!t.engine_on ? "" : `km/h · ${(t.load_pct ?? 0).toFixed(0)}%`}
               tone="dim"
             />
             <Stat
+              compact
               label="BBM / Laju"
               value={!t.engine_on ? "STANDBY" : `${(t.fuel_pct ?? 0).toFixed(0)}%`}
               unit={!t.engine_on ? "CAN Off" : `/ ${(t.fuel_rate_lh ?? 0).toFixed(2)} L/h`}
               tone={t.engine_on && (t.fuel_pct ?? 100) < 20 ? "amber" : "dim"}
             />
             <Stat
+              compact
               label="ECU V / MIL"
               value={!t.engine_on || !t.ecu_v || t.ecu_v <= 0 ? "OFF" : t.ecu_v.toFixed(2)}
               unit={`${!t.engine_on || !t.ecu_v || t.ecu_v <= 0 ? "" : "V · "}${t.mil_on || t.dtc_cnt > 0 ? "MIL ON" : "MIL OFF"}`}
               tone={t.mil_on || t.dtc_cnt > 0 ? "crimson" : "dim"}
             />
             <Stat
+              compact
               label="Jarak Reset (0131)"
               value={!t.engine_on ? "----" : (t.dist_clr_km ?? 0).toLocaleString("id-ID")}
               unit={!t.engine_on ? "CAN Off" : "km"}
               tone="dim"
             />
             <Stat
+              compact
               label="Anggaran Harian"
               value={t.daily_mah.toFixed(2)}
               unit="mAh"
               tone={t.daily_mah > 65 ? "amber" : "dim"}
             />
             <Stat
+              compact
               label="Antrean Burst"
               value={
                 selected.buffer_used > 0

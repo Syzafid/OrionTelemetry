@@ -29,6 +29,7 @@ import {
 } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { Led, Panel, fmtV, unitTone } from "./primitives";
+import { UnitQuickSelector } from "./UnitQuickSelector";
 import { cn } from "@/lib/utils";
 
 const WARMUP_TARGET_SEC = 600; // 10 minutes SOP Mitsubishi alternator charge
@@ -417,40 +418,43 @@ export function WarmupQueueModule() {
         </div>
       </div>
 
-      {/* Target Node Quick-Selection Bar (Horizontal Scrollable Strip) */}
-      <div
-        data-guide-target="m03-unit-strip"
-        className="flex shrink-0 items-center gap-1.5 overflow-x-auto card-scroll rounded-[4px] border border-hairline bg-card/75 px-3 py-1.5 min-w-0"
-      >
-        <span className="label-hmi mr-1 shrink-0 text-[11px]">Pilih Unit ({units.length}):</span>
-        {units.map((u) => {
-          const isSelected = u.unit_id === selected.unit_id;
-          const uWarm = u.telemetry.engine_on || u.telemetry.v_bat >= ALT_VERIFY_V;
-          const uCrit = configs[u.unit_id]?.crit_v ?? 11.8;
-          const tn = unitTone(u, uCrit);
-          return (
-            <button
-              key={u.unit_id}
-              type="button"
-              onClick={() => selectUnit(u.unit_id)}
-              className={cn(
-                "num inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                isSelected
-                  ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                  : uWarm
-                    ? "border-emerald/50 bg-emerald/10 text-emerald font-medium"
-                    : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Led tone={uWarm ? "emerald" : tn} />
-              <span>{u.bay}</span>
-              <span className="text-[11px] text-muted-foreground">
-                ({fmtV(u.telemetry.v_bat)}V)
-              </span>
-              {uWarm && <span className="text-[11px] font-semibold text-emerald">RUN</span>}
-            </button>
-          );
-        })}
+      {/* Target Node Quick-Selection Bar (Adapts cleanly for > 12 units) */}
+      <div className="shrink-0 rounded-[4px] border border-hairline bg-card/75 px-3 py-1.5 min-w-0">
+        <UnitQuickSelector
+          units={units}
+          selectedId={selected.unit_id}
+          onSelect={selectUnit}
+          guideTarget="m03-unit-strip"
+          label={`Pilih Unit (${units.length}):`}
+          ariaLabel="Pilih unit antrean pemanasan"
+          getOptionLabel={(u) => {
+            const uWarm = u.telemetry.engine_on || u.telemetry.v_bat >= ALT_VERIFY_V;
+            return `Bay ${u.bay} (${fmtV(u.telemetry.v_bat)}V)${uWarm ? " [RUN]" : ""}`;
+          }}
+          getPillClassName={(u, isSelected) => {
+            const uWarm = u.telemetry.engine_on || u.telemetry.v_bat >= ALT_VERIFY_V;
+            return isSelected
+              ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
+              : uWarm
+                ? "border-emerald/50 bg-emerald/10 text-emerald font-medium"
+                : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground";
+          }}
+          renderPillContent={(u) => {
+            const uWarm = u.telemetry.engine_on || u.telemetry.v_bat >= ALT_VERIFY_V;
+            const uCrit = configs[u.unit_id]?.crit_v ?? 11.8;
+            const tn = unitTone(u, uCrit);
+            return (
+              <>
+                <Led tone={uWarm ? "emerald" : tn} />
+                <span>{u.bay}</span>
+                <span className="text-[11px] text-muted-foreground">
+                  ({fmtV(u.telemetry.v_bat)}V)
+                </span>
+                {uWarm && <span className="text-[11px] font-semibold text-emerald">RUN</span>}
+              </>
+            );
+          }}
+        />
       </div>
 
       <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1.1fr_1fr] lg:overflow-hidden">
@@ -460,7 +464,7 @@ export function WarmupQueueModule() {
             title={`Konsol Pemantauan: Bay ${selected.bay} (${selected.model})`}
             code="SOP"
             guideTarget="m03-console"
-            className="shrink-0 lg:max-h-[60%]"
+            className="shrink-0 lg:max-h-[65%]"
             right={
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
@@ -488,18 +492,18 @@ export function WarmupQueueModule() {
               </div>
             }
           >
-            <div className="space-y-3.5">
-              <div className="rounded-[4px] border border-hairline bg-background/50 p-3.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-2.5">
+              <div className="rounded-[4px] border border-hairline bg-background/50 p-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <div className="label-hmi text-[11px] text-muted-foreground">
                       {isEngineOn
                         ? "Stopwatch Durasi Nyala Mesin (Target SOP: 10:00)"
                         : "Durasi Pemanasan (Siap Deteksi Otomatis)"}
                     </div>
-                    <div className="mt-1 font-mono text-3xl font-semibold tracking-tight text-foreground">
+                    <div className="mt-0.5 font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
                       {isEngineOn ? formatMmSs(elapsedSec) : "00:00"}
-                      <span className="ml-2.5 text-xs font-normal text-muted-foreground">
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">
                         {isEngineOn
                           ? isSopTargetMet
                             ? "(SOP 10 Menit Tercapai)"
@@ -509,10 +513,10 @@ export function WarmupQueueModule() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <span
                       className={cn(
-                        "num inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-xs font-semibold",
+                        "num inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-xs font-semibold whitespace-nowrap",
                         isAlternatorVerified
                           ? "border-emerald/50 bg-emerald/15 text-emerald"
                           : isEngineOn
@@ -530,12 +534,12 @@ export function WarmupQueueModule() {
                   </div>
                 </div>
 
-                <div className="mt-3 space-y-1">
+                <div className="mt-2 space-y-1">
                   <div className="flex justify-between num text-[11px] text-muted-foreground">
                     <span>Progres Pengisian SOP 10 Menit:</span>
                     <span className="font-semibold text-foreground">{progressPct}%</span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-[4px] bg-muted">
+                  <div className="h-1.5 w-full overflow-hidden rounded-[4px] bg-muted">
                     <div
                       className={cn(
                         "h-full transition-[width] duration-500",
@@ -553,7 +557,7 @@ export function WarmupQueueModule() {
                 {/* SOP Status Notice Box */}
                 <div
                   className={cn(
-                    "mt-3 rounded-[4px] border p-2.5 num text-[11px] leading-relaxed",
+                    "mt-2 rounded-[4px] border px-2.5 py-2 num text-[11px] leading-snug",
                     isSopTargetMet
                       ? "border-emerald/50 bg-emerald/10 text-emerald"
                       : isEngineOn
@@ -623,12 +627,12 @@ export function WarmupQueueModule() {
               </div>
 
               {/* Real-time Telemetry Stats Row (Hardware Pin 34 + OBD-II Mode 01/03) */}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <div className="rounded-[4px] border border-hairline bg-background/40 p-2.5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-[4px] border border-hairline bg-background/40 p-2">
                   <div className="label-hmi text-[11px]">Voltase Aki &amp; ADC</div>
                   <div
                     className={cn(
-                      "num mt-1 text-base font-semibold",
+                      "num mt-0.5 text-sm font-semibold",
                       isAlternatorVerified
                         ? "text-emerald"
                         : t.crit_alert
@@ -640,15 +644,15 @@ export function WarmupQueueModule() {
                     <span className="text-xs font-normal text-muted-foreground">V</span>
                   </div>
                   <div className="num mt-0.5 text-[11px] text-muted-foreground">
-                    {t.adc_raw_mv} mV · Komp 25°C: {prediction.compensatedV25.toFixed(2)} V
+                    {t.adc_raw_mv} mV · 25°C: {prediction.compensatedV25.toFixed(2)}V
                   </div>
                 </div>
 
-                <div className="rounded-[4px] border border-hairline bg-background/40 p-2.5">
-                  <div className="label-hmi text-[11px]">Putaran &amp; Beban Mesin</div>
+                <div className="rounded-[4px] border border-hairline bg-background/40 p-2">
+                  <div className="label-hmi text-[11px]">Putaran &amp; Beban</div>
                   <div
                     className={cn(
-                      "num mt-1 text-base font-semibold",
+                      "num mt-0.5 text-sm font-semibold",
                       isEngineOn ? "text-emerald" : "text-muted-foreground",
                     )}
                   >
@@ -658,15 +662,15 @@ export function WarmupQueueModule() {
                     )}
                   </div>
                   <div className="num mt-0.5 text-[11px] text-muted-foreground">
-                    Beban: {(t.load_pct ?? 0).toFixed(1)}% · ECU: {(t.ecu_v ?? 0).toFixed(2)} V
+                    Beban: {(t.load_pct ?? 0).toFixed(1)}% · ECU: {(t.ecu_v ?? 0).toFixed(2)}V
                   </div>
                 </div>
 
-                <div className="rounded-[4px] border border-hairline bg-background/40 p-2.5">
-                  <div className="label-hmi text-[11px]">Suhu Coolant &amp; RTC</div>
+                <div className="rounded-[4px] border border-hairline bg-background/40 p-2">
+                  <div className="label-hmi text-[11px]">Coolant &amp; RTC</div>
                   <div
                     className={cn(
-                      "num mt-1 text-base font-semibold",
+                      "num mt-0.5 text-sm font-semibold",
                       isEngineOn && t.temp_c >= 60
                         ? "text-emerald"
                         : isEngineOn
@@ -681,11 +685,11 @@ export function WarmupQueueModule() {
                   </div>
                 </div>
 
-                <div className="rounded-[4px] border border-hairline bg-background/40 p-2.5">
+                <div className="rounded-[4px] border border-hairline bg-background/40 p-2">
                   <div className="label-hmi text-[11px]">Diagnostik &amp; BBM</div>
                   <div
                     className={cn(
-                      "num mt-1 text-sm font-semibold",
+                      "num mt-0.5 text-sm font-semibold",
                       t.dtc_cnt > 0 ? "text-crimson" : "text-emerald",
                     )}
                   >
@@ -697,13 +701,13 @@ export function WarmupQueueModule() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={isDispatched || isEngineOn}
                     onClick={() => handleDispatchStaff(selected.unit_id)}
-                    className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-secondary/60 px-3 py-1.5 num text-[11px] font-semibold text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-secondary/60 px-3 py-1.5 num text-[11px] font-semibold text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     title="Catat jadwal pemanasan mesin 10 menit ke server dan log aktivitas"
                   >
                     <UserCheck size={13} className="shrink-0" aria-hidden="true" />
@@ -719,7 +723,7 @@ export function WarmupQueueModule() {
                   <button
                     type="button"
                     onClick={() => setActiveModule("04")}
-                    className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-secondary/40 px-3 py-1.5 num text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-secondary/40 px-3 py-1.5 num text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     title="Buka instrumen lengkap OBD-II di Modul 04"
                   >
                     <span>Instrumen OBD-II</span>
@@ -731,7 +735,7 @@ export function WarmupQueueModule() {
                   <button
                     type="button"
                     onClick={handleToggleSandboxContact}
-                    className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input/80 bg-background px-3 py-1.5 num text-[11px] font-medium text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input/80 bg-background px-3 py-1.5 num text-[11px] font-medium text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     title="Simulasikan putaran kontak mesin di lapangan untuk menguji auto-detection"
                   >
                     <Power
@@ -885,7 +889,7 @@ export function WarmupQueueModule() {
                         fontSize: 10,
                         fontFamily: "JetBrains Mono",
                       }}
-                      width={38}
+                      width={44}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -899,18 +903,20 @@ export function WarmupQueueModule() {
                       fontSize: 10,
                       fontFamily: "JetBrains Mono",
                     }}
-                    width={30}
+                    width={34}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
                     contentStyle={{
-                      background: "var(--background)",
+                      background: "var(--card)",
+                      color: "var(--foreground)",
                       border: "1px solid var(--border)",
-                      borderRadius: 2,
+                      borderRadius: 4,
                       fontFamily: "JetBrains Mono",
                       fontSize: 11,
                     }}
+                    labelStyle={{ color: "var(--muted-foreground)" }}
                   />
                   {!isEngineOn && (
                     <>

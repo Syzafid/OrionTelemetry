@@ -22,6 +22,9 @@ import {
   resolveRawEventStatus,
 } from "@/lib/presence-analytics";
 import { formatDurationCompact } from "@/lib/vehicle-topology";
+import { paginateSlice } from "@/lib/pagination";
+import { PaginationBar } from "./PaginationBar";
+import { UnitQuickSelector } from "./UnitQuickSelector";
 import { Led, Panel, fmtV } from "./primitives";
 import { cn } from "@/lib/utils";
 
@@ -60,11 +63,17 @@ export function PresenceModule() {
   const [presenceFilter, setPresenceFilter] = useState<PresenceFilter>("ALL");
   const [logViewMode, setLogViewMode] = useState<LogViewMode>("PAIRED");
   const [unitScope, setUnitScope] = useState<UnitScopeMode>("ALL");
+  const [logPage, setLogPage] = useState(0);
+  const [logPageSize, setLogPageSize] = useState(5);
   const rowsMountedRef = useRef(false);
 
   useEffect(() => {
     rowsMountedRef.current = true;
   }, []);
+
+  useEffect(() => {
+    setLogPage(0);
+  }, [logViewMode, unitScope, presenceFilter, searchQuery]);
 
   const isLiveApi = dataSource === "LIVE_API";
   const used = selected.buffer_used;
@@ -141,6 +150,16 @@ export function PresenceModule() {
     searchQuery.trim().length > 0 || presenceFilter !== "ALL" || unitScope !== "ALL";
   const visibleRowCount =
     logViewMode === "PAIRED" ? filteredTripRows.length : filteredRawMovement.length;
+
+  const tripPagination = useMemo(
+    () => paginateSlice(filteredTripRows, logPage, logPageSize),
+    [filteredTripRows, logPage, logPageSize],
+  );
+  const rawPagination = useMemo(
+    () => paginateSlice(filteredRawMovement, logPage, logPageSize),
+    [filteredRawMovement, logPage, logPageSize],
+  );
+  const activeLogPagination = logViewMode === "PAIRED" ? tripPagination : rawPagination;
 
   return (
     <div className="module-presence flex h-full min-h-0 flex-1 flex-col gap-3">
@@ -304,7 +323,9 @@ export function PresenceModule() {
             <span className="font-semibold text-foreground">
               {selected.bay} · {selected.model}
             </span>
-            <span className="text-border">|</span>
+            <span className="text-border" aria-hidden="true">
+              |
+            </span>
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
@@ -327,7 +348,9 @@ export function PresenceModule() {
                   : ""}
               </span>
             )}
-            <span className="text-border">|</span>
+            <span className="text-border" aria-hidden="true">
+              |
+            </span>
             <span>
               Zona: <strong className="text-foreground">{activeZone}</strong>
               {resolvedSsid ? ` (${resolvedSsid})` : ""}
@@ -380,30 +403,28 @@ export function PresenceModule() {
           guideTarget="m05-buffer"
           right={<span className="num text-[11px] text-muted-foreground">Maks 2.020 Slot</span>}
         >
-          {/* Filtered Unit Selector Buttons (Accessible >= 44px touch target) */}
-          <div className="card-scroll mb-3 flex items-center gap-1.5 overflow-x-auto pb-1">
-            {filteredUnits.length > 0 ? (
-              filteredUnits.map((u) => {
-                const isSelected = u.unit_id === selected.unit_id;
-                return (
-                  <button
-                    key={u.unit_id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => selectUnit(u.unit_id)}
-                    className={cn(
-                      "num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[4px] border px-3 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                      isSelected
-                        ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                        : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {u.bay} ({u.buffer_used > 0 ? `${u.buffer_used}` : "0"})
-                  </button>
-                );
-              })
-            ) : (
-              <div className="flex flex-wrap items-center gap-2 py-1 num text-xs text-muted-foreground">
+          {/* Scalable Unit Selector (pills <= 12, zone + select > 12) */}
+          <UnitQuickSelector
+            units={filteredUnits}
+            selectedId={selected.unit_id}
+            onSelect={selectUnit}
+            ariaLabel="Pilih unit presensi & antrean buffer"
+            className="mb-3"
+            getOptionLabel={(u) =>
+              `Bay ${u.bay} - ${u.model} (Antrean: ${u.buffer_used > 0 ? u.buffer_used : "0"})`
+            }
+            getPillClassName={(_u, isSelected) =>
+              isSelected
+                ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
+                : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground"
+            }
+            renderPillContent={(u) => (
+              <span>
+                {u.bay} ({u.buffer_used > 0 ? `${u.buffer_used}` : "0"})
+              </span>
+            )}
+            emptyContent={
+              <div className="mb-3 flex flex-wrap items-center gap-2 py-1 num text-xs text-muted-foreground">
                 <span>Tidak ada unit sesuai filter.</span>
                 <button
                   type="button"
@@ -413,8 +434,8 @@ export function PresenceModule() {
                   Reset Filter
                 </button>
               </div>
-            )}
-          </div>
+            }
+          />
 
           {/* Architecture Spec Banner */}
           <div className="mb-3 space-y-1.5 rounded-[4px] border border-hairline bg-background/60 p-2.5 num text-[11px]">
@@ -758,7 +779,7 @@ export function PresenceModule() {
           ) : logViewMode === "PAIRED" ? (
             <>
               <div className="space-y-2.5 md:hidden">
-                {filteredTripRows.map((row) => {
+                {tripPagination.items.map((row) => {
                   const u = units.find((x) => x.unit_id === row.unit_id);
                   return (
                     <div
@@ -843,7 +864,7 @@ export function PresenceModule() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredTripRows.map((row) => {
+                    {tripPagination.items.map((row) => {
                       const u = units.find((x) => x.unit_id === row.unit_id);
                       return (
                         <m.tr
@@ -897,8 +918,8 @@ export function PresenceModule() {
                           <td className="num py-2.5 pr-3 text-[11px] text-emerald whitespace-nowrap">
                             {row.debounceText}
                           </td>
-                          <td className="py-2.5">
-                            <div className="flex flex-wrap gap-1">
+                          <td className="py-2 pr-2">
+                            <div className="grid grid-cols-[minmax(88px,auto)_minmax(136px,1fr)] gap-1">
                               {OPERATIONAL_TAGS.map((tg) => {
                                 const on = row.tag === tg;
                                 return (
@@ -910,7 +931,7 @@ export function PresenceModule() {
                                       tagMovement(row.id, tg, row.pairedId ?? undefined)
                                     }
                                     className={cn(
-                                      "num min-h-[44px] md:min-h-[34px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-[11px] transition-colors",
+                                      "num min-h-[44px] md:min-h-[28px] cursor-pointer rounded-[4px] border px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors",
                                       on
                                         ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
                                         : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground",
@@ -933,7 +954,7 @@ export function PresenceModule() {
             /* RAW 4-ZONE TRANSITION VIEW */
             <>
               <div className="space-y-2.5 md:hidden">
-                {filteredRawMovement.map((e) => {
+                {rawPagination.items.map((e) => {
                   const u = units.find((x) => x.unit_id === e.unit_id);
                   const rawStatus = resolveRawEventStatus(e);
                   const durLabel = formatTripDuration(
@@ -1014,7 +1035,7 @@ export function PresenceModule() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredRawMovement.map((e) => {
+                    {rawPagination.items.map((e) => {
                       const u = units.find((x) => x.unit_id === e.unit_id);
                       const rawStatus = resolveRawEventStatus(e);
                       const durLabel = formatTripDuration(
@@ -1094,6 +1115,24 @@ export function PresenceModule() {
                 </table>
               </div>
             </>
+          )}
+
+          {visibleRowCount > 0 && (
+            <PaginationBar
+              compact
+              className="mt-3"
+              page={activeLogPagination.safePage}
+              totalItems={activeLogPagination.totalItems}
+              pageSize={logPageSize}
+              onPageChange={setLogPage}
+              pageSizeOptions={[5, 10, 20]}
+              onPageSizeChange={(nextSize) => {
+                setLogPageSize(nextSize);
+                setLogPage(0);
+              }}
+              itemLabel="log"
+              ariaLabel="Navigasi halaman log pergerakan"
+            />
           )}
         </Panel>
       </div>

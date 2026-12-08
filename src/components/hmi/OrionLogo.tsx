@@ -1,4 +1,5 @@
 import { useId, useRef } from "react";
+import { useTheme } from "@/context/theme-store";
 import { useAnime } from "@/hooks/useAnime";
 import { cn } from "@/lib/utils";
 
@@ -61,12 +62,14 @@ const LOGO_DRAWN_SESSION_KEY = "orion_logo_drawn_v1";
 
 export function OrionLogo({
   variant = "icon",
-  theme = "dark",
+  theme,
   mode = "img",
   animateDraw = false,
   className,
   alt = "ORION: Onboard Reporting for Inventory & Operational Notifications",
 }: OrionLogoProps) {
+  const { theme: activeTheme } = useTheme();
+  const resolvedTheme = theme ?? activeTheme;
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const gradId = `orion-grad-${uid}`;
   const maskId = `orion-mask-${uid}`;
@@ -117,7 +120,7 @@ export function OrionLogo({
   );
 
   if (variant !== "emblem" && mode === "img" && !animateDraw) {
-    const src = ASSET_MAP[variant][theme];
+    const src = ASSET_MAP[variant][resolvedTheme];
     const intrinsicWidth = variant === "horizontal" || variant === "wordmark" ? 180 : 64;
     const intrinsicHeight = 64;
     return (
@@ -136,8 +139,9 @@ export function OrionLogo({
   const isMonoDark = variant === "mono-dark";
   const isMonoLight = variant === "mono-light";
   const fillVal = isMonoDark ? "#FFFFFF" : isMonoLight ? "#000000" : `url(#${gradId})`;
-  const bgFill = theme === "light" || isMonoLight ? "#F2EFE9" : isMonoDark ? "#1E1E1E" : "#0E1116";
-  const strokeColor = theme === "light" || isMonoLight ? "#14171F" : "#E8E4DC";
+  const bgFill =
+    resolvedTheme === "light" || isMonoLight ? "#FFFFFF" : isMonoDark ? "#1E1E1E" : "#0E1116";
+  const strokeColor = resolvedTheme === "light" || isMonoLight ? "#11161F" : "#E8E4DC";
 
   // Exact inline vector fallback / transparent emblem lockup matching `/logo/orion_icon_dark.svg`
   return (

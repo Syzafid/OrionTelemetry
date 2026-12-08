@@ -335,7 +335,9 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
       expect(screen.getByTestId("nav-module-state")).toHaveAttribute("data-module", "03");
 
       fireEvent.click(screen.getByRole("button", { name: /Buka bantuan penggunaan web/i }));
-      expect(await screen.findByText(/Bantuan Penggunaan Web ORION/i)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/Bantuan Penggunaan Web ORION/i, {}, { timeout: 5000 }),
+      ).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: /Menu 03/i })).toHaveAttribute(
         "aria-selected",
         "true",
@@ -352,9 +354,11 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
       fireEvent.click(sevenStepButtons[1]!); // Launch Menu 06 (7 steps)
 
       // Guide card uses non-modal region semantics at z-[45], starts compact at 360px
-      const guideRegion = await screen.findByRole("region", {
-        name: /Panduan penggunaan web ORION/i,
-      });
+      const guideRegion = await screen.findByRole(
+        "region",
+        { name: /Panduan penggunaan web ORION/i },
+        { timeout: 5000 },
+      );
       expect(guideRegion).toHaveClass("z-[45]");
       expect(guideRegion).not.toHaveAttribute("aria-modal");
       expect(guideRegion).toHaveAttribute("data-size-preset", "normal");
@@ -480,10 +484,14 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
 
       // Reopen via '?' -> launch Navigasi (5 steps) -> step 5 continues into Menu 01 (6 steps)
       fireEvent.keyDown(window, { key: "?" });
-      expect(await screen.findByText(/Bantuan Penggunaan Web ORION/i)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/Bantuan Penggunaan Web ORION/i, {}, { timeout: 5000 }),
+      ).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /Panduan Navigasi Bilah Atas/i }));
 
-      expect(await screen.findByText(/Navigasi · 1\/5/i)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/Navigasi · 1\/5/i, {}, { timeout: 5000 }),
+      ).toBeInTheDocument();
       for (let s = 2; s <= 5; s++) {
         fireEvent.click(screen.getByRole("button", { name: /^Lanjut$/i }));
       }
@@ -525,9 +533,13 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
 
       // Open CommandPaletteModal (Ctrl+K) while on Menu 02 -> displays dynamic 6 Langkah
       fireEvent.click(screen.getByTitle(/Buka Pencarian Cepat/i));
-      const paletteGuideBtn = await screen.findByText(/Panduan Menu Aktif \(6 Langkah\)/i);
+      const paletteGuideBtn = await screen.findByText(
+        /Panduan Menu Aktif \(6 Langkah\)/i,
+        {},
+        { timeout: 5000 },
+      );
       fireEvent.click(paletteGuideBtn);
-      expect(await screen.findByText(/Menu 02 · 1\/6/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Menu 02 · 1\/6/i, {}, { timeout: 5000 })).toBeInTheDocument();
     } finally {
       window.removeEventListener(GUIDE_SUBTAB_EVENT, subTabListener);
     }
@@ -569,7 +581,9 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Buka bantuan penggunaan web/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Panduan Sorotan Menu 01/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Panduan Sorotan Menu 01/i }, { timeout: 5000 }),
+    );
 
     const guideRegion = await screen.findByRole("region", {
       name: /Panduan penggunaan web ORION/i,

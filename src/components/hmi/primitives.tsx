@@ -70,23 +70,30 @@ export function Stat({
   value,
   unit,
   tone = "dim",
+  compact = false,
 }: {
   label: string;
   value: ReactNode;
   unit?: string;
   tone?: Tone;
+  compact?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1 min-w-0">
       <span className="label-hmi">{label}</span>
       <span
         className={cn(
-          "num text-lg leading-none font-medium",
+          "num inline-flex flex-wrap items-baseline gap-x-1 gap-y-0.5 leading-tight font-medium",
+          compact ? "text-base" : "text-lg leading-none",
           tone === "dim" ? "text-foreground" : toneText[tone],
         )}
       >
-        {value}
-        {unit && <span className="ml-1 text-xs text-muted-foreground font-normal">{unit}</span>}
+        <span>{value}</span>
+        {unit && (
+          <span className="text-xs text-muted-foreground font-normal whitespace-nowrap">
+            {unit}
+          </span>
+        )}
       </span>
     </div>
   );

@@ -208,7 +208,7 @@ CREATE TABLE IF NOT EXISTS `maintenance_tickets` (
 -- 1. Seed Vehicles (1 Physical Hardware Unit: MITSUBISHI-STOCK-01)
 INSERT INTO `vehicles` (`unit_id`, `bay`, `model`, `trim`, `vin`, `color`, `status_label`, `state`, `in_yard`, `online_status`, `v_bat`, `adc_raw_mv`, `rtc_temp_c`, `can_ok`, `rssi`, `buffer_used`, `last_boot`, `last_seq`, `last_ts_epoch`, `last_seen`)
 VALUES
-  ('MITSUBISHI-STOCK-01', 'A-01', 'PAJERO SPORT', 'DAKAR 4x4', 'MMBGUKS10RH004121', 'Graphite Grey', 'Standby (Deep Sleep)', 'STANDBY', 1, 'ONLINE', 12.60, 2262, 31.20, 1, -44, 3, 41, 41, UNIX_TIMESTAMP(), NOW())
+  ('MITSUBISHI-STOCK-01', 'A-01', 'MIRAGE', 'EXCEED CVT', 'MMBXNA03AFH001201', 'White Diamond', 'Standby (Deep Sleep)', 'STANDBY', 1, 'ONLINE', 12.60, 2262, 31.20, 1, -44, 3, 41, 41, UNIX_TIMESTAMP(), NOW())
 ON DUPLICATE KEY UPDATE
   `bay` = VALUES(`bay`),
   `model` = VALUES(`model`),

@@ -18,9 +18,9 @@ vi.mock("recharts", async (importOriginal) => {
 });
 
 class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe() { }
+  unobserve() { }
+  disconnect() { }
 }
 
 let originalResizeObserver: typeof globalThis.ResizeObserver | undefined;
@@ -130,7 +130,7 @@ describe("Menu 04 DiagnosticsModule (OBD-II Honesty, Accessibility & Pure Helper
 
     fireEvent.click(screen.getByRole("button", { name: /Simulasikan Mesin ON/i }));
     expect(screen.getByText("03m 00d")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /Putaran \(Diesel\): 850 RPM/i })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Putaran \(Bensin\): 850 RPM/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Simulasi DTC P0133/i }));
     fireEvent.click(screen.getByRole("tab", { name: /02\. Emisi, BBM & DTC \[P0133\]/i }));
@@ -145,7 +145,7 @@ describe("Menu 04 DiagnosticsModule (OBD-II Honesty, Accessibility & Pure Helper
     fireEvent.change(searchInput, { target: { value: "TIDAKADA" } });
     expect(screen.getByText(/Tidak ada unit cocok/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Reset Filter/i }));
-    expect(screen.getByRole("button", { name: /A-01 \(PAJERO SPORT\)/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /A-01 \(MIRAGE\)/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Monitor Armada \(02\)/i }));
     expect(screen.getByTestId("telemetry-bridge")).toHaveAttribute("data-module", "02");

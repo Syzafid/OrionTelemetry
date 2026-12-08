@@ -5,70 +5,72 @@ import path from "node:path";
 
 /**
  * ============================================================================
- * MEMO & SINGLE SOURCE OF TRUTH: DOKUMEN TEKNIS UJI COBA ORION v2.0 (MONOKROM)
+ * MEMO & SINGLE SOURCE OF TRUTH: DOKUMEN TEKNIS UJI COBA ORION v2.0
  * ============================================================================
  * Cara memperbarui PDF setelah ada revisi data uji atau diagram modul:
  * 1. Aset modul fisik monokrom (OBD-II, Fuse, MP1584, ZS-042, WCMCU-230, ESP32)
  *    berada di `docs/static/img/cirkit-modules/*.png` dan dirangkai otomatis ke Lampiran C.
- *    Foto PCB tampak atas & tampak bawah cermin berada di `docs/static/img/pcb-v2-tampak-*.jpg`.
+ *    Peta blueprint PCB Step 2.2-AG (tampak atas & bawah cermin) berada di
+ *    `docs/static/img/pcb-v2-step22ag-atas.jpg` dan `docs/static/img/pcb-v2-step22ag-bawah-cermin.jpg`.
+ *    Foto fisik hasil perakitan aktual berada di `docs/static/img/pcb-v2-fisik-*.jpg` (Lampiran E).
  * 2. Ubah angka terukur atau status gerbang pada objek `APPROVAL_DOC_MEMO` di bawah.
- * 3. Jalankan `npm run pdf:yard-approval` untuk mencetak ulang 7 halaman PDF ke:
+ * 3. Jalankan `npm run pdf:yard-approval` untuk mencetak ulang 9 halaman PDF ke:
  *    `docs/static/pdf/ORION_Dokumen_Izin_Teknis_Gudang.pdf`.
  */
 export const APPROVAL_DOC_MEMO = {
-  docCode: "ORION-DOC-YARD-02 / Rev 3.2",
-  dateLabel: "November 2026",
-  hardwareRef: "Perangkat Keras PCB ORION v2.0 Step 2.1 (70 x 50 mm) · Firmware v1.6.0",
+  docCode: "ORION-DOC-YARD-02 / Rev 4.0",
+  dateLabel: "Desember 2026",
+  hardwareRef: "Perangkat Keras PCB ORION v2.0 Step 2.2-AG (70 x 50 mm) · Firmware v1.6.2 (Auto-CAN ISO 15765-4)",
   title:
     'Dokumen Teknis Uji Coba Perangkat Pemantau Aki & Diagnostik OBD-II "ORION v2.0" pada Unit Kendaraan Gudang',
   executiveSummary:
-    "Dokumen ini merangkum cara kerja, jalur kabel, hasil pengujian meja, dan langkah keselamatan perangkat ORION v2.0 sebelum uji coba terbatas pada unit kendaraan operasional di gudang. Uji coba bertujuan memverifikasi pembacaan data diagnostik CAN bus / OBD-II, pemantauan tegangan aki 12V, serta mode tidur hemat daya (deep sleep) secara non-invasif tanpa memotong atau mengubah kabel asli kendaraan. Seluruh angka di bawah dipisahkan tegas antara hasil pengukuran meja (bench test) yang sudah tercatat dan parameter yang wajib diukur saat integrasi Tahap C.",
+    "Dokumen ini merangkum cara kerja, jalur kabel, kondisi fisik perakitan aktual PCB ORION v2.0 (Step 2.2-AG), serta rencana pengujian meja sebelum uji coba terbatas pada unit kendaraan operasional di gudang. Uji coba bertujuan memverifikasi pembacaan data diagnostik CAN bus / OBD-II (ISO 15765-4 11/29-bit x 500/250 kbps otomatis pada firmware v1.6.2), pemantauan tegangan aki 12V, serta mode tidur hemat daya secara non-invasif tanpa memotong kabel asli kendaraan. Seluruh hasil fisik rakitan dan cek komponen dipisahkan tegas dari pengukuran listrik berdaya penuh yang dijadwalkan sebelum instalasi di kendaraan.",
   architectureItems: [
     {
       block: "Mikrokontroler Utama",
-      spec: "ESP32 DevKit V1 (30-Pin Base)",
+      spec: "ESP32 DevKit V1 (30-Pin Base) · Firmware v1.6.2",
       detail:
-        "Mengelola pembacaan berkala tegangan aki, komunikasi I2C/CAN, penyimpanan data cadangan lokal, serta aturan keselamatan H8: suplai +12V kendaraan/PSU dan kabel USB pemrograman ke ESP32 Base dilarang terpasang bersamaan.",
+        "Mengelola sampling berkala tegangan aki, komunikasi I2C/CAN (deteksi otomatis 4 varian ISO 15765-4 CAN secara Listen-Only pasif), penyimpanan cadangan 2-tingkat, serta aturan keselamatan H8 (suplai +12V dan USB pemrograman dilarang aktif bersamaan).",
     },
     {
       block: "Transceiver CAN Bus",
       spec: "WCMCU-230 (SN65HVD230) · CRX=GPIO4, CTX=GPIO5",
       detail:
-        "Terhubung ke jalur CAN_H (pin 6) dan CAN_L (pin 14) pada mode pemantauan pasif/diagnostik baca (Mode 0x01/0x03; tanpa perintah tulis atau hapus memori ECU Mode 0x04).",
+        "Terhubung ke pin 6 (CAN_H) & pin 14 (CAN_L) port OBD-II dalam mode diagnostik 100% read-only (Mode 0x01/0x03/0x07/0x09; Mode 0x04 dilarang keras). Resistor terminasi SMD 121 (120 Ohm) bawaan modul sudah dilepas fisik agar tidak membebani impedansi bus CAN mobil.",
     },
     {
       block: "Regulator Daya",
-      spec: "Buck Converter MP1584 (+12V ke +3,3V)",
+      spec: "Buck Converter MP1584 (3,3 V Fix · Common Ground)",
       detail:
-        "Jalur ground disatukan (common ground) dari pin 4 dan 5 soket OBD-II ke seluruh modul (tidak memakai isolasi terpisah).",
+        "Menurunkan +12V menjadi 3,3 V konstan dengan jalur ground tersambung ke cincin ground 0,6 mm. Modul bertumpu tinggi di atas kombinasi header female pada PCB dan header male pada modul sehingga terpisah lega dari seluruh komponen bawah.",
     },
     {
       block: "Real-Time Clock (RTC)",
       spec: "ZS-042 (DS3231) · SDA=GPIO21, SCL=GPIO22, SQW=GPIO32",
       detail:
-        "Modul sudah dimodifikasi fisik dengan melepas LED indikator daya dan rangkaian pengisi baterai koin CR2032 untuk mencegah pemborosan daya dan pengisian berlebih (overcharge).",
+        "Dipasang terangkat menggunakan kombinasi header female dan male (baterai CR2032 menghadap atas). LED indikator dan rangkaian charger baterai telah dilepas untuk mencegah arus bocor dan overcharge baterai koin primer.",
     },
     {
-      block: "Power Gating (Hemat Daya)",
-      spec: "Q1 AO3401A (CAN, GPIO26 aktif-LOW) & Q2 AO3401A + Q3 2N3904 (ADC, GPIO27 aktif-HIGH)",
+      block: "Power Gating & Konektor Terpisah",
+      spec: "Q1 AO3401A (CAN, GPIO26) & Q2/Q3 (ADC, GPIO27) · Dual JST-XH",
       detail:
-        "Q1 memutus suplai 3V3_CAN ke WCMCU-230 saat tidur. Q2/Q3 memutus jalur pembagi tegangan R1 100 kOhm & R2 27 kOhm ke ADC_OUT (GPIO34). Saat tidur, jalur pembagi terputus (0 mA) dan modul CAN dimatikan.",
+        "Q1 memutus 3V3_CAN saat tidur; Q2/Q3 memutus pembagi R1 100 kOhm / R2 27 kOhm (0 uA bocor). Input daya J1_PWR (c2r7-r8) dan sinyal CAN J1_CAN (c2r2-r3) dipisah 3 lubang kosong (c2r4-r6) dengan wiring kawat email 24 AWG 0,5 mm dan cincin GND 0,6 mm.",
     },
   ],
   testResults: [
     {
-      parameter: "Output MP1584 tanpa beban",
-      status: "TERUJI MEJA + TAHAP C",
+      parameter: "Perakitan Fisik PCB & Kelonggaran Header",
+      status: "TERVERIFIKASI FISIK",
       result:
-        "Terukur 3,33 V pada input 11,91 V (masuk rentang toleransi 3,2-3,4 V). Rencana pengujian lanjutan di 12,6 V dan sekitar 14 V dengan batas arus awal 100 mA dijadwalkan sebelum integrasi unit.",
+        "Seluruh komponen & jalur solder bawah (Step 2.2-AG) selesai dirakit; J1_PWR digeser ke c2r7-r8 (selisih 3 lubang dari J1_CAN). Header female+male menaikkan posisi MP1584 (3,3V Fix), WCMCU-230, & ZS-042 tinggi aman tanpa butuh isolasi Kapton di PCB utama; jarak Dupont Header c23 lolos longgar (G2).",
       meaning:
-        "Tegangan suplai logika tercatat stabil di 3,33 V pada pengukuran awal. Pengujian di 12,6 V dan sekitar 14 V diperlukan untuk mengecek kestabilan saat pengisian alternator bekerja.",
+        "Eliminasi risiko gesekan/hubung singkat antarlapis modul terhadap komponen bawah (Q1/C1/C3/JV1) serta mencegah tertukarnya konektor daya (+12V merah c2r7, GND hitam c2r8) dengan port sinyal CAN.",
     },
     {
       parameter: "Proteksi arus lebih (sekring)",
       status: "DESAIN / SIAP PASANG",
       result:
-        "Sekring 500 mA time-lag (slow-blow) pada jalur masuk +12V untuk perkiraan beban kerja nominal ORION sekitar 0,20-0,25 A, atau opsi sekring 500 mA fast-blow / 1 A fast-blow yang tersedia.",
+        "Sekring 500 mA time-lag (slow-blow) pada jalur masuk +12V (c2r7 merah) untuk perkiraan beban kerja nominal ORION sekitar 0,20-0,25 A, atau opsi sekring 500 mA fast-blow / 1 A fast-blow sesuai ketebalan konduktor.",
       meaning:
         "Jika terjadi korsleting pada modul, sekring putus di batas pengaman (di atas beban 0,20-0,25 A) sebelum arus berlebih membebani jalur kelistrikan mobil.",
     },
@@ -76,78 +78,79 @@ export const APPROVAL_DOC_MEMO = {
       parameter: "Proteksi polaritas & lonjakan transien",
       status: "TERUJI KOMPONEN",
       result:
-        "Dioda Schottky D1 1N5819 terukur pada uji komponen 0,15-0,35 V untuk proteksi polaritas terbalik, dipasangkan dengan dioda TVS P6KE18A paralel ke GND.",
+        "Dioda Schottky D1 1N5819 terukur pada uji komponen 0,15-0,35 V untuk proteksi polaritas terbalik, dipasangkan dengan dioda TVS P6KE18A paralel ke GND (c4r4-r5).",
       meaning:
-        "Dioda D1 menahan aliran arus bila pemasangan +12V dan GND tertukar, sedangkan dioda TVS membuang lonjakan tegangan sesaat di atas 18 V menuju ground.",
+        "Dioda D1 menahan aliran arus bila pemasangan +12V dan GND tertukar, sedangkan dioda TVS membuang lonjakan tegangan sesaat di atas 18 V menuju cincin ground.",
     },
     {
       parameter: "Sakelar daya CAN (Q1 / GPIO26)",
-      status: "TERUJI MEJA",
-      result: "Terukur OFF = 0,00 V dan ON = 3,33 V.",
+      status: "TERUJI MEJA AWAL",
+      result:
+        "Uji awal rangkaian Q1 mencatat OFF = 0,00 V dan ON = 3,33 V; validasi penuh pada papan akhir Step 2.2-AG dijadwalkan dalam checklist uji terintegrasi (Bab 3 panduan uji).",
       meaning:
-        "Berdasarkan pengujian meja, suplai ke chip transceiver WCMCU-230 turun hingga 0,00 V saat GPIO26 nonaktif sehingga tidak membebani bus CAN ketika tidur.",
+        "Suplai ke chip transceiver WCMCU-230 turun hingga 0,00 V saat GPIO26 nonaktif sehingga tidak membebani maupun membangunkan bus CAN kendaraan ketika tidur.",
     },
     {
       parameter: "Integritas MOSFET AO3401A (Q1 & Q2)",
-      status: "TERUJI KOMPONEN",
+      status: "TERVERIFIKASI FISIK",
       result:
-        "Uji dioda body D-S terbaca ~0,5 V (probe merah di D, hitam di S) dan OL saat dibalik. Terpasang pada adaptor SOT-23 (2-3-1 = S-D-G) tanpa hubung singkat antarkaki.",
+        "Kedua MOSFET SOT-23 terpasang pada adaptor 2-3-1 = S-D-G (Q1 rotasi 90 CW di c17, Q2 rotasi 180 di c3-c5) dan telah melewati uji dioda body awal (~0,5 V D->S, OL dibalik).",
       meaning:
-        "Mengecek fungsi sakelar elektronik agar bekerja searah sesuai polaritas sebelum dialiri tegangan kendaraan 12V.",
+        "Menjamin fungsi pemutusan arus satu arah oleh sakelar high-side bekerja sesuai polaritas sebelum dialiri tegangan kendaraan 12V.",
     },
     {
       parameter: "Modifikasi fisik RTC ZS-042",
       status: "TERVERIFIKASI FISIK",
       result:
-        "Jalur LED indikator daya dan rangkaian pengisian baterai koin sudah dilepas secara fisik dari modul.",
+        "Jalur LED indikator daya dan rangkaian pengisian baterai koin telah dilepas fisik; dudukan CR2032 menghadap atas pada orientasi 180 derajat (6-pin di c7, 4-pin di c21).",
       meaning:
         "Pelepasan komponen LED dan charger menghentikan pemborosan daya statis serta arus balik ke baterai koin CR2032 saat papan mendapat suplai 3,3 V.",
     },
     {
       parameter: "Resistor terminasi 120 Ohm (WCMCU-230)",
-      status: "WAJIB CEK TAHAP B/C",
+      status: "TERVERIFIKASI FISIK",
       result:
-        "Modul WCMCU-230 masih berada pada tahap dry-fit/persiapan perakitan; pemeriksaan serta pelepasan resistor 120 Ohm bawaan dijadwalkan pada Tahap B/C sebelum uji kendaraan.",
+        "Resistor terminasi SMD 121 (R2) pada papan WCMCU-230 sudah dilepas secara fisik (terkonfirmasi pad bersih pada foto Lampiran E); verifikasi akhir nilai Ohm (>= puluhan kOhm / OL) dicatat pada uji meja 0 V.",
       meaning:
-        "Bus CAN mobil umumnya sudah memiliki dua resistor 120 Ohm paralel (60 Ohm). Melepas resistor 120 Ohm pada modul tambahan mencegah resistansi bus turun menjadi 40 Ohm.",
+        "Bus CAN mobil umumnya sudah memiliki dua resistor 120 Ohm paralel (60 Ohm). Melepas terminasi 120 Ohm tambahan mencegah resistansi bus turun ke ~40 Ohm.",
     },
     {
-      parameter: "Sakelar pembagi tegangan ADC (Q2/Q3 / GPIO27)",
-      status: "TARGET UJI TAHAP C",
+      parameter: "Output MP1584 (3,3V Fix) & Sakelar Q2/Q3",
+      status: "JADWAL UJI PENUH",
       result:
-        "Kontrol aktif-HIGH; jalur pembagi terbuka saat tidur (0 mA bocor). Target Vgs pada v2.0 berada di kisaran -7,6 V pada 11,9 V dan -9,1 V pada 14,4 V (diukur ulang pada v2.0 saat Tahap C).",
+        "MP1584 terkonfirmasi tipe 3,3 V Fix (versi D-SUN tetap); pengukuran keluaran terintegrasi di PCB pada 11,5 V / 12,0 V / 12,6 V / 14,4 V, target Vgs Q2 (-7,4 V s/d -9,0 V), serta pembagi Node M (~2,50 V @ 12 V) dijadwalkan sesuai panduan uji.",
       meaning:
-        "Pengukuran ulang Vgs pada Tahap C mengecek apakah Q2 beroperasi aman di bawah batas Vgs maksimum +/- 12 V sekaligus membuktikan arus pembagi tetap 0 mA saat tidur.",
+        "Memastikan regulasi 3,3 V stabil dari kondisi aki lemah hingga pengisian alternator sekaligus menjaga Vgs Q2 dan tegangan GPIO34 ESP32 tetap di batas aman.",
     },
     {
-      parameter: "Arus tidur (E5) & Kalibrasi ADC",
-      status: "WAJIB UJI TAHAP C",
+      parameter: "Kontinuitas 0 V, Uji Resistor, Arus Tidur (E5) & Kalibrasi ADC",
+      status: "JADWAL UJI PENUH",
       result:
-        "Pengukuran arus deep sleep gabungan DevKit + Base (melintasi shunt R5 10 Ohm) dan kalibrasi 4-titik ADC dijadwalkan sebagai uji wajib pada Tahap C sebelum/saat pengujian unit.",
+        "Pemeriksaan kontinuitas penuh (termasuk jalur email 0,5 mm VIN vs CAN_H), audit 8 resistor in-circuit, arus tidur E5 lewat shunt R5 10 Ohm, serta kalibrasi 4-titik ADC dijadwalkan sebelum pemasangan ke unit.",
       meaning:
-        "Angka konsumsi arus tidur aktual pada prototipe v2.0 dicatat langsung melalui uji E5 sebelum perangkat dipasang lebih lama pada kendaraan parkir.",
+        "Seluruh parameter kelistrikan dan konsumsi arus tidur aktual (< 500 uA) diverifikasi penuh menggunakan checklist panduan uji sebelum dipasang ke kendaraan.",
     },
   ],
   riskMatrix: [
     {
       risk: "Korsleting atau salah colok antara kabel daya (+12V/GND) dan jalur sinyal CAN",
       mitigation:
-        "Dipisahkan menjadi dua konektor terkunci (JST-XH 2-pin daya dan JST-XH 2-pin sinyal CAN) dengan pelabelan jelas dan anti-tertukar, serta pemasangan sekring 500 mA pada kabel masuk +12V.",
+        "Dipisahkan pada dua konektor terkunci JST-XH 2-pin yang terpisah jarak 3 lubang kosong (J1_CAN di c2r2-r3 dan J1_PWR di c2r7-r8 dengan +12V merah ke c4r7 & GND hitam ke c1r8), disertai penanda warna kontras dan sekring 500 mA.",
     },
     {
       risk: "Aki tekor atau ECU kendaraan terus terbangun saat parkir",
       mitigation:
-        "Saat mode tidur, MOSFET Q1 memutus suplai 3V3_CAN (teruji 0,00 V saat OFF) sehingga transceiver CAN tidak aktif mengirim frame maupun request OBD-II ke ECU. Pembagi ADC juga diputus via Q2/Q3 dan besaran arus tidur aktual diukur pada uji E5 Tahap C.",
+        "Saat mode tidur, MOSFET Q1 memutus suplai 3V3_CAN (0,00 V saat OFF) sehingga transceiver WCMCU-230 tidak aktif mengirim frame ke ECU, dan mode protokol otomatis v1.6.2 memakai Listen-Only sniffing pasif sebelum transmisi. Pembagi ADC juga diputus via Q2/Q3.",
     },
     {
       risk: "Suhu panas di dalam kabin kendaraan saat parkir di gudang",
       mitigation:
-        "Perangkat tidak memakai baterai isi ulang LiPo/Li-Ion dan hanya menggunakan baterai koin CR2032 pada modul RTC ZS-042 (jalur charger dan LED sudah dilepas fisik), sehingga terhindar dari risiko sel lithium menggelembung.",
+        "Perangkat tidak memakai baterai isi ulang LiPo/Li-Ion dan hanya menggunakan baterai koin primer CR2032 pada modul RTC ZS-042 (jalur charger dan LED sudah dilepas fisik), sehingga bebas risiko sel lithium menggelembung.",
     },
     {
-      risk: "Getaran kabin kendaraan atau kontak pin longgar saat uji jalan",
+      risk: "Jarak modul sempit atau kawat email terkelupas antar-jalur saat getaran",
       mitigation:
-        "Konektor terkunci, kotak pelindung plastik (non-konduktif) dengan penopang modul kaku, isolasi Kapton pada area rawan, serta pemeriksaan kontinuitas dan isolasi penuh tanpa daya sebelum perangkat dipasang ke unit.",
+        "Seluruh modul (MP1584, WCMCU-230, ZS-042) ditinggikan memakai pasangan header female+male agar berjarak lega di atas komponen PCB, jumper JV1 dibungkus heat-shrink, C2 di ESP32 Base dilapisi Kapton, dan seluruh jalur email 0,5 mm diuji isolasi (OL) serta dibersihkan dari residu flux sebelum diberi daya.",
     },
     {
       risk: "Kesalahan prosedur saat debugging atau pemrograman ulang",
@@ -159,12 +162,12 @@ export const APPROVAL_DOC_MEMO = {
     {
       topic: "Ruang Lingkup & Pendampingan Uji",
       detail:
-        "Pengujian awal dilakukan pada 1 unit kendaraan di area gudang dalam kondisi kunci kontak ON atau mesin idle di tempat. Penguji turun langsung mendampingi serta memantau perangkat di lokasi selama proses berlangsung.",
+        "Pengujian awal dilakukan pada 1 unit kendaraan di area gudang dalam kondisi kunci kontak ON atau mesin idle di tempat setelah seluruh uji meja penuh dinyatakan lulus. Penguji mendampingi serta memantau langsung di kabin.",
     },
     {
       topic: "Batas Pengujian Parkir Lama",
       detail:
-        "Pengujian parkir jangka panjang atau tanpa pengawasan langsung hanya boleh dilakukan setelah nilai arus tidur aktual (uji E5 pada Tahap C) tercatat aman dan selesai dievaluasi.",
+        "Pengujian parkir jangka panjang atau tanpa pengawasan langsung hanya boleh dilakukan setelah nilai arus tidur aktual (uji E5 lewat shunt R5 10 Ohm) tercatat aman dan selesai dievaluasi.",
     },
     {
       topic: "Status Pasif CAN & Bebas Baterai LiPo",
@@ -174,24 +177,24 @@ export const APPROVAL_DOC_MEMO = {
     {
       topic: "Kebutuhan Jaringan Wi-Fi / Data",
       detail:
-        "Pengujian menggunakan penyimpanan lokal perangkat serta hotspot mandiri bila diperlukan, sehingga tidak membutuhkan maupun membebani jaringan Wi-Fi internal gudang.",
+        "Pengujian menggunakan penyimpanan lokal dua tingkat (RTC + LittleFS) serta hotspot mandiri bila diperlukan, sehingga tidak membebani jaringan Wi-Fi internal gudang.",
     },
   ],
   bomItems: [
-    { ref: "U1", name: "ESP32 DevKit V1 (30-Pin Base)", qty: "1", role: "Pengendali utama, baca ADC/I2C/CAN, simpan log lokal, patuh aturan H8." },
-    { ref: "U2", name: "Modul RTC DS3231 (ZS-042 Modifikasi)", qty: "1", role: "Pewaktu akurat & sinyal bangun SQW; LED power & charger CR2032 dilepas." },
-    { ref: "U3", name: "Transceiver CAN WCMCU-230 (SN65HVD230)", qty: "1", role: "Antarmuka CAN_H/CAN_L 500 kbps mode pemantauan pasif/baca ECU." },
-    { ref: "U4", name: "Buck Converter MP1584 (3,3 V Fix)", qty: "1", role: "Penurun tegangan +12V ke 3,33 V dengan konfigurasi common ground." },
-    { ref: "J_PWR, J_CAN", name: "Konektor Terkunci JST-XH 2-Pin", qty: "2", role: "Pemisah fisik konektor daya (+12V/GND) dan konektor data CAN anti-tertukar." },
+    { ref: "U1", name: "ESP32 DevKit V1 (30-Pin Base)", qty: "1", role: "Pengendali utama v1.6.2, baca ADC/I2C/CAN 4-protokol, log 2-tier, patuh H8." },
+    { ref: "U2", name: "Modul RTC DS3231 (ZS-042 Modifikasi)", qty: "1", role: "Pewaktu akurat & interupsi SQW pada header tinggi female+male; LED & charger dilepas." },
+    { ref: "U3", name: "Transceiver CAN WCMCU-230 (SN65HVD230)", qty: "1", role: "Antarmuka CAN_H/CAN_L read-only; terminasi SMD 121 (120 Ohm) sudah dilepas." },
+    { ref: "U4", name: "Buck Converter MP1584 (3,3 V Fix D-SUN)", qty: "1", role: "Penurun tegangan +12V ke 3,3 V stabil (common ground), terpasang tinggi via header." },
+    { ref: "J_PWR, J_CAN", name: "Dual Konektor Terkunci JST-XH 2-Pin", qty: "2", role: "J1_CAN (c2r2-r3) & J1_PWR (c2r7 merah, c2r8 hitam) terpisah 3 lubang anti-tertukar." },
     { ref: "F1", name: "Sekring In-Line 500 mA Time-Lag (opsi Fast-Blow)", qty: "1", role: "Pengaman arus berlebih di jalur masuk +12V di atas beban 0,20-0,25 A." },
     { ref: "D1, TVS1", name: "Dioda Schottky 1N5819 & TVS P6KE18A", qty: "2", role: "Penahan polaritas terbalik (D1) dan peredam lonjakan > 18 V ke GND (TVS1)." },
-    { ref: "R5, JP1", name: "Resistor Shunt 10 Ohm & Header Jumper 2-Pin", qty: "2", role: "Titik ukur arus deep sleep Tahap C (E5) dan jumper bypass operasi normal." },
+    { ref: "R5, JP1", name: "Resistor Shunt 10 Ohm & Header Jumper 2-Pin", qty: "2", role: "Titik ukur arus deep sleep (E5) dan jumper bypass operasi normal." },
     { ref: "Q1, R3", name: "MOSFET Kanal-P AO3401A + Pull-Up 47 kOhm", qty: "2", role: "Sakelar high-side pemutus rel 3V3_CAN via GPIO26 aktif-LOW." },
     { ref: "Q2, Q3", name: "MOSFET AO3401A + NPN 2N3904", qty: "2", role: "Sakelar high-side pemutus jalur pembagi tegangan aki via GPIO27 aktif-HIGH." },
     { ref: "R4, R6, R7, R8", name: "Jaringan Resistor Bias Gate (47k, 27k, 10k, 100k)", qty: "4", role: "Pengendali bias sakelar Q2/Q3 agar Vgs bekerja aman di bawah batas +/- 12 V." },
-    { ref: "R1, R2", name: "Pembagi Tegangan Aki (100 kOhm & 27 kOhm)", qty: "2", role: "Penurun skala tegangan 12-14,4 V agar aman dibaca pin ADC GPIO34." },
-    { ref: "C1, C2, C3", name: "Kapasitor Filter (2x 100 nF Keramik, 1x 100 uF)", qty: "3", role: "Filter ADC (C1), penyangga 3V3 ESP32 Base (C2), peredam riak 3V3_CAN (C3)." },
-    { ref: "PCB & Kotak", name: "PCB Matriks 70 x 50 mm (24 x 18) + Kotak Pelindung", qty: "1 set", role: "Dudukan kaku tahan getaran di dalam kotak pelindung plastik non-konduktif." },
+    { ref: "R1, R2", name: "Pembagi Tegangan Aki (100 kOhm & 27 kOhm 1/8W)", qty: "2", role: "Penurun skala tegangan 12-14,4 V agar aman dibaca pin ADC GPIO34." },
+    { ref: "C1, C2, C3", name: "Kapasitor Filter (2x 100 nF Keramik, 1x 100 uF)", qty: "3", role: "Filter ADC (C1), penyangga 3V3 Base C2 PSA + Kapton, peredam riak 3V3_CAN (C3)." },
+    { ref: "PCB & Kawat", name: "PCB Matriks 70 x 50 mm + Header Peninggi + Kawat Email", qty: "1 set", role: "Kawat email 0,5 mm (24 AWG) + cincin GND 0,6 mm, header female+male peninggi modul." },
   ],
   onlineRefs: [
     { label: "Dashboard & Aplikasi Web", url: "https://www.oriontelemetry.tech" },
@@ -207,14 +210,17 @@ const OUTPUT_PDF_PATH = path.join(
   "pdf",
   "ORION_Dokumen_Izin_Teknis_Gudang.pdf",
 );
-const PCB_TOP_IMG_PATH = path.join(ROOT, "docs", "static", "img", "pcb-v2-tampak-atas.jpg");
+const PCB_TOP_IMG_PATH = path.join(ROOT, "docs", "static", "img", "pcb-v2-step22ag-atas.jpg");
 const PCB_BOTTOM_IMG_PATH = path.join(
   ROOT,
   "docs",
   "static",
   "img",
-  "pcb-v2-tampak-bawah-cermin.jpg",
+  "pcb-v2-step22ag-bawah-cermin.jpg",
 );
+const PCB_REAL_TOP_MOD_PATH = path.join(ROOT, "docs", "static", "img", "pcb-v2-fisik-atas-modul.jpg");
+const PCB_REAL_TOP_BARE_PATH = path.join(ROOT, "docs", "static", "img", "pcb-v2-fisik-atas-tanpa-modul.jpg");
+const PCB_REAL_BOT_PATH = path.join(ROOT, "docs", "static", "img", "pcb-v2-fisik-bawah-solder.jpg");
 const CIRKIT_MODULES_DIR = path.join(ROOT, "docs", "static", "img", "cirkit-modules");
 
 function findHeadlessBrowser() {
@@ -497,7 +503,7 @@ function buildRealisticCirkitSvg(moduleUris) {
       <!-- TOP TITLE BAR INSIDE SVG -->
       <rect x="10" y="10" width="740" height="22" rx="2" fill="#f3f3f3" stroke="#666666" stroke-width="0.9" />
       <text x="380" y="24.5" text-anchor="middle" font-size="8.2" font-weight="700" fill="#111111">
-        ARAH ALIRAN WIRING ORION v2.0 STEP 2.1: MASUKAN KENDARAAN (KIRI) -&gt; PROTEKSI &amp; SAKELAR (TENGAH) -&gt; ESP32 BASE (KANAN)
+        ARAH ALIRAN WIRING ORION v2.0 STEP 2.2-AG: MASUKAN KENDARAAN (KIRI) -&gt; PROTEKSI &amp; SAKELAR (TENGAH) -&gt; ESP32 BASE (KANAN)
       </text>
 
       <!-- ===================== ZONE 1 (LEFT x=14..156): OBD-II + FUSE + 2x JST-XH ===================== -->
@@ -717,6 +723,9 @@ function buildRealisticCirkitSvg(moduleUris) {
 function buildHtmlDocument() {
   const pcbTopUri = fileToDataUri(PCB_TOP_IMG_PATH, "image/jpeg");
   const pcbBottomUri = fileToDataUri(PCB_BOTTOM_IMG_PATH, "image/jpeg");
+  const realTopModUri = fileToDataUri(PCB_REAL_TOP_MOD_PATH, "image/jpeg");
+  const realTopBareUri = fileToDataUri(PCB_REAL_TOP_BARE_PATH, "image/jpeg");
+  const realBotUri = fileToDataUri(PCB_REAL_BOT_PATH, "image/jpeg");
   const cirkitModuleUris = loadCirkitModuleUris();
 
   const wiringSvg = buildMonochromeWiringSvg();
@@ -780,7 +789,7 @@ function buildHtmlDocument() {
   const renderFooter = (pageNum) => `
     <div class="footer-note">
       <span>${APPROVAL_DOC_MEMO.docCode}</span>
-      <span>Halaman ${pageNum} dari 8</span>
+      <span>Halaman ${pageNum} dari 9</span>
     </div>
   `;
 
@@ -1084,14 +1093,14 @@ function buildHtmlDocument() {
 
     <div class="notice-box" style="margin-top: 2px;">
       <div style="font-weight: 700; margin-bottom: 5px; text-transform: uppercase;">
-        6. Urutan Verifikasi Wajib Sebelum Pemasangan ke Unit Kendaraan (Tahap B &amp; C)
+        6. Urutan Verifikasi Wajib Sebelum Pemasangan ke Unit Kendaraan (Uji Penuh Pra-Kendaraan)
       </div>
       <ol class="checklist-ul">
-        <li>Memeriksa kondisi resistor terminasi <strong>120 Ohm</strong> bawaan pada modul <strong>WCMCU-230</strong> (tahap <em>dry-fit</em>) dan melepasnya pada Tahap B/C agar resistansi bus CAN kendaraan tetap sekitar <strong>60 Ohm</strong>.</li>
-        <li>Menguji ulang keluaran regulator <strong>MP1584</strong> tanpa beban pada tegangan input <strong>12,6 V</strong> dan <strong>sekitar 14 V</strong> menggunakan PSU berbatas arus awal <strong>100 mA</strong>.</li>
-        <li>Menjalankan pemeriksaan kontinuitas serta isolasi penuh antar-jalur PCB dalam kondisi tanpa modul dan tanpa daya sebelum perakitan akhir.</li>
-        <li>Mengukur ulang tegangan gerbang (<strong>Vgs</strong>) <strong>Q2</strong> saat aktif pada prototipe v2.0 (target <strong>-7,6 V</strong> di 11,9 V dan <strong>-9,1 V</strong> di 14,4 V), mencatat arus <em>deep sleep</em> aktual (<strong>E5</strong>), dan melakukan kalibrasi ADC 4-titik.</li>
-        <li>Menerapkan aturan keselamatan <strong>H8</strong> selama pengujian bengkel (suplai 12V dan kabel USB pemrograman tidak pernah dihubungkan bersamaan ke ESP32 Base).</li>
+        <li>Memverifikasi hasil ukur akhir Ohm (&ge; puluhan kOhm / OL) pada modul <strong>WCMCU-230</strong> setelah pelepasan resistor terminasi SMD <strong>121</strong> (120 Ohm) sehingga impedansi bus CAN mobil tetap sekitar <strong>60 Ohm</strong>.</li>
+        <li>Menjalankan pemeriksaan kontinuitas penuh 22 net, audit in-circuit 8 resistor (<code>R1..R8</code>), serta uji isolasi antar-pin dan kawat email <code>0,5 mm</code> (khususnya titik rapat <code>CAN_H &harr; VIN</code> = OL) pada kondisi <strong>0 V tanpa modul</strong>.</li>
+        <li>Menguji keluaran regulator <strong>MP1584 (3,3 V Fix)</strong> terintegrasi di PCB pada variasi <strong>11,5 V / 12,0 V / 12,6 V / 14,4 V</strong> dengan PSU berbatas arus <strong>100 mA</strong> (atau sekering 500 mA + pembatas arus darurat).</li>
+        <li>Mengukur tegangan gerbang <strong>Vgs Q2</strong> saat aktif (target <strong>-7,4 V</strong> di 12,0 V s/d <strong>-9,0 V</strong> di 14,4 V), sakelar <strong>Q1</strong> (<code>0,00 V</code> vs <code>3,33 V</code>), arus tidur aktual (<strong>E5</strong> lewat shunt <code>R5</code>), serta kalibrasi 4-titik ADC.</li>
+        <li>Menerapkan aturan keselamatan <strong>H8</strong> selama pengujian bengkel (suplai +12V dan kabel USB pemrograman tidak pernah dihubungkan bersamaan ke ESP32 Base).</li>
       </ol>
     </div>
 
@@ -1103,16 +1112,16 @@ function buildHtmlDocument() {
     <div class="doc-header">
       <div class="doc-meta-top">
         <span>${APPROVAL_DOC_MEMO.docCode}</span>
-        <span>Lampiran A · Desain Tata Letak PCB ORION v2.0 Tampak Atas</span>
+        <span>Lampiran A · Desain Tata Letak PCB ORION v2.0 Step 2.2-AG Tampak Atas</span>
       </div>
     </div>
 
     <div>
-      <h2>Lampiran A. Tata Letak Fisik PCB ORION v2.0 Step 2.1 (Tampak Atas)</h2>
+      <h2>Lampiran A. Tata Letak Fisik PCB ORION v2.0 Step 2.2-AG (Tampak Atas)</h2>
       <div class="figure-box">
-        <img class="mono-img-full" src="${pcbTopUri}" alt="Desain PCB ORION v2.0 Step 2.1 Tampak Atas Monokrom" />
+        <img class="mono-img-full" src="${pcbTopUri}" alt="Peta PCB ORION v2.0 Step 2.2-AG Tampak Atas Monokrom" />
         <div class="figure-caption">
-          Gambar A.1: Peta penempatan komponen pada papan matriks 70 x 50 mm (grid 24 kolom c1-c24 x 18 baris, sisi atas / komponen).
+          Gambar A.1: Peta penempatan komponen aktual Step 2.2-AG pada papan matriks 70 x 50 mm (c1 kiri, c24 kanan): dual konektor J1_CAN (c2r2-r3) &amp; J1_PWR (c2r7-r8) terpisah 3 lubang kosong (celah 5,30 mm) serta keep-out 1-sisi adaptor Q1/Q2.
         </div>
       </div>
     </div>
@@ -1126,20 +1135,20 @@ function buildHtmlDocument() {
       </thead>
       <tbody>
         <tr>
-          <td><strong>Orientasi &amp; Dimensi Papan</strong></td>
-          <td>Papan matriks standar 70 x 50 mm dengan urutan kolom c1 di sisi kiri dan kolom c24 di sisi kanan. Keempat sudut papan disisakan bebas lubang komponen untuk baut/pilar penyangga non-konduktif.</td>
+          <td><strong>Orientasi &amp; Pemisahan Konektor</strong></td>
+          <td>Papan 70 x 50 mm (c1 kiri, c24 kanan) dengan J1_CAN di c2r2-r3 dan J1_PWR diturunkan ke c2r7 (+12V merah) &amp; c2r8 (GND hitam), menciptakan celah bersih 5,30 mm (3 lubang kosong c2r4-c2r6) serta 4 sudut papan kosong.</td>
         </tr>
         <tr>
-          <td><strong>Zona Keep-Out 3 x 3 Lubang</strong></td>
-          <td>Adaptor MOSFET SOT-23 Q1 dan Q2 (pinout 2-3-1 = S-D-G) masing-masing diberi ruang bebas 3 x 3 lubang agar solder antarkaki tidak saling berdekatan.</td>
+          <td><strong>Zona Keep-Out 4 x 3 Adaptor 1-Sisi</strong></td>
+          <td>Adaptor SOT-23 10x7,5 mm (2-3-1 = S-D-G) dipetakan penuh 4 x 3 lubang: Q1 diputar 90&deg; CW di c17 r8-r10 (0,00 mm overlap WCMCU-230 &amp; MP1584) dan Q2 diputar 180&deg; di c3-c5 r10 (keep-out menghadap bawah ruang terbuka).</td>
         </tr>
         <tr>
           <td><strong>Alur Daya ke Sinyal (Kiri -&gt; Kanan)</strong></td>
-          <td>Jalur masuk +12V, D1 1N5819, TVS P6KE18A, dan shunt R5 10 Ohm ditempatkan di sisi kiri, melewati regulator MP1584 di area tengah atas menuju header keluar ESP32 Base di sisi kanan (kolom c23).</td>
+          <td>Jalur masuk +12V, D1 1N5819, TVS P6KE18A (pindah tepat di c4r4-r5 dekat D1), dan shunt R5 10 Ohm di sisi kiri, melewati regulator MP1584 di tengah atas menuju header keluar ESP32 Base (c23, 12 pin aktif).</td>
         </tr>
         <tr>
-          <td><strong>Ketahanan Mekanis</strong></td>
-          <td>Seluruh modul (MP1584, WCMCU-230, ZS-042) ditumpu soket header kaku serta penyangga mekanis dengan isolasi Kapton pada area sempit guna meredam getaran kendaraan.</td>
+          <td><strong>Peninggian Modul via Header</strong></td>
+          <td>MP1584, WCMCU-230, dan ZS-042 bertumpu tinggi memakai kombinasi header female di PCB dan header male di tiap modul sehingga bebas jarak aman di atas PCB utama tanpa butuh Kapton di PCB, serta Header c23 longgar (G2 lulus).</td>
         </tr>
       </tbody>
     </table>
@@ -1152,16 +1161,16 @@ function buildHtmlDocument() {
     <div class="doc-header">
       <div class="doc-meta-top">
         <span>${APPROVAL_DOC_MEMO.docCode}</span>
-        <span>Lampiran B · Desain Jalur Solder PCB ORION v2.0 Tampak Bawah (Cermin)</span>
+        <span>Lampiran B · Desain Jalur Solder PCB ORION v2.0 Step 2.2-AG Tampak Bawah (Cermin)</span>
       </div>
     </div>
 
     <div>
-      <h2>Lampiran B. Peta Jalur Solder Sisi Bawah Cermin PCB ORION v2.0 Step 2.1</h2>
+      <h2>Lampiran B. Peta Jalur Solder Sisi Bawah Cermin PCB ORION v2.0 Step 2.2-AG</h2>
       <div class="figure-box">
-        <img class="mono-img-full" src="${pcbBottomUri}" alt="Desain Jalur Solder Sisi Bawah Cermin PCB ORION v2.0 Monokrom" />
+        <img class="mono-img-full" src="${pcbBottomUri}" alt="Peta Jalur Solder Sisi Bawah Cermin PCB ORION v2.0 Step 2.2-AG Monokrom" />
         <div class="figure-caption">
-          Gambar B.1: Peta jalur sambungan sisi solder bawah dalam proyeksi cermin (kolom c24 di sisi kiri, kolom c1 di sisi kanan).
+          Gambar B.1: Peta jalur sambungan sisi solder bawah aktual Step 2.2-AG dalam proyeksi cermin (kolom c24 di kiri, kolom c1 di kanan), termasuk penyesuaian J1_PWR (+12V_F c2r7-&gt;c4r7 dan GND c2r8-&gt;c1r8).
         </div>
       </div>
     </div>
@@ -1176,19 +1185,19 @@ function buildHtmlDocument() {
       <tbody>
         <tr>
           <td><strong>Proyeksi Cermin untuk Penyolderan</strong></td>
-          <td>Gambar dicerminkan horizontal (c24 di kiri, c1 di kanan) agar teknisi langsung mencocokkan lintasan timah saat papan dibalik selama perakitan dan inspeksi.</td>
+          <td>Gambar dicerminkan horizontal (c24 di kiri, c1 di kanan) agar teknisi langsung mencocokkan lintasan kawat email saat papan dibalik selama perakitan dan audit multimeter.</td>
         </tr>
         <tr>
-          <td><strong>Ringkasan Topologi Routing</strong></td>
-          <td>Terdiri atas 22 net kelistrikan/sinyal dalam 237 segmen jalur sisi bawah dengan nol persilangan pada sisi bawah dan hanya 1 kabel jumper atas (JV1 sepanjang 40 mm).</td>
+          <td><strong>Ringkasan Topologi &amp; Kawat</strong></td>
+          <td>Terdiri atas 22 net kelistrikan/sinyal dalam 241 segmen jalur sisi bawah (nol konflik lubang, nol persilangan diagonal) memakai full kawat email 24 AWG (0,5 mm), cincin GND keliling 0,6 mm, dan 1 jumper atas JV1 ber-heat-shrink.</td>
         </tr>
         <tr>
           <td><strong>Pemisahan Jalur Daya &amp; Sinyal</strong></td>
-          <td>Jalur rel daya +12V ditempatkan terpisah dari lintasan diferensial CAN serta jalur I2C RTC guna mengurangi risiko gangguan atau hubung singkat saat pemeriksaan.</td>
+          <td>Jalur rel daya +12V dipisahkan dari lintasan diferensial CAN dan I2C RTC; titik terdekat VIN (+12V) vs CAN_H (c7r4/c8r4) masuk dalam item wajib cek isolasi OL sebelum diberi daya.</td>
         </tr>
         <tr>
-          <td><strong>Wajib Uji Kontinuitas (Tahap B)</strong></td>
-          <td>Sebelum modul aktif ditancapkan, seluruh jalur sisi bawah wajib melewati pemeriksaan kontinuitas dan pengecekan non-hubung-singkat antara +12V, +3,3V, dan GND menggunakan multimeter.</td>
+          <td><strong>Wajib Audit 0 V Sebelum Daya Masuk</strong></td>
+          <td>Seluruh 22 net, 8 resistor in-circuit, dioda D1/TVS, dan isolasi kawat email 0,5 mm wajib lolos uji tanpa daya (multimeter) sesuai panduan uji penuh sebelum pengaktifan tegangan 12 V.</td>
         </tr>
       </tbody>
     </table>
@@ -1206,11 +1215,11 @@ function buildHtmlDocument() {
     </div>
 
     <div>
-      <h2>Lampiran C. Diagram Wiring Modular ORION v2.0 Step 2.1 (Dengan Panah Arah)</h2>
+      <h2>Lampiran C. Diagram Wiring Modular ORION v2.0 Step 2.2-AG (Dengan Panah Arah)</h2>
       <div class="figure-box">
         ${realisticWiringSvg}
         <div class="figure-caption">
-          Gambar C.1: Rekonstruksi wiring realistis memakai aset modul fisik monokrom (OBD-II, Sekring, MP1584, WCMCU-230, ZS-042, ESP32) dengan perutean ortogonal dan arah panah input-output sesuai skematik Step 2.1.
+          Gambar C.1: Rekonstruksi wiring realistis memakai aset modul fisik monokrom (OBD-II, Sekring, MP1584, WCMCU-230, ZS-042, ESP32) dengan perutean ortogonal dan arah panah input-output sesuai skematik Step 2.2-AG.
         </div>
       </div>
     </div>
@@ -1247,7 +1256,7 @@ function buildHtmlDocument() {
     </div>
 
     <div>
-      <h2>Lampiran D.1 Daftar Komponen Utama (Bill of Materials - PCB v2.0 Step 2.1)</h2>
+      <h2>Lampiran D.1 Daftar Komponen Utama (Bill of Materials - PCB v2.0 Step 2.2-AG)</h2>
       <table class="bom-table">
         <thead>
           <tr>
@@ -1286,6 +1295,78 @@ function buildHtmlDocument() {
     </div>
 
     ${renderFooter(8)}
+  </section>
+
+  <!-- HALAMAN 9: LAMPIRAN E - DOKUMENTASI FOTO HASIL PERAKITAN FISIK AKTUAL -->
+  <section class="page">
+    <div class="doc-header">
+      <div class="doc-meta-top">
+        <span>${APPROVAL_DOC_MEMO.docCode}</span>
+        <span>Lampiran E · Dokumentasi Foto Hasil Perakitan Fisik PCB ORION v2.0 (Aktual)</span>
+      </div>
+    </div>
+
+    <div>
+      <h2>Lampiran E. Hasil Perakitan Fisik PCB ORION v2.0 Step 2.2-AG</h2>
+      <div class="figure-box" style="padding: 5px 7px;">
+        <img
+          src="${realTopModUri}"
+          alt="Foto PCB ORION v2.0 Aktual dengan Modul Terpasang"
+          style="width: 100%; max-height: 295px; object-fit: contain; display: block; margin: 0 auto; border: 0.75pt solid #cccccc;"
+        />
+        <div class="figure-caption" style="margin-top: 3px;">
+          Gambar E.1: Tampak atas unit rakitan aktual dengan seluruh modul terpasang (MP1584 3,3V Fix, WCMCU-230 tanpa SMD 121, dan ZS-042). Pasangan header female+male mengangkat ketiga modul tinggi di atas komponen PCB utama.
+        </div>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+      <div class="figure-box" style="padding: 5px 6px;">
+        <img
+          src="${realTopBareUri}"
+          alt="Foto PCB ORION v2.0 Aktual Tanpa Modul"
+          style="width: 100%; max-height: 205px; object-fit: contain; display: block; margin: 0 auto; border: 0.75pt solid #cccccc;"
+        />
+        <div class="figure-caption" style="margin-top: 3px;">
+          Gambar E.2: Tampak atas tanpa modul. J1_PWR digeser ke c2r7-r8 (selisih 3 lubang dari J1_CAN c2r2-r3), JV1 ber-heat-shrink, dan soket peninggi 8,5 mm terpasang.
+        </div>
+      </div>
+      <div class="figure-box" style="padding: 5px 6px;">
+        <img
+          src="${realBotUri}"
+          alt="Foto Jalur Solder Bawah PCB ORION v2.0 Aktual"
+          style="width: 100%; max-height: 205px; object-fit: contain; display: block; margin: 0 auto; border: 0.75pt solid #cccccc;"
+        />
+        <div class="figure-caption" style="margin-top: 3px;">
+          Gambar E.3: Proyeksi cermin jalur solder sisi bawah (c24 kiri, c1 kanan) memakai cincin GND 0,6 mm &amp; kawat email 24 AWG 0,5 mm dengan J1_PWR merah c2r7-&gt;c4r7 &amp; hitam c2r8-&gt;c1r8.
+        </div>
+      </div>
+    </div>
+
+    <table class="bom-table">
+      <thead>
+        <tr>
+          <th style="width: 30%;">Penyesuaian Perakitan Fisik Aktual</th>
+          <th>Detail Implementasi &amp; Keterangan Teknis</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Pemisahan Konektor J1_PWR &amp; J1_CAN</strong></td>
+          <td>Konektor daya J1_PWR diturunkan ke c2r7 (+12V merah ke D1.A c4r7) dan c2r8 (GND hitam ke cincin c1r8), memberi 3 lubang pemisah (c2r4-c2r6) terhadap J1_CAN (c2r2-r3).</td>
+        </tr>
+        <tr>
+          <td><strong>Kabel Email 0,5 mm &amp; 0,6 mm</strong></td>
+          <td>Seluruh jalur sinyal dan daya memakai kawat tembaga email 24 AWG (0,5 mm) dan cincin Ground keliling memakai kawat 0,6 mm tanpa persilangan jalur di sisi bawah.</td>
+        </tr>
+        <tr>
+          <td><strong>Peninggian Modul via Header Bertumpuk</strong></td>
+          <td>Kombinasi header female pada PCB dan header male pada MP1584 (3,3V Fix), WCMCU-230 (121 dilepas), &amp; ZS-042 memberi celah udara aman di atas PCB utama, sementara Header c23 lega untuk konektor Dupont.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    ${renderFooter(9)}
   </section>
 
 </body>

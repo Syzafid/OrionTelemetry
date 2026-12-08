@@ -98,7 +98,7 @@ export function VehicleTopologyMap({
     if (activeNode === "all" || activeNode === nodeId) {
       return "opacity-100 transition-opacity duration-200";
     }
-    return "opacity-25 hover:opacity-80 transition-opacity duration-200";
+    return "opacity-60 hover:opacity-95 transition-opacity duration-200";
   };
 
   // Active node metadata for high-legibility mobile summary card (R-03 / R-25)
@@ -217,20 +217,20 @@ export function VehicleTopologyMap({
           role="img"
           aria-label={`Topologi potongan chassis kendaraan Mitsubishi ${unit.model} dengan letak fisik komponen sensor`}
         >
-          {/* High-Contrast Technical Dimension Axis / Centerline (R-25 Contrast WCAG AA) */}
+          {/* High-Contrast Technical Dimension Axis / Centerline */}
           <line
             x1="40"
             y1="200"
             x2="920"
             y2="200"
-            stroke="oklch(0.45 0.015 265 / 0.6)"
+            stroke="var(--topo-centerline)"
             strokeDasharray="8 4 2 4"
             strokeWidth="0.85"
           />
           <text
             x="50"
             y="204"
-            fill="oklch(0.72 0.01 260)"
+            fill="var(--topo-label)"
             fontSize="10"
             fontFamily="monospace"
             fontWeight="500"
@@ -238,13 +238,8 @@ export function VehicleTopologyMap({
             CL VEHICLE CENTERLINE
           </text>
 
-          {/* ================= CHASSIS SILHOUETTE (PAJERO SPORT TOP-DOWN) ================= */}
-          <g
-            className="chassis-geometry"
-            stroke="oklch(0.45 0.015 265)"
-            fill="none"
-            strokeWidth="1.5"
-          >
+          {/* Chassis silhouette */}
+          <g className="chassis-geometry" stroke="var(--topo-stroke)" fill="none" strokeWidth="1.5">
             {/* Outer Vehicle Body Shell */}
             <path
               d="
@@ -261,16 +256,16 @@ export function VehicleTopologyMap({
                 C 100 180, 105 150, 120 130
                 Z
               "
-              fill="oklch(0.14 0.008 265 / 0.85)"
-              stroke="oklch(0.48 0.015 265)"
+              fill="var(--topo-chassis)"
+              stroke="var(--topo-stroke)"
               strokeWidth="2"
             />
 
             {/* Front Bumper / Skid Plate Contour */}
             <path
               d="M 98 175 C 95 185, 95 215, 98 225 L 115 235 L 115 165 Z"
-              fill="oklch(0.18 0.01 265)"
-              stroke="oklch(0.40 0.015 265)"
+              fill="var(--topo-surface-elevated)"
+              stroke="var(--topo-wire-idle)"
             />
 
             {/* Hood / Engine Bay Divider (Bulkhead Firewall) */}
@@ -279,13 +274,13 @@ export function VehicleTopologyMap({
               y1="82"
               x2="280"
               y2="318"
-              stroke="oklch(0.42 0.015 265)"
+              stroke="var(--topo-stroke-mid)"
               strokeWidth="1.5"
             />
             <text
               x="200"
               y="98"
-              fill="oklch(0.72 0.01 260)"
+              fill="var(--topo-label)"
               fontSize="10"
               fontFamily="monospace"
               fontWeight="500"
@@ -296,8 +291,8 @@ export function VehicleTopologyMap({
             {/* Windshield Contour & A-Pillars */}
             <path
               d="M 285 105 L 340 115 L 340 285 L 285 295 Z"
-              fill="oklch(0.16 0.01 265)"
-              stroke="oklch(0.38 0.015 265)"
+              fill="var(--topo-surface-mid)"
+              stroke="var(--topo-stroke-muted)"
             />
 
             {/* Cabin Green-House / Roof Rails */}
@@ -307,14 +302,14 @@ export function VehicleTopologyMap({
               width="340"
               height="180"
               rx="4"
-              fill="oklch(0.13 0.008 265)"
-              stroke="oklch(0.35 0.015 265)"
+              fill="var(--topo-cabin)"
+              stroke="var(--topo-stroke-subtle)"
               strokeWidth="1"
             />
             <text
               x="440"
               y="125"
-              fill="oklch(0.72 0.01 260)"
+              fill="var(--topo-label)"
               fontSize="10"
               fontFamily="monospace"
               fontWeight="500"
@@ -328,7 +323,7 @@ export function VehicleTopologyMap({
               y1="85"
               x2="720"
               y2="315"
-              stroke="oklch(0.38 0.015 265)"
+              stroke="var(--topo-stroke-muted)"
               strokeWidth="1.2"
             />
 
@@ -339,8 +334,8 @@ export function VehicleTopologyMap({
               width="80"
               height="28"
               rx="2"
-              fill="oklch(0.20 0.01 265)"
-              stroke="oklch(0.48 0.015 265)"
+              fill="var(--topo-wheel)"
+              stroke="var(--topo-stroke)"
             />
             <rect
               x="200"
@@ -348,8 +343,8 @@ export function VehicleTopologyMap({
               width="80"
               height="28"
               rx="2"
-              fill="oklch(0.20 0.01 265)"
-              stroke="oklch(0.48 0.015 265)"
+              fill="var(--topo-wheel)"
+              stroke="var(--topo-stroke)"
             />
             <rect
               x="640"
@@ -357,8 +352,8 @@ export function VehicleTopologyMap({
               width="80"
               height="28"
               rx="2"
-              fill="oklch(0.20 0.01 265)"
-              stroke="oklch(0.48 0.015 265)"
+              fill="var(--topo-wheel)"
+              stroke="var(--topo-stroke)"
             />
             <rect
               x="640"
@@ -366,8 +361,8 @@ export function VehicleTopologyMap({
               width="80"
               height="28"
               rx="2"
-              fill="oklch(0.20 0.01 265)"
-              stroke="oklch(0.48 0.015 265)"
+              fill="var(--topo-wheel)"
+              stroke="var(--topo-stroke)"
             />
 
             {/* Axle Lines */}
@@ -376,7 +371,7 @@ export function VehicleTopologyMap({
               y1="76"
               x2="240"
               y2="324"
-              stroke="oklch(0.35 0.015 265)"
+              stroke="var(--topo-stroke-subtle)"
               strokeDasharray="3 3"
             />
             <line
@@ -384,18 +379,18 @@ export function VehicleTopologyMap({
               y1="76"
               x2="680"
               y2="324"
-              stroke="oklch(0.35 0.015 265)"
+              stroke="var(--topo-stroke-subtle)"
               strokeDasharray="3 3"
             />
           </g>
 
-          {/* ================= ELECTRICAL HARNESS WIRING ================= */}
+          {/* Electrical harness wiring */}
           <g className="wiring-harness">
             {/* Alternator to Battery B+ Wire */}
             <path
               d="M 160 185 L 160 140 L 210 140"
               fill="none"
-              stroke={isCharging ? "var(--emerald)" : "oklch(0.40 0.015 265)"}
+              stroke={isCharging ? "var(--emerald)" : "var(--topo-wire-idle)"}
               strokeWidth={isCharging ? "2.5" : "1.5"}
             />
 
@@ -411,7 +406,7 @@ export function VehicleTopologyMap({
             <path
               d="M 230 230 L 320 230 L 320 250 L 370 250"
               fill="none"
-              stroke={t.engine_on ? "var(--emerald)" : "oklch(0.40 0.015 265)"}
+              stroke={t.engine_on ? "var(--emerald)" : "var(--topo-wire-idle)"}
               strokeWidth="1.5"
             />
 
@@ -425,7 +420,7 @@ export function VehicleTopologyMap({
             />
           </g>
 
-          {/* ================= COMPONENT PROBE HOTSPOTS ================= */}
+          {/* Component probe hotspots */}
 
           {/* PROBE 1: 12V BATTERY & SHUNT SENSOR (Ruang Mesin Kiri) */}
           <g
@@ -468,7 +463,9 @@ export function VehicleTopologyMap({
               width="50"
               height="40"
               rx="1.5"
-              fill={activeNode === "battery" ? "oklch(0.24 0.02 265)" : "oklch(0.18 0.01 265)"}
+              fill={
+                activeNode === "battery" ? "var(--topo-badge-bg)" : "var(--topo-surface-elevated)"
+              }
               stroke={
                 activeNode === "battery"
                   ? "var(--foreground)"
@@ -515,8 +512,10 @@ export function VehicleTopologyMap({
                 width="160"
                 height="32"
                 rx="1"
-                fill="oklch(0.12 0.01 265 / 0.95)"
-                stroke={activeNode === "battery" ? "var(--foreground)" : "oklch(0.35 0.015 265)"}
+                fill="var(--topo-surface)"
+                stroke={
+                  activeNode === "battery" ? "var(--foreground)" : "var(--topo-stroke-subtle)"
+                }
                 strokeWidth={activeNode === "battery" ? "1.5" : "1"}
               />
               <line
@@ -524,13 +523,13 @@ export function VehicleTopologyMap({
                 y1="32"
                 x2="85"
                 y2="92"
-                stroke="oklch(0.40 0.01 265)"
+                stroke="var(--topo-wire-idle)"
                 strokeDasharray="2 2"
               />
               <text
                 x="8"
                 y="14"
-                fill="oklch(0.72 0.01 260)"
+                fill="var(--topo-label)"
                 fontSize="10"
                 fontFamily="monospace"
                 fontWeight="600"
@@ -552,7 +551,7 @@ export function VehicleTopologyMap({
                 fontFamily="monospace"
               >
                 {fmtV(t.v_bat)} V{" "}
-                <tspan fill="oklch(0.72 0.01 260)" fontSize="10">
+                <tspan fill="var(--topo-label)" fontSize="10">
                   ({t.adc_raw_mv} mV)
                 </tspan>
                 {!isCalibrated && (
@@ -602,13 +601,17 @@ export function VehicleTopologyMap({
               cx="160"
               cy="200"
               r="22"
-              fill={activeNode === "alternator" ? "oklch(0.24 0.02 265)" : "oklch(0.18 0.01 265)"}
+              fill={
+                activeNode === "alternator"
+                  ? "var(--topo-badge-bg)"
+                  : "var(--topo-surface-elevated)"
+              }
               stroke={
                 activeNode === "alternator"
                   ? "var(--foreground)"
                   : isCharging
                     ? "var(--emerald)"
-                    : "oklch(0.35 0.015 265)"
+                    : "var(--topo-stroke-subtle)"
               }
               strokeWidth={activeNode === "alternator" ? "2" : "1.5"}
             />
@@ -616,8 +619,8 @@ export function VehicleTopologyMap({
               cx="160"
               cy="200"
               r="10"
-              fill="oklch(0.12 0.01 265)"
-              stroke="oklch(0.40 0.015 265)"
+              fill="var(--topo-surface-solid)"
+              stroke="var(--topo-wire-idle)"
             />
             <text
               x="146"
@@ -651,8 +654,10 @@ export function VehicleTopologyMap({
                 width="165"
                 height="32"
                 rx="1"
-                fill="oklch(0.12 0.01 265 / 0.95)"
-                stroke={activeNode === "alternator" ? "var(--foreground)" : "oklch(0.35 0.015 265)"}
+                fill="var(--topo-surface)"
+                stroke={
+                  activeNode === "alternator" ? "var(--foreground)" : "var(--topo-stroke-subtle)"
+                }
                 strokeWidth={activeNode === "alternator" ? "1.5" : "1"}
               />
               <line
@@ -660,13 +665,13 @@ export function VehicleTopologyMap({
                 y1="0"
                 x2="145"
                 y2="-25"
-                stroke="oklch(0.40 0.01 265)"
+                stroke="var(--topo-wire-idle)"
                 strokeDasharray="2 2"
               />
               <text
                 x="8"
                 y="14"
-                fill="oklch(0.72 0.01 260)"
+                fill="var(--topo-label)"
                 fontSize="10"
                 fontFamily="monospace"
                 fontWeight="600"
@@ -676,7 +681,7 @@ export function VehicleTopologyMap({
               <text
                 x="8"
                 y="26"
-                fill={isCharging ? "var(--emerald)" : "oklch(0.75 0.01 260)"}
+                fill={isCharging ? "var(--emerald)" : "var(--topo-label-bright)"}
                 fontSize="10.5"
                 fontWeight="bold"
                 fontFamily="monospace"
@@ -729,8 +734,14 @@ export function VehicleTopologyMap({
               width="45"
               height="40"
               rx="1.5"
-              fill={activeNode === "powertrain" ? "oklch(0.24 0.02 265)" : "oklch(0.18 0.01 265)"}
-              stroke={activeNode === "powertrain" ? "var(--foreground)" : "oklch(0.35 0.015 265)"}
+              fill={
+                activeNode === "powertrain"
+                  ? "var(--topo-badge-bg)"
+                  : "var(--topo-surface-elevated)"
+              }
+              stroke={
+                activeNode === "powertrain" ? "var(--foreground)" : "var(--topo-stroke-subtle)"
+              }
               strokeWidth={activeNode === "powertrain" ? "2" : "1"}
             />
             <text
@@ -765,8 +776,10 @@ export function VehicleTopologyMap({
                 width="155"
                 height="32"
                 rx="1"
-                fill="oklch(0.12 0.01 265 / 0.95)"
-                stroke={activeNode === "powertrain" ? "var(--foreground)" : "oklch(0.35 0.015 265)"}
+                fill="var(--topo-surface)"
+                stroke={
+                  activeNode === "powertrain" ? "var(--foreground)" : "var(--topo-stroke-subtle)"
+                }
                 strokeWidth={activeNode === "powertrain" ? "1.5" : "1"}
               />
               <line
@@ -774,13 +787,13 @@ export function VehicleTopologyMap({
                 y1="0"
                 x2="45"
                 y2="-70"
-                stroke="oklch(0.40 0.01 265)"
+                stroke="var(--topo-wire-idle)"
                 strokeDasharray="2 2"
               />
               <text
                 x="8"
                 y="14"
-                fill="oklch(0.72 0.01 260)"
+                fill="var(--topo-label)"
                 fontSize="10"
                 fontFamily="monospace"
                 fontWeight="600"
@@ -838,7 +851,9 @@ export function VehicleTopologyMap({
             {/* Trapezoidal OBD-II Connector Icon */}
             <path
               d="M 370 235 L 395 235 L 398 255 L 367 255 Z"
-              fill={activeNode === "can_obd" ? "oklch(0.24 0.02 265)" : "oklch(0.18 0.01 265)"}
+              fill={
+                activeNode === "can_obd" ? "var(--topo-badge-bg)" : "var(--topo-surface-elevated)"
+              }
               stroke={
                 activeNode === "can_obd"
                   ? "var(--foreground)"
@@ -885,8 +900,10 @@ export function VehicleTopologyMap({
                 width="165"
                 height="32"
                 rx="1"
-                fill="oklch(0.12 0.01 265 / 0.95)"
-                stroke={activeNode === "can_obd" ? "var(--foreground)" : "oklch(0.35 0.015 265)"}
+                fill="var(--topo-surface)"
+                stroke={
+                  activeNode === "can_obd" ? "var(--foreground)" : "var(--topo-stroke-subtle)"
+                }
                 strokeWidth={activeNode === "can_obd" ? "1.5" : "1"}
               />
               <line
@@ -894,13 +911,13 @@ export function VehicleTopologyMap({
                 y1="0"
                 x2="45"
                 y2="-35"
-                stroke="oklch(0.40 0.01 265)"
+                stroke="var(--topo-wire-idle)"
                 strokeDasharray="2 2"
               />
               <text
                 x="8"
                 y="14"
-                fill="oklch(0.72 0.01 260)"
+                fill="var(--topo-label)"
                 fontSize="10"
                 fontFamily="monospace"
                 fontWeight="600"
@@ -961,7 +978,11 @@ export function VehicleTopologyMap({
               width="60"
               height="40"
               rx="1.5"
-              fill={activeNode === "esp32_core" ? "oklch(0.24 0.02 265)" : "oklch(0.18 0.01 265)"}
+              fill={
+                activeNode === "esp32_core"
+                  ? "var(--topo-badge-bg)"
+                  : "var(--topo-surface-elevated)"
+              }
               stroke={
                 activeNode === "esp32_core"
                   ? "var(--foreground)"
@@ -977,7 +998,7 @@ export function VehicleTopologyMap({
               y="190"
               width="24"
               height="20"
-              fill="oklch(0.10 0.008 265)"
+              fill="var(--topo-surface-deep)"
               stroke={isLinkOffline ? "var(--muted-foreground)" : "var(--emerald)"}
               strokeWidth="0.8"
             />
@@ -1018,8 +1039,10 @@ export function VehicleTopologyMap({
                 width="180"
                 height="32"
                 rx="1"
-                fill="oklch(0.12 0.01 265 / 0.95)"
-                stroke={activeNode === "esp32_core" ? "var(--foreground)" : "oklch(0.35 0.015 265)"}
+                fill="var(--topo-surface)"
+                stroke={
+                  activeNode === "esp32_core" ? "var(--foreground)" : "var(--topo-stroke-subtle)"
+                }
                 strokeWidth={activeNode === "esp32_core" ? "1.5" : "1"}
               />
               <line
@@ -1027,13 +1050,13 @@ export function VehicleTopologyMap({
                 y1="32"
                 x2="50"
                 y2="155"
-                stroke="oklch(0.40 0.01 265)"
+                stroke="var(--topo-wire-idle)"
                 strokeDasharray="2 2"
               />
               <text
                 x="8"
                 y="14"
-                fill="oklch(0.72 0.01 260)"
+                fill="var(--topo-label)"
                 fontSize="10"
                 fontFamily="monospace"
                 fontWeight="600"
@@ -1043,7 +1066,7 @@ export function VehicleTopologyMap({
               <text
                 x="8"
                 y="26"
-                fill={isLinkOffline ? "oklch(0.70 0.01 260)" : "var(--emerald)"}
+                fill={isLinkOffline ? "var(--topo-label)" : "var(--emerald)"}
                 fontSize="10"
                 fontWeight="bold"
                 fontFamily="monospace"
@@ -1090,13 +1113,15 @@ export function VehicleTopologyMap({
               cx="680"
               cy="200"
               r="12"
-              fill="oklch(0.18 0.01 265)"
-              stroke={activeNode === "rf_network" ? "var(--foreground)" : "oklch(0.35 0.015 265)"}
+              fill="var(--topo-surface-elevated)"
+              stroke={
+                activeNode === "rf_network" ? "var(--foreground)" : "var(--topo-stroke-subtle)"
+              }
               strokeWidth="1"
             />
             <path
               d="M 674 195 A 8 8 0 0 1 686 195 M 671 190 A 13 13 0 0 1 689 190"
-              stroke={isOutOfYard || isLinkOffline ? "oklch(0.50 0.01 260)" : "var(--emerald)"}
+              stroke={isOutOfYard || isLinkOffline ? "var(--topo-label-muted)" : "var(--emerald)"}
               fill="none"
               strokeWidth="1.2"
             />
@@ -1133,8 +1158,10 @@ export function VehicleTopologyMap({
                 width="190"
                 height="32"
                 rx="1"
-                fill="oklch(0.12 0.01 265 / 0.95)"
-                stroke={activeNode === "rf_network" ? "var(--foreground)" : "oklch(0.35 0.015 265)"}
+                fill="var(--topo-surface)"
+                stroke={
+                  activeNode === "rf_network" ? "var(--foreground)" : "var(--topo-stroke-subtle)"
+                }
                 strokeWidth={activeNode === "rf_network" ? "1.5" : "1"}
               />
               <line
@@ -1142,13 +1169,13 @@ export function VehicleTopologyMap({
                 y1="20"
                 x2="-20"
                 y2="175"
-                stroke="oklch(0.40 0.01 265)"
+                stroke="var(--topo-wire-idle)"
                 strokeDasharray="2 2"
               />
               <text
                 x="8"
                 y="14"
-                fill="oklch(0.72 0.01 260)"
+                fill="var(--topo-label)"
                 fontSize="10"
                 fontFamily="monospace"
                 fontWeight="600"
@@ -1160,7 +1187,7 @@ export function VehicleTopologyMap({
                 y="26"
                 fill={
                   isOutOfYard || isLinkOffline
-                    ? "oklch(0.70 0.01 260)"
+                    ? "var(--topo-label)"
                     : unit.net_zone === "TECH_HOTSPOT"
                       ? "var(--amber)"
                       : "var(--emerald)"

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Cable, CheckCircle2, Cpu, Gauge, Server, Wifi } from "lucide-react";
 import { LandingWelcomeModal } from "@/components/LandingWelcomeModal";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
+import { ThemeToggle } from "@/components/hmi/ThemeToggle";
 import { Led } from "@/components/hmi/primitives";
 import { Button } from "@/components/ui/button";
 import { requestAppFullscreen } from "@/hooks/useFullscreen";
@@ -73,7 +74,7 @@ const HARDWARE_PIPELINE: PipelineStage[] = [
     domain: "Modul utama",
     hardware: "ESP32-WROOM-32D Dual-Core + DS3231SN RTC",
     pinout: "I2C SDA (GPIO21) / SCL (GPIO22), CAN TX/RX",
-    protocol: "ISO 15765-4 CAN (11-bit / 500 kbps)",
+    protocol: "ISO 15765-4 CAN (Auto-Detect 4 Protokol: 11/29-bit, 500/250 kbps)",
     signals: [
       "PID 010C Putaran Mesin (RPM)",
       "PID 0105 Suhu Coolant",
@@ -226,7 +227,7 @@ function Landing() {
               <span className="font-display text-base font-medium tracking-[0.06em] text-foreground">
                 ORION
               </span>
-              <span className="hidden sm:inline-block border-l border-hairline ml-3 pl-3 text-xs text-muted-foreground">
+              <span className="hidden lg:inline-block border-l border-hairline ml-3 pl-3 text-xs text-muted-foreground">
                 Telemetri Aki &amp; Stock Yard
               </span>
             </div>
@@ -234,7 +235,7 @@ function Landing() {
 
           <nav
             aria-label="Navigasi utama"
-            className="hidden md:flex items-center gap-6 text-sm text-muted-foreground"
+            className="hidden md:flex items-center gap-4 lg:gap-6 text-sm text-muted-foreground"
           >
             <a
               href="#alur"
@@ -262,7 +263,8 @@ function Landing() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggle />
             <Button
               asChild
               size="sm"
@@ -316,8 +318,11 @@ function Landing() {
             decoding="async"
             className="absolute inset-0 -z-10 h-full w-full object-cover object-[65%_center]"
           />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/90 to-background/55" />
-          <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_25%_60%,_rgba(14,17,22,0.95)_0%,_rgba(14,17,22,0.78)_62%,_rgba(14,17,22,0.45)_100%)]" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/90 to-background/60" />
+          <div
+            className="absolute inset-0 -z-10"
+            style={{ backgroundImage: "var(--hero-scrim)" }}
+          />
 
           <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 items-end gap-8">
             <div className="lg:col-span-7">
@@ -501,7 +506,7 @@ function Landing() {
                   <span className="text-foreground font-medium">MySQL &amp; Dashboard</span>
                 </div>
                 <div className="text-muted-foreground text-xs shrink-0">
-                  SOP Blueprint v3.3, Firmware v1.6.0
+                  SOP Blueprint v3.3, Firmware v1.6.2
                 </div>
               </div>
             </div>

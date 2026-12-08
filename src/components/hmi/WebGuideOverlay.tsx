@@ -849,7 +849,8 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
   const dockMode = customPos ? "custom" : isDesktop ? dockPosition : mobileEdge;
   const hasCustomGeometry = Boolean(customPos || customWidth !== null || customMaxHeight !== null);
   const progressPct = Math.round(((stepIndex + 1) / totalSteps) * 100);
-  const dimStripTone = sizePreset === "mini" ? "bg-black/16" : "bg-black/28";
+  const dimStripTone =
+    sizePreset === "mini" ? "bg-[var(--guide-dim-mini)]" : "bg-[var(--guide-dim-full)]";
 
   const cardStyle: React.CSSProperties = {
     left: `${resolvedPos.left}px`,

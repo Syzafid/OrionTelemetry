@@ -40,6 +40,7 @@ import {
 import { formatDurationCompact, getVehicleElectricalProfile } from "@/lib/vehicle-topology";
 import { useChartIntroOnly } from "./motion-bits";
 import { Led, Panel } from "./primitives";
+import { UnitQuickSelector } from "./UnitQuickSelector";
 import { cn } from "@/lib/utils";
 
 function useAnimated(target: number) {
@@ -488,36 +489,37 @@ export function DiagnosticsModule() {
             </div>
           )}
 
-          <div className="card-scroll flex flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
-            {filteredUnits.length > 0 ? (
-              filteredUnits.map((u) => {
-                const isSelected = u.unit_id === selected.unit_id;
-                const uCrit = u.telemetry.dtc_cnt > 0;
-                return (
-                  <button
-                    key={u.unit_id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => selectUnit(u.unit_id)}
-                    className={cn(
-                      "num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                      isSelected
-                        ? uCrit
-                          ? "border-crimson bg-crimson/15 font-semibold text-crimson"
-                          : "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                        : uCrit
-                          ? "border-crimson/50 bg-crimson/5 text-crimson hover:bg-crimson/10"
-                          : "border-input bg-card text-muted-foreground hover:border-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <span>
-                      {u.bay} ({u.model})
-                    </span>
-                    {uCrit && <span className="font-semibold">[{u.telemetry.dtc}]</span>}
-                  </button>
-                );
-              })
-            ) : (
+          <UnitQuickSelector
+            units={filteredUnits}
+            selectedId={selected.unit_id}
+            onSelect={selectUnit}
+            ariaLabel="Pilih unit diagnostik OBD-II"
+            className="flex-1"
+            getOptionLabel={(u) =>
+              `${u.bay} (${u.model})${u.telemetry.dtc_cnt > 0 ? ` [${u.telemetry.dtc}]` : ""}`
+            }
+            getPillClassName={(u, isSelected) => {
+              const uCrit = u.telemetry.dtc_cnt > 0;
+              return isSelected
+                ? uCrit
+                  ? "border-crimson bg-crimson/15 font-semibold text-crimson"
+                  : "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
+                : uCrit
+                  ? "border-crimson/50 bg-crimson/5 text-crimson hover:bg-crimson/10"
+                  : "border-input bg-card text-muted-foreground hover:border-muted-foreground hover:text-foreground";
+            }}
+            renderPillContent={(u) => {
+              const uCrit = u.telemetry.dtc_cnt > 0;
+              return (
+                <>
+                  <span>
+                    {u.bay} ({u.model})
+                  </span>
+                  {uCrit && <span className="font-semibold">[{u.telemetry.dtc}]</span>}
+                </>
+              );
+            }}
+            emptyContent={
               <div className="flex flex-wrap items-center gap-2 py-1 num text-xs text-muted-foreground">
                 <span>Tidak ada unit cocok dengan &ldquo;{nodeFilter}&rdquo;.</span>
                 <button
@@ -528,8 +530,8 @@ export function DiagnosticsModule() {
                   Reset Filter
                 </button>
               </div>
-            )}
-          </div>
+            }
+          />
 
           {isLiveApi && (
             <button
@@ -553,9 +555,13 @@ export function DiagnosticsModule() {
             <span className="font-semibold text-foreground">
               {selected.bay} · {selected.model}
             </span>
-            <span className="text-border">|</span>
+            <span className="text-border" aria-hidden="true">
+              |
+            </span>
             <span>Mesin: {profile.engineCode}</span>
-            <span className="text-border">|</span>
+            <span className="text-border" aria-hidden="true">
+              |
+            </span>
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
@@ -580,7 +586,9 @@ export function DiagnosticsModule() {
             )}
             {resolvedSsid && (
               <>
-                <span className="text-border">|</span>
+                <span className="text-border" aria-hidden="true">
+                  |
+                </span>
                 <span>SSID: {resolvedSsid}</span>
               </>
             )}
@@ -854,12 +862,14 @@ export function DiagnosticsModule() {
                       />
                       <Tooltip
                         contentStyle={{
-                          background: "var(--background)",
+                          background: "var(--card)",
+                          color: "var(--foreground)",
                           border: "1px solid var(--border)",
-                          borderRadius: 2,
+                          borderRadius: 4,
                           fontFamily: "JetBrains Mono",
                           fontSize: 11,
                         }}
+                        labelStyle={{ color: "var(--muted-foreground)" }}
                       />
                       <Line
                         yAxisId="r"
