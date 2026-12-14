@@ -29,6 +29,7 @@ import { computeZoneCounts } from "@/lib/pagination";
 import {
   computeVoltageChartDomain,
   filterSeriesByTimeRange,
+  formatGcuiStatusLabel,
   GCUI_TIME_RANGE_OPTIONS,
   type GcuiTimeRange,
 } from "./gcui-formatters";
@@ -106,16 +107,21 @@ export function GcuiOverviewPage({
       const zoneCritical = zoneUnits.filter(
         (u) => classifyUnitHealthCategory(u, configs[u.unit_id]?.crit_v ?? 11.8) === "CRITICAL",
       ).length;
-      const minV = zoneUnits.reduce(
-        (m, u) => Math.min(m, u.telemetry.v_bat),
-        Number.POSITIVE_INFINITY,
-      );
+      const zoneWarning = zoneUnits.filter(
+        (u) => classifyUnitHealthCategory(u, configs[u.unit_id]?.crit_v ?? 11.8) === "WARNING",
+      ).length;
+      const zoneHealthy = Math.max(0, zoneUnits.length - zoneCritical - zoneWarning);
+      const lowestUnit = zoneUnits.slice().sort((a, b) => a.telemetry.v_bat - b.telemetry.v_bat)[0];
+      const minV = lowestUnit ? lowestUnit.telemetry.v_bat : 0;
       return {
         zone: z.zone,
         total: z.count,
         online: zoneOnline,
         critical: zoneCritical,
-        minV: Number.isFinite(minV) ? minV : 0,
+        warning: zoneWarning,
+        healthy: zoneHealthy,
+        lowestUnitId: lowestUnit?.unit_id ?? null,
+        minV,
       };
     });
   }, [units, configs, dataSource]);
@@ -358,7 +364,7 @@ export function GcuiOverviewPage({
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={chartSeries}
-                      margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
+                      margin={{ top: 10, right: 22, left: 0, bottom: 0 }}
                     >
                       <CartesianGrid
                         stroke="var(--chart-grid)"
@@ -367,6 +373,7 @@ export function GcuiOverviewPage({
                       />
                       <XAxis
                         dataKey="t"
+                        padding={{ left: 6, right: 14 }}
                         tick={{ fontSize: 12, fill: "var(--gc-ink-muted)" }}
                         axisLine={{ stroke: "var(--gc-border)" }}
                         tickLine={false}
@@ -473,7 +480,13 @@ export function GcuiOverviewPage({
                           </span>
                         </div>
                         <p className="mt-0.5 truncate gcui-mono text-xs text-[var(--gc-ink-muted)]">
-                          {u.unit_id} · {u.status_label}
+                          {u.unit_id} ·{" "}
+                          {formatGcuiStatusLabel(
+                            u.status_label,
+                            u.telemetry.v_bat,
+                            critV,
+                            u.telemetry.engine_on,
+                          )}
                         </p>
                       </button>
 
@@ -522,19 +535,52 @@ export function GcuiOverviewPage({
                     <th className="px-4 py-2.5">Zona Bay</th>
                     <th className="px-4 py-2.5 text-right">Total Unit</th>
                     <th className="px-4 py-2.5 text-right">Online</th>
+                    <th className="px-4 py-2.5">Komposisi</th>
                     <th className="px-4 py-2.5 text-right">Kritis</th>
                     <th className="px-4 py-2.5 text-right">Voltase Min</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--gc-border)]">
                   {zoneSummaries.map((z) => (
-                    <tr key={z.zone} className="hover:bg-[var(--gc-hover)]">
+                    <tr
+                      key={z.zone}
+                      onClick={() => z.lowestUnitId && onInspectUnit(z.lowestUnitId)}
+                      className={cn(
+                        "hover:bg-[var(--gc-hover)]",
+                        z.lowestUnitId && "cursor-pointer",
+                      )}
+                    >
                       <td className="px-4 py-2.5 font-medium text-[var(--gc-ink)]">
                         Blok {z.zone}
                       </td>
                       <td className="px-4 py-2.5 text-right gcui-mono">{z.total}</td>
                       <td className="px-4 py-2.5 text-right gcui-mono text-[var(--gc-success)]">
                         {z.online}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div
+                          aria-label={`Komposisi Blok ${z.zone}: ${z.healthy} sehat, ${z.warning} perhatian, ${z.critical} kritis`}
+                          className="flex h-2 w-20 overflow-hidden rounded-full bg-[var(--gc-border)]"
+                        >
+                          {z.healthy > 0 && (
+                            <span
+                              className="bg-[var(--gc-success)]"
+                              style={{ width: `${(z.healthy / Math.max(1, z.total)) * 100}%` }}
+                            />
+                          )}
+                          {z.warning > 0 && (
+                            <span
+                              className="bg-[var(--gc-warning)]"
+                              style={{ width: `${(z.warning / Math.max(1, z.total)) * 100}%` }}
+                            />
+                          )}
+                          {z.critical > 0 && (
+                            <span
+                              className="bg-[var(--gc-danger)]"
+                              style={{ width: `${(z.critical / Math.max(1, z.total)) * 100}%` }}
+                            />
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-2.5 text-right gcui-mono">
                         {z.critical > 0 ? (

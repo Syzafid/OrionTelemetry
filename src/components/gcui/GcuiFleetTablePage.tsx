@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-table";
 import {
   ArrowUpDown,
+  Check,
   ChevronLeft,
   ChevronRight,
   Columns3,
@@ -50,7 +51,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatGcuiPredictionStatus, formatGcuiRssi } from "./gcui-formatters";
 import type { GcuiTheme } from "./gcui-theme";
-import { GcuiEmptyState, GcuiPageHeader, GcuiStatusPill, type GcuiTone } from "./GcuiPrimitives";
+import {
+  GcuiEmptyState,
+  GcuiInfoTip,
+  GcuiInlineSparkline,
+  GcuiPageHeader,
+  GcuiProgressBar,
+  GcuiStatusPill,
+  type GcuiTone,
+} from "./GcuiPrimitives";
+import { useGcuiIsCompact } from "./use-gcui-media";
 import { cn } from "@/lib/utils";
 
 interface GcuiFleetTablePageProps {
@@ -76,6 +86,7 @@ export function GcuiFleetTablePage({
 }: GcuiFleetTablePageProps) {
   const { units, configs, history, auditLogs, tickets, dataSource, pollNow, dispatchWarmup } =
     useTelemetry();
+  const isCompact = useGcuiIsCompact();
 
   const [savedPreset, setSavedPreset] = useState<SavedPresetView>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -262,20 +273,29 @@ export function GcuiFleetTablePage({
         cell: ({ row }) => {
           const u = row.original;
           const critV = configs[u.unit_id]?.crit_v ?? 11.8;
-          const isCrit = u.telemetry.v_bat < critV;
+          const cat = classifyUnitHealthCategory(u, critV);
+          const tone: GcuiTone =
+            cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warning" : "success";
+          const hist =
+            history[u.unit_id] && history[u.unit_id]!.length >= 2
+              ? history[u.unit_id]!
+              : voltageHistory(u.telemetry.v_bat, u.telemetry.engine_on);
           return (
-            <div className="gcui-mono">
-              <span
-                className={cn(
-                  "text-[13px] font-medium",
-                  isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-ink)]",
-                )}
-              >
-                {u.telemetry.v_bat.toFixed(2)} V
-              </span>
-              <span className="block text-xs text-[var(--gc-ink-muted)]">
-                Batas {critV.toFixed(2)} V
-              </span>
+            <div className="flex items-center gap-3">
+              <div className="gcui-mono">
+                <span
+                  className={cn(
+                    "text-[13px] font-medium",
+                    u.telemetry.v_bat < critV ? "text-[var(--gc-danger)]" : "text-[var(--gc-ink)]",
+                  )}
+                >
+                  {u.telemetry.v_bat.toFixed(2)} V
+                </span>
+                <span className="block text-xs text-[var(--gc-ink-muted)]">
+                  Batas {critV.toFixed(2)} V
+                </span>
+              </div>
+              <GcuiInlineSparkline series={hist} critV={critV} tone={tone} />
             </div>
           );
         },
@@ -305,9 +325,21 @@ export function GcuiFleetTablePage({
             row.telemetry.rtc_temp_c,
           ).tempCompensatedSocPct;
         },
-        header: "SOC 25°C",
+        header: () => (
+          <div className="inline-flex items-center gap-1">
+            <span>SOC 25°C</span>
+            <GcuiInfoTip
+              label="Info SOC kompensasi 25°C"
+              description="Estimasi status isi aki (State of Charge) yang dikompensasi terhadap suhu RTC standar 25°C."
+            />
+          </div>
+        ),
         cell: ({ row }) => {
           const u = row.original;
+          const critV = configs[u.unit_id]?.crit_v ?? 11.8;
+          const cat = classifyUnitHealthCategory(u, critV);
+          const barTone: GcuiTone =
+            cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warning" : "success";
           const hist =
             history[u.unit_id] && history[u.unit_id]!.length > 0
               ? history[u.unit_id]!
@@ -315,15 +347,22 @@ export function GcuiFleetTablePage({
           const pred = computeBatteryPrediction(
             hist,
             u.telemetry.v_bat,
-            configs[u.unit_id]?.crit_v ?? 11.8,
+            critV,
             u.telemetry.engine_on,
             u.telemetry.rtc_temp_c,
           );
           return (
-            <div>
-              <span className="gcui-mono text-xs font-medium text-[var(--gc-ink)]">
-                {pred.tempCompensatedSocPct}%
-              </span>
+            <div className="min-w-[145px] space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="gcui-mono text-xs font-medium text-[var(--gc-ink)]">
+                  {pred.tempCompensatedSocPct}%
+                </span>
+              </div>
+              <GcuiProgressBar
+                value={pred.tempCompensatedSocPct}
+                tone={barTone}
+                label={`SOC ${u.unit_id}`}
+              />
               <span className="block max-w-[180px] truncate text-xs text-[var(--gc-ink-muted)]">
                 {formatGcuiPredictionStatus(pred.statusText)}
               </span>
@@ -519,7 +558,7 @@ export function GcuiFleetTablePage({
       <div
         role="tablist"
         aria-label="Tampilan preset inventaris armada"
-        className="gcui-no-print flex border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6 overflow-x-auto"
+        className="gcui-no-print gcui-tablist flex overflow-x-auto border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6"
       >
         {(
           [
@@ -536,12 +575,15 @@ export function GcuiFleetTablePage({
               role="tab"
               type="button"
               aria-selected={isActive}
-              onClick={() => setSavedPreset(tab.id)}
+              onClick={(e) => {
+                setSavedPreset(tab.id);
+                e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+              }}
               className={cn(
-                "gcui-focus shrink-0 border-b-2 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
+                "gcui-focus gcui-tab-item shrink-0 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
                 isActive
-                  ? "border-[var(--gc-primary)] text-[var(--gc-primary)]"
-                  : "border-transparent text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
+                  ? "text-[var(--gc-primary)]"
+                  : "text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
               )}
             >
               {tab.label}
@@ -623,49 +665,51 @@ export function GcuiFleetTablePage({
                 <option value="OFFLINE">Luar Yard / Offline</option>
               </select>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+              {!isCompact && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+                    >
+                      <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Kolom</span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    data-gcui-theme={gcuiTheme}
+                    align="end"
+                    className="gcui-portal w-48 border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)]"
                   >
-                    <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Kolom</span>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  data-gcui-theme={gcuiTheme}
-                  align="end"
-                  className="gcui-portal w-48 border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)]"
-                >
-                  <DropdownMenuLabel className="text-xs font-medium">
-                    Tampilkan Kolom
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="bg-[var(--gc-border)]" />
-                  {[
-                    { id: "vin", label: "Nomor Rangka (VIN)" },
-                    { id: "status", label: "Status Aki" },
-                    { id: "v_bat", label: "Tegangan Aki" },
-                    { id: "adc_raw_mv", label: "ADC GPIO34" },
-                    { id: "soc", label: "SOC 25°C" },
-                    { id: "connection", label: "Koneksi & Zona" },
-                    { id: "rtc_temp_c", label: "Suhu RTC" },
-                  ].map((col) => {
-                    const column = table.getColumn(col.id);
-                    if (!column) return null;
-                    return (
-                      <DropdownMenuCheckboxItem
-                        key={col.id}
-                        checked={column.getIsVisible()}
-                        onCheckedChange={(val) => column.toggleVisibility(Boolean(val))}
-                        className="text-xs"
-                      >
-                        {col.label}
-                      </DropdownMenuCheckboxItem>
-                    );
-                  })}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    <DropdownMenuLabel className="text-xs font-medium">
+                      Tampilkan Kolom
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator className="bg-[var(--gc-border)]" />
+                    {[
+                      { id: "vin", label: "Nomor Rangka (VIN)" },
+                      { id: "status", label: "Status Aki" },
+                      { id: "v_bat", label: "Tegangan Aki" },
+                      { id: "adc_raw_mv", label: "ADC GPIO34" },
+                      { id: "soc", label: "SOC 25°C" },
+                      { id: "connection", label: "Koneksi & Zona" },
+                      { id: "rtc_temp_c", label: "Suhu RTC" },
+                    ].map((col) => {
+                      const column = table.getColumn(col.id);
+                      if (!column) return null;
+                      return (
+                        <DropdownMenuCheckboxItem
+                          key={col.id}
+                          checked={column.getIsVisible()}
+                          onCheckedChange={(val) => column.toggleVisibility(Boolean(val))}
+                          className="text-xs"
+                        >
+                          {col.label}
+                        </DropdownMenuCheckboxItem>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
 
@@ -678,7 +722,7 @@ export function GcuiFleetTablePage({
                   key={chip.id}
                   type="button"
                   onClick={chip.onRemove}
-                  className="gcui-focus inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--gc-info)] hover:opacity-90"
+                  className="gcui-focus inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-3 py-0.5 text-xs font-medium text-[var(--gc-info)] hover:opacity-90 lg:min-h-[32px] lg:px-2.5"
                 >
                   <span>{chip.label}</span>
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -687,22 +731,31 @@ export function GcuiFleetTablePage({
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="gcui-focus ml-1 text-xs font-medium text-[var(--gc-primary)] hover:underline"
+                className="gcui-focus ml-1 min-h-[44px] px-2 text-xs font-medium text-[var(--gc-primary)] hover:underline lg:min-h-[32px]"
               >
                 Reset semua
               </button>
             </div>
           )}
 
-          {/* Bulk Selection Toolbar */}
+          {/* Sticky Bulk Selection Toolbar */}
           {selectedIds.length > 0 && (
-            <div className="gcui-no-print flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-4 py-2 text-xs text-[var(--gc-info)]">
-              <span className="font-medium">{selectedIds.length} unit dipilih</span>
+            <div className="gcui-no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-4 py-2 text-xs text-[var(--gc-info)] shadow-sm">
+              <div className="flex items-center gap-3">
+                <span className="font-medium">{selectedIds.length} unit dipilih</span>
+                <button
+                  type="button"
+                  onClick={() => setRowSelection({})}
+                  className="gcui-focus min-h-[44px] px-1.5 text-xs font-medium underline hover:opacity-80 lg:min-h-[32px]"
+                >
+                  Batal Pilih
+                </button>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => handleExportExcel(selectedIds)}
-                  className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
+                  className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[36px]"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Ekspor Terpilih</span>
@@ -714,7 +767,7 @@ export function GcuiFleetTablePage({
                     toast.success(`Instruksi pemanasan dikirim untuk ${selectedIds.length} unit`);
                     setRowSelection({});
                   }}
-                  className="gcui-focus gcui-btn-primary inline-flex min-h-[36px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
+                  className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[36px]"
                 >
                   <Flame className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Pemanasan Massal</span>
@@ -723,7 +776,7 @@ export function GcuiFleetTablePage({
             </div>
           )}
 
-          {/* Data Table */}
+          {/* Data Table (Desktop/Tablet) or Responsive Card List (Mobile < 768px) */}
           {table.getRowModel().rows.length === 0 ? (
             <div className="p-6">
               <GcuiEmptyState
@@ -740,8 +793,155 @@ export function GcuiFleetTablePage({
                 }
               />
             </div>
+          ) : isCompact ? (
+            <ul
+              aria-label="Daftar inventaris armada"
+              className="divide-y divide-[var(--gc-border)]"
+            >
+              {table.getRowModel().rows.map((row) => {
+                const u = row.original;
+                const critV = configs[u.unit_id]?.crit_v ?? 11.8;
+                const cat = classifyUnitHealthCategory(u, critV);
+                const tone: GcuiTone =
+                  cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warning" : "success";
+                const healthLabel =
+                  cat === "CRITICAL" ? "Kritis Aki" : cat === "WARNING" ? "Perhatian" : "Sehat";
+                const hist =
+                  history[u.unit_id] && history[u.unit_id]!.length >= 2
+                    ? history[u.unit_id]!
+                    : voltageHistory(u.telemetry.v_bat, u.telemetry.engine_on);
+                const pred = computeBatteryPrediction(
+                  hist,
+                  u.telemetry.v_bat,
+                  critV,
+                  u.telemetry.engine_on,
+                  u.telemetry.rtc_temp_c,
+                );
+                const conn = getUnitConnectionState(u, dataSource === "LIVE_API");
+                const rssiInfo = formatGcuiRssi(u.telemetry.rssi, conn.isOnline);
+                const checked = row.getIsSelected();
+
+                return (
+                  <li
+                    key={u.unit_id}
+                    className={cn("space-y-3 p-4", checked && "bg-[var(--gc-active-bg)]/40")}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-start gap-2">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={checked}
+                          aria-label={`Pilih ${u.unit_id}`}
+                          onClick={() => row.toggleSelected(!checked)}
+                          className="gcui-focus -ml-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px]"
+                        >
+                          <span
+                            className={cn(
+                              "flex h-5 w-5 items-center justify-center rounded-[4px] border",
+                              checked
+                                ? "border-[var(--gc-primary)] bg-[var(--gc-primary)] text-white"
+                                : "border-[var(--gc-control-border)] bg-[var(--gc-surface)]",
+                            )}
+                          >
+                            {checked && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                          </span>
+                        </button>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-[var(--gc-ink)]">
+                            {u.model} {u.trim}
+                          </p>
+                          <p className="gcui-mono text-xs text-[var(--gc-ink-muted)]">
+                            {u.unit_id} · Bay {u.bay}
+                          </p>
+                        </div>
+                      </div>
+                      <GcuiStatusPill
+                        label={healthLabel}
+                        tone={tone}
+                        icon={cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warn" : "check"}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3 text-xs">
+                      <div className="space-y-1">
+                        <span className="text-[var(--gc-ink-muted)]">Tegangan Aki</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={cn(
+                              "gcui-mono text-sm font-medium",
+                              u.telemetry.v_bat < critV
+                                ? "text-[var(--gc-danger)]"
+                                : "text-[var(--gc-ink)]",
+                            )}
+                          >
+                            {u.telemetry.v_bat.toFixed(2)} V
+                          </span>
+                          <GcuiInlineSparkline
+                            series={hist}
+                            critV={critV}
+                            tone={tone}
+                            width={56}
+                            height={20}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[var(--gc-ink-muted)]">SOC 25°C</span>
+                          <span className="gcui-mono font-medium text-[var(--gc-ink)]">
+                            {pred.tempCompensatedSocPct}%
+                          </span>
+                        </div>
+                        <GcuiProgressBar
+                          value={pred.tempCompensatedSocPct}
+                          tone={tone}
+                          label={`SOC ${u.unit_id}`}
+                        />
+                        <p className="truncate text-[var(--gc-ink-muted)]">
+                          {formatGcuiPredictionStatus(pred.statusText)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--gc-ink-muted)]">
+                      <span className="gcui-mono">
+                        {conn.badgeText} · {rssiInfo.value} · {resolveZoneKey(u)}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onInspectUnit(u.unit_id)}
+                        className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center justify-center rounded-[4px] px-3 text-xs font-medium"
+                      >
+                        Inspeksi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          dispatchWarmup(u.unit_id);
+                          toast.success(`Instruksi pemanasan dikirim untuk ${u.unit_id}`);
+                        }}
+                        className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+                      >
+                        <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Pemanasan</span>
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            <div className="overflow-x-auto">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Tabel inventaris armada"
+              className="gcui-table-region overflow-x-auto"
+            >
               <table className="w-full border-collapse text-left text-xs">
                 <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-secondary)]">
                   {table.getHeaderGroups().map((headerGroup) => (

@@ -14,6 +14,7 @@ import {
   GcuiPageHeader,
   GcuiStatusPill,
 } from "./GcuiPrimitives";
+import { useGcuiIsCompact } from "./use-gcui-media";
 import { cn } from "@/lib/utils";
 
 type PresenceTab = "trips" | "logs";
@@ -32,6 +33,7 @@ export function GcuiPresencePage() {
   const [activeTab, setActiveTab] = useState<PresenceTab>("trips");
   const [logQuery, setLogQuery] = useState("");
   const [logSeverity, setLogSeverity] = useState<AuditSeverity | "ALL">("ALL");
+  const isCompact = useGcuiIsCompact();
 
   const guardEval = useMemo(
     () => evaluateMassDisconnectGuard(units, dataSource === "LIVE_API", massDisconnectGuard),
@@ -102,7 +104,7 @@ export function GcuiPresencePage() {
         <div
           role="tablist"
           aria-label="Bagian kehadiran dan log audit"
-          className="flex border-b border-[var(--gc-border)]"
+          className="gcui-tablist flex overflow-x-auto border-b border-[var(--gc-border)]"
         >
           {(
             [
@@ -117,12 +119,15 @@ export function GcuiPresencePage() {
                 role="tab"
                 type="button"
                 aria-selected={isActive}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={(e) => {
+                  setActiveTab(tab.id);
+                  e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+                }}
                 className={cn(
-                  "gcui-focus border-b-2 px-4 py-3 text-xs font-medium transition-colors",
+                  "gcui-focus gcui-tab-item shrink-0 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
                   isActive
-                    ? "border-[var(--gc-primary)] text-[var(--gc-primary)]"
-                    : "border-transparent text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
+                    ? "text-[var(--gc-primary)]"
+                    : "text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
                 )}
               >
                 {tab.label}
@@ -145,8 +150,70 @@ export function GcuiPresencePage() {
                   description="Semua unit kendaraan masih terdeteksi berada di area parkiran gudang"
                 />
               </div>
+            ) : isCompact ? (
+              <ul
+                aria-label="Daftar riwayat keluar-masuk gerbang"
+                className="divide-y divide-[var(--gc-border)]"
+              >
+                {tripRows.map((row) => (
+                  <li key={row.id} className="space-y-2.5 p-4 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="gcui-mono text-sm font-medium text-[var(--gc-ink)]">
+                          {row.unit_id}
+                        </p>
+                        <p className="gcui-mono text-[var(--gc-ink-secondary)]">
+                          {row.zoneRoute} · {row.debounceText}
+                        </p>
+                      </div>
+                      {row.isStillAway ? (
+                        <GcuiStatusPill label="Masih di luar" tone="warning" />
+                      ) : (
+                        <span className="gcui-mono font-medium text-[var(--gc-ink)]">
+                          {formatGcuiDuration(row.durationLabel)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-2.5">
+                      <div>
+                        <span className="text-[var(--gc-ink-muted)]">Keluar</span>
+                        <p className="gcui-mono font-medium text-[var(--gc-ink)]">{row.exitTime}</p>
+                      </div>
+                      <div>
+                        <span className="text-[var(--gc-ink-muted)]">Kembali</span>
+                        <p className="gcui-mono font-medium text-[var(--gc-ink)]">
+                          {row.returnTime ?? "--"}
+                        </p>
+                      </div>
+                    </div>
+                    <select
+                      aria-label={`Tag operasional untuk perjalanan ${row.id}`}
+                      value={row.tag ?? ""}
+                      onChange={(e) => {
+                        const next = e.target.value as OperationalTag;
+                        if (!next) return;
+                        tagMovement(row.id, next, row.pairedId ?? undefined);
+                        toast.success(`Tag "${next}" disimpan untuk ${row.unit_id}`);
+                      }}
+                      className="gcui-focus gcui-control h-11 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)]"
+                    >
+                      <option value="">Pilih kategori aktivitas...</option>
+                      {OPERATIONAL_TAGS.map((tag) => (
+                        <option key={tag} value={tag}>
+                          {tag}
+                        </option>
+                      ))}
+                    </select>
+                  </li>
+                ))}
+              </ul>
             ) : (
-              <div className="overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Tabel riwayat gerbang"
+                className="gcui-table-region overflow-x-auto"
+              >
                 <table className="w-full border-collapse text-left text-xs">
                   <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-secondary)]">
                     <tr>
@@ -263,8 +330,41 @@ export function GcuiPresencePage() {
                   description="Coba ubah kata kunci pencarian atau pilih tingkat keparahan ALL"
                 />
               </div>
+            ) : isCompact ? (
+              <ul
+                aria-label="Daftar log audit sistem"
+                className="divide-y divide-[var(--gc-border)]"
+              >
+                {filteredLogs.slice(0, 60).map((log) => (
+                  <li key={log.id} className="space-y-1.5 p-4 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <GcuiStatusPill
+                        label={log.severity}
+                        tone={
+                          log.severity === "CRITICAL"
+                            ? "danger"
+                            : log.severity === "WARN"
+                              ? "warning"
+                              : "info"
+                        }
+                        icon="none"
+                      />
+                      <span className="gcui-mono text-[var(--gc-ink-muted)]">{log.created_at}</span>
+                    </div>
+                    <p className="gcui-mono font-medium text-[var(--gc-ink)]">
+                      {log.unit_id} · {log.event_type}
+                    </p>
+                    <p className="text-[var(--gc-ink-secondary)]">{log.message}</p>
+                  </li>
+                ))}
+              </ul>
             ) : (
-              <div className="overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Tabel log audit sistem"
+                className="gcui-table-region overflow-x-auto"
+              >
                 <table className="w-full border-collapse text-left text-xs">
                   <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-secondary)]">
                     <tr>

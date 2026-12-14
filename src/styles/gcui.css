@@ -261,6 +261,49 @@
   background: transparent;
 }
 
+.gcui-tablist {
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.gcui-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.gcui-tab-item {
+  scroll-snap-align: start;
+  position: relative;
+  min-height: 44px;
+}
+@media (min-width: 1024px) {
+  .gcui-tab-item {
+    min-height: 40px;
+  }
+}
+.gcui-tab-item[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 2px solid var(--gc-primary);
+}
+
+.gcui-table-region thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes gcuiTopoFlow {
+    to {
+      stroke-dashoffset: -24;
+    }
+  }
+  .gcui-topo-flow {
+    stroke-dasharray: 6 6;
+    animation: gcuiTopoFlow 1.6s linear infinite;
+  }
+}
+
 @media print {
   .gcui-root {
     background-color: #ffffff !important;

@@ -14,7 +14,6 @@ import {
 import { toast } from "sonner";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { ALT_VERIFY_V, getUnitConnectionState, voltageHistory } from "@/data/mockTelemetry";
-import { VehicleTopologyMap } from "@/components/hmi/VehicleTopologyMap";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import {
   formatSleepInterval,
@@ -30,7 +29,14 @@ import {
   type GcuiTimeRange,
 } from "./gcui-formatters";
 import type { GcuiViewId } from "./gcui-types";
-import { GcuiCard, GcuiPageHeader, GcuiStatusPill, type GcuiTone } from "./GcuiPrimitives";
+import {
+  GcuiCard,
+  GcuiInfoTip,
+  GcuiPageHeader,
+  GcuiStatusPill,
+  type GcuiTone,
+} from "./GcuiPrimitives";
+import { GcuiTopologyDiagram } from "./GcuiTopologyDiagram";
 import { cn } from "@/lib/utils";
 
 interface GcuiMonitoringPageProps {
@@ -194,7 +200,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
       <div
         role="tablist"
         aria-label="Tampilan detail monitoring"
-        className="gcui-no-print flex border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6 overflow-x-auto"
+        className="gcui-no-print gcui-tablist flex overflow-x-auto border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6"
       >
         {(
           [
@@ -210,12 +216,15 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
               role="tab"
               type="button"
               aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={(e) => {
+                setActiveTab(tab.id);
+                e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+              }}
               className={cn(
-                "gcui-focus relative shrink-0 border-b-2 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
+                "gcui-focus gcui-tab-item shrink-0 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
                 isActive
-                  ? "border-[var(--gc-primary)] text-[var(--gc-primary)]"
-                  : "border-transparent text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
+                  ? "text-[var(--gc-primary)]"
+                  : "text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
               )}
             >
               {tab.label}
@@ -238,7 +247,13 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                 </p>
               </div>
               <div className="gcui-card p-3.5">
-                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">ADC Raw GPIO34</p>
+                <div className="flex items-center justify-between gap-1">
+                  <p className="text-xs font-medium text-[var(--gc-ink-muted)]">ADC Raw GPIO34</p>
+                  <GcuiInfoTip
+                    label="Info ADC Raw GPIO34"
+                    description="Pembacaan mentah milivolt dari pin ADC GPIO34 sebelum dikalikan faktor kalibrasi slope (m) dan offset (c)."
+                  />
+                </div>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
                   {t.adc_raw_mv} mV
                 </p>
@@ -247,7 +262,13 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                 </p>
               </div>
               <div className="gcui-card p-3.5">
-                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Suhu RTC DS3231</p>
+                <div className="flex items-center justify-between gap-1">
+                  <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Suhu RTC DS3231</p>
+                  <GcuiInfoTip
+                    label="Info Suhu RTC DS3231"
+                    description="Suhu ruang mesin/kabin dari sensor DS3231SN untuk mengompensasi ambang tegangan aki terhadap suhu standar 25°C."
+                  />
+                </div>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
                   {t.rtc_temp_c.toFixed(1)} °C
                 </p>
@@ -339,7 +360,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
             >
               <div className="h-[320px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={series} margin={{ top: 12, right: 16, left: 0, bottom: 0 }}>
+                  <AreaChart data={series} margin={{ top: 12, right: 24, left: 0, bottom: 0 }}>
                     <CartesianGrid
                       stroke="var(--chart-grid)"
                       strokeDasharray="3 3"
@@ -347,6 +368,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                     />
                     <XAxis
                       dataKey="t"
+                      padding={{ left: 6, right: 14 }}
                       tick={{ fontSize: 12, fill: "var(--gc-ink-muted)" }}
                       axisLine={{ stroke: "var(--gc-border)" }}
                       tickLine={false}
@@ -448,13 +470,12 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                 </span>
               }
             >
-              <VehicleTopologyMap
+              <GcuiTopologyDiagram
                 unit={selected}
                 activeNode={activeNode}
                 onSelectNode={setActiveNode}
                 config={cfg}
                 isLiveApi={dataSource === "LIVE_API"}
-                className="min-h-[340px]"
               />
             </GcuiCard>
 

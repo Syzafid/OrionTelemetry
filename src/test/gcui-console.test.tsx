@@ -3,11 +3,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import { TelemetryProvider } from "@/context/TelemetryContext";
 import {
+  buildSparklinePath,
   computeVoltageChartDomain,
+  describeDtcCode,
   filterSeriesByTimeRange,
   formatGcuiDuration,
   formatGcuiPredictionStatus,
   formatGcuiRssi,
+  formatGcuiStatusLabel,
   formatSyncRelativeLabel,
 } from "@/components/gcui/gcui-formatters";
 import { GcuiShell } from "@/components/gcui/GcuiShell";
@@ -99,6 +102,7 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     expect(
       await screen.findByText("Tautan Langsung Unit", {}, { timeout: 5000 }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Aktivitas Unit Terbaru")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Close/i }));
 
     fireEvent.click(screen.getByRole("button", { name: /Konfigurasi & Kalibrasi/i }));
@@ -127,6 +131,7 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Topologi Kelistrikan" }));
     expect(screen.getByText("Status 6 Subsistem Kelistrikan")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wi-Fi RF" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Antrean Pemanasan/i }));
     expect(
@@ -137,10 +142,16 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     expect(
       await screen.findByRole("heading", { name: "Diagnostik OBD-II" }, { timeout: 10000 }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Mesin & Pembakaran")).toBeInTheDocument();
+    expect(screen.getByText("Beban, Throttle & Bahan Bakar")).toBeInTheDocument();
+    expect(screen.getByText("Kelistrikan ECU & Pengapian")).toBeInTheDocument();
     expect(screen.getAllByText("Mesin mati").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "+P0102" }));
     expect(screen.getByText("Gangguan Terkonfirmasi")).toBeInTheDocument();
+    expect(
+      screen.getByText("Tegangan Sinyal Sensor Aliran Udara (MAF) Terlalu Rendah"),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Kehadiran & Log/i }));
     expect(
@@ -181,6 +192,19 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
 
     expect(formatSyncRelativeLabel("13:14:00", 10000, 12000)).toBe("Baru saja");
     expect(formatSyncRelativeLabel("13:14:00", 10000, 25000)).toBe("15 dtk lalu");
+
+    expect(formatGcuiStatusLabel("Critical Battery", 11.6, 11.8, false)).toBe("Aki Kritis");
+    expect(formatGcuiStatusLabel("Low Battery", 12.1, 11.8, false)).toBe("Aki Menurun");
+    expect(formatGcuiStatusLabel("Charging", 14.1, 11.8, true)).toBe("Mengisi Daya");
+
+    const spark = buildSparklinePath([{ v: 12.6 }, { v: 12.2 }, { v: 11.9 }], 76, 24, 11.8);
+    expect(spark.polyline.split(" ")).toHaveLength(3);
+    expect(spark.trend).toBe("down");
+    expect(spark.critY).toBeGreaterThan(0);
+    expect(spark.critY).toBeLessThan(24);
+
+    expect(describeDtcCode("p0102").subsystem).toBe("Intake Udara & Sensor MAF");
+    expect(describeDtcCode("U0100").subsystem).toBe("Jaringan CAN Bus ISO 15765-4");
   });
 
   it("parses and builds shareable GCUI deep-link query parameters", () => {

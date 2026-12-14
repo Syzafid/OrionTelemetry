@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, ChevronRight, Info, Radio } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { buildSparklinePath } from "./gcui-formatters";
 import { cn } from "@/lib/utils";
 
 export type GcuiTone = "neutral" | "info" | "success" | "warning" | "danger";
@@ -316,5 +318,127 @@ export function GcuiPrintHeader({ lastSyncTime }: { lastSyncTime: string | null 
         </div>
       </div>
     </div>
+  );
+}
+
+const PROGRESS_TONE: Record<GcuiTone, string> = {
+  neutral: "bg-[var(--gc-ink-muted)]",
+  info: "bg-[var(--gc-primary)]",
+  success: "bg-[var(--gc-success)]",
+  warning: "bg-[var(--gc-warning)]",
+  danger: "bg-[var(--gc-danger)]",
+};
+
+/** Compact horizontal progress indicator aligned with Google Cloud Console resource bars. */
+export function GcuiProgressBar({
+  value,
+  max = 100,
+  tone = "info",
+  label,
+  className,
+}: {
+  value: number;
+  max?: number;
+  tone?: GcuiTone;
+  label?: string;
+  className?: string;
+}) {
+  const safeMax = Math.max(1, max);
+  const clamped = Math.min(safeMax, Math.max(0, Number.isFinite(value) ? value : 0));
+  const pct = Math.round((clamped / safeMax) * 100);
+
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={safeMax}
+      aria-valuenow={Math.round(clamped)}
+      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-[var(--gc-border)]", className)}
+    >
+      <div
+        className={cn("h-full rounded-full transition-[width] duration-300", PROGRESS_TONE[tone])}
+        style={{ width: `${pct}%` }}
+      />
+    </div>
+  );
+}
+
+const SPARK_STROKE: Record<GcuiTone, string> = {
+  neutral: "var(--gc-ink-muted)",
+  info: "var(--gc-primary)",
+  success: "var(--gc-success)",
+  warning: "var(--gc-warning)",
+  danger: "var(--gc-danger)",
+};
+
+/** Pure inline SVG sparkline with critical threshold reference dashed line. */
+export function GcuiInlineSparkline({
+  series,
+  critV,
+  tone = "info",
+  width = 76,
+  height = 24,
+}: {
+  series: ReadonlyArray<{ v: number }>;
+  critV: number;
+  tone?: GcuiTone;
+  width?: number;
+  height?: number;
+}) {
+  const geom = buildSparklinePath(series, width, height, critV);
+  const stroke = SPARK_STROKE[tone];
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      aria-hidden="true"
+      className="shrink-0 overflow-visible"
+    >
+      <line
+        x1={2}
+        y1={geom.critY}
+        x2={width - 2}
+        y2={geom.critY}
+        stroke="var(--gc-danger)"
+        strokeOpacity={0.45}
+        strokeWidth={1}
+        strokeDasharray="2 2"
+      />
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={geom.polyline}
+      />
+      <circle cx={geom.lastX} cy={geom.lastY} r={2.25} fill={stroke} />
+    </svg>
+  );
+}
+
+/** Accessible hover/focus info tooltip for compact technical labels. */
+export function GcuiInfoTip({ label, description }: { label: string; description: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          className="gcui-focus inline-flex h-5 w-5 items-center justify-center rounded-full text-[var(--gc-ink-muted)] transition-colors hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+        >
+          <Info className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent
+        side="top"
+        className="max-w-[240px] border border-[#3c4043] bg-[#202124] px-3 py-2 text-xs leading-relaxed text-white shadow-md"
+      >
+        {description}
+      </TooltipContent>
+    </Tooltip>
   );
 }

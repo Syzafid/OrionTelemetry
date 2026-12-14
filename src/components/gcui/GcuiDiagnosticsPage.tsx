@@ -2,11 +2,13 @@ import { AlertCircle, CheckCircle2, Info, ShieldCheck } from "lucide-react";
 import { useTelemetry } from "@/context/TelemetryContext";
 import type { SimState } from "@/data/mockTelemetry";
 import { formatRunTimeCompact } from "@/lib/obd-diagnostics";
+import { describeDtcCode } from "./gcui-formatters";
 import {
   GcuiCard,
   GcuiEmptyState,
   GcuiNoticeBanner,
   GcuiPageHeader,
+  GcuiProgressBar,
   GcuiStatusPill,
 } from "./GcuiPrimitives";
 
@@ -19,66 +21,99 @@ export function GcuiDiagnosticsPage() {
   const isMirage = selected.model.toUpperCase().includes("MIRAGE");
   const engineOff = !t.engine_on;
 
-  const metrics = [
+  const metricGroups: ReadonlyArray<{
+    title: string;
+    items: ReadonlyArray<{
+      label: string;
+      value: string;
+      unit: string;
+      pct?: number | undefined;
+      tone?: "info" | "warning" | "success" | undefined;
+    }>;
+  }> = [
     {
-      label: "Putaran Mesin (RPM)",
-      value: engineOff ? "--" : `${t.rpm}`,
-      unit: engineOff ? "Mesin mati" : "rpm",
+      title: "Mesin & Pembakaran",
+      items: [
+        {
+          label: "Putaran Mesin (RPM)",
+          value: engineOff ? "--" : `${t.rpm}`,
+          unit: engineOff ? "Mesin mati" : "rpm",
+        },
+        {
+          label: "Suhu Coolant",
+          value: engineOff ? "--" : `${t.temp_c}`,
+          unit: engineOff ? "Mesin mati" : "°C",
+        },
+        {
+          label: "Tekanan Intake (MAP)",
+          value: engineOff ? "--" : `${t.map_kpa ?? 0}`,
+          unit: engineOff ? "Mesin mati" : "kPa",
+        },
+        {
+          label: "Suhu Udara Masuk (IAT)",
+          value: engineOff ? "--" : `${t.iat_c ?? 0}`,
+          unit: engineOff ? "Mesin mati" : "°C",
+        },
+      ],
     },
     {
-      label: "Suhu Coolant",
-      value: engineOff ? "--" : `${t.temp_c}`,
-      unit: engineOff ? "Mesin mati" : "°C",
+      title: "Beban, Throttle & Bahan Bakar",
+      items: [
+        {
+          label: "Beban Mesin",
+          value: engineOff ? "--" : `${(t.load_pct ?? 0).toFixed(1)}`,
+          unit: engineOff ? "Mesin mati" : "%",
+          pct: engineOff ? undefined : (t.load_pct ?? 0),
+          tone: (t.load_pct ?? 0) > 80 ? "warning" : "info",
+        },
+        {
+          label: "Posisi Throttle (TPS)",
+          value: engineOff ? "--" : `${(t.tps_pct ?? 0).toFixed(1)}`,
+          unit: engineOff ? "Mesin mati" : "%",
+          pct: engineOff ? undefined : (t.tps_pct ?? 0),
+          tone: "info",
+        },
+        {
+          label: "Level Tangki BBM",
+          value: engineOff && (t.fuel_pct ?? 0) === 0 ? "--" : `${(t.fuel_pct ?? 0).toFixed(1)}`,
+          unit: engineOff && (t.fuel_pct ?? 0) === 0 ? "Mesin mati" : "%",
+          pct:
+            engineOff && (t.fuel_pct ?? 0) === 0
+              ? undefined
+              : Math.min(100, Math.max(0, t.fuel_pct ?? 0)),
+          tone: (t.fuel_pct ?? 0) < 20 ? "warning" : "success",
+        },
+        {
+          label: "Laju BBM (Estimasi)",
+          value: engineOff ? "--" : `${(t.fuel_rate_lh ?? 0).toFixed(2)}`,
+          unit: engineOff ? "Mesin mati" : "L/jam",
+        },
+      ],
     },
     {
-      label: "Tekanan Intake (MAP)",
-      value: engineOff ? "--" : `${t.map_kpa ?? 0}`,
-      unit: engineOff ? "Mesin mati" : "kPa",
-    },
-    {
-      label: "Suhu Udara Masuk (IAT)",
-      value: engineOff ? "--" : `${t.iat_c ?? 0}`,
-      unit: engineOff ? "Mesin mati" : "°C",
-    },
-    {
-      label: "Beban Mesin",
-      value: engineOff ? "--" : `${(t.load_pct ?? 0).toFixed(1)}`,
-      unit: engineOff ? "Mesin mati" : "%",
-    },
-    {
-      label: "Posisi Throttle (TPS)",
-      value: engineOff ? "--" : `${(t.tps_pct ?? 0).toFixed(1)}`,
-      unit: engineOff ? "Mesin mati" : "%",
-    },
-    {
-      label: "Kecepatan Kendaraan",
-      value: engineOff ? "--" : `${t.speed_kmh ?? 0}`,
-      unit: engineOff ? "Mesin mati" : "km/jam",
-    },
-    {
-      label: "Laju BBM (Estimasi)",
-      value: engineOff ? "--" : `${(t.fuel_rate_lh ?? 0).toFixed(2)}`,
-      unit: engineOff ? "Mesin mati" : "L/jam",
-    },
-    {
-      label: "Level Tangki BBM",
-      value: engineOff && (t.fuel_pct ?? 0) === 0 ? "--" : `${(t.fuel_pct ?? 0).toFixed(1)}`,
-      unit: engineOff && (t.fuel_pct ?? 0) === 0 ? "Mesin mati" : "%",
-    },
-    {
-      label: "Tegangan ECU (PID 42)",
-      value: engineOff ? "--" : `${(t.ecu_v ?? 0).toFixed(2)}`,
-      unit: engineOff ? "Mesin mati" : "V",
-    },
-    {
-      label: "Sudut Pengapian",
-      value: engineOff ? "--" : `${(t.ign_deg ?? 0).toFixed(1)}`,
-      unit: engineOff ? "Mesin mati" : "°",
-    },
-    {
-      label: "Durasi Mesin Hidup",
-      value: engineOff ? "--" : formatRunTimeCompact(t.run_time_s ?? 0),
-      unit: engineOff ? "Mesin mati" : "",
+      title: "Kelistrikan ECU & Pengapian",
+      items: [
+        {
+          label: "Tegangan ECU (PID 42)",
+          value: engineOff ? "--" : `${(t.ecu_v ?? 0).toFixed(2)}`,
+          unit: engineOff ? "Mesin mati" : "V",
+        },
+        {
+          label: "Sudut Pengapian",
+          value: engineOff ? "--" : `${(t.ign_deg ?? 0).toFixed(1)}`,
+          unit: engineOff ? "Mesin mati" : "°",
+        },
+        {
+          label: "Kecepatan Kendaraan",
+          value: engineOff ? "--" : `${t.speed_kmh ?? 0}`,
+          unit: engineOff ? "Mesin mati" : "km/jam",
+        },
+        {
+          label: "Durasi Mesin Hidup",
+          value: engineOff ? "--" : formatRunTimeCompact(t.run_time_s ?? 0),
+          unit: engineOff ? "Mesin mati" : "",
+        },
+      ],
     },
   ];
 
@@ -152,68 +187,89 @@ export function GcuiDiagnosticsPage() {
           />
         </div>
 
-        {/* 12 Parameter Grid */}
+        {/* 3 Grouped Parameter Sub-Sections */}
         <GcuiCard
           title="Parameter Mesin Real-Time (OBD-II Mode 01)"
           subtitle={`${selected.model} ${selected.trim} · VIN ${selected.vin}`}
         >
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {metrics.map((m) => (
-              <div
-                key={m.label}
-                className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3"
-              >
-                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">{m.label}</p>
-                <p className="mt-1.5 flex items-baseline gap-1.5">
-                  <span className="gcui-mono text-lg font-medium text-[var(--gc-ink)]">
-                    {m.value}
-                  </span>
-                  {m.unit && <span className="text-xs text-[var(--gc-ink-muted)]">{m.unit}</span>}
-                </p>
+          <div className="space-y-5">
+            {metricGroups.map((grp) => (
+              <div key={grp.title} className="space-y-2.5">
+                <h3 className="text-xs font-medium text-[var(--gc-ink-secondary)]">{grp.title}</h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {grp.items.map((m) => (
+                    <div
+                      key={m.label}
+                      className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3 space-y-1.5"
+                    >
+                      <p className="text-xs font-medium text-[var(--gc-ink-muted)]">{m.label}</p>
+                      <p className="flex items-baseline gap-1.5">
+                        <span className="gcui-mono text-lg font-medium text-[var(--gc-ink)]">
+                          {m.value}
+                        </span>
+                        {m.unit && (
+                          <span className="text-xs text-[var(--gc-ink-muted)]">{m.unit}</span>
+                        )}
+                      </p>
+                      {typeof m.pct === "number" && (
+                        <GcuiProgressBar value={m.pct} tone={m.tone ?? "info"} label={m.label} />
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
         </GcuiCard>
 
-        {/* DTC Table */}
+        {/* DTC Table with Localized Descriptor */}
         <GcuiCard
           title="Kode Gangguan Diagnostik (DTC Mode 03)"
           subtitle="Pemeriksaan read-only tanpa menghapus riwayat ECU secara paksa"
+          noPadding
         >
           {dtcCodes.length === 0 ? (
-            <GcuiEmptyState
-              icon={<ShieldCheck className="h-7 w-7 text-[var(--gc-success)]" />}
-              title="Tidak ada kode gangguan DTC aktif"
-              description="ECU melaporkan nol kesalahan mesin pada pembacaan OBD-II terakhir"
-            />
+            <div className="p-6">
+              <GcuiEmptyState
+                icon={<ShieldCheck className="h-7 w-7 text-[var(--gc-success)]" />}
+                title="Tidak ada kode gangguan DTC aktif"
+                description="ECU melaporkan nol kesalahan mesin pada pembacaan OBD-II terakhir"
+              />
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-muted)]">
                   <tr>
                     <th className="px-4 py-2.5">Kode DTC</th>
+                    <th className="px-4 py-2.5">Subsistem & Keterangan</th>
                     <th className="px-4 py-2.5">Status</th>
                     <th className="px-4 py-2.5">Tindakan Disarankan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--gc-border)]">
-                  {dtcCodes.map((code) => (
-                    <tr key={code}>
-                      <td className="px-4 py-2.5 gcui-mono font-medium text-[var(--gc-danger)]">
-                        {code}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <GcuiStatusPill
-                          label="Gangguan Terkonfirmasi"
-                          tone="danger"
-                          icon="danger"
-                        />
-                      </td>
-                      <td className="px-4 py-2.5 text-[var(--gc-ink-secondary)]">
-                        Lakukan pemeriksaan kelistrikan sensor terkait oleh teknisi servis resmi
-                      </td>
-                    </tr>
-                  ))}
+                  {dtcCodes.map((code) => {
+                    const desc = describeDtcCode(code);
+                    return (
+                      <tr key={code}>
+                        <td className="px-4 py-3 gcui-mono font-medium text-[var(--gc-danger)] whitespace-nowrap">
+                          {desc.code}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-[var(--gc-ink)]">{desc.title}</p>
+                          <p className="text-xs text-[var(--gc-ink-muted)]">{desc.subsystem}</p>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <GcuiStatusPill
+                            label="Gangguan Terkonfirmasi"
+                            tone="danger"
+                            icon="danger"
+                          />
+                        </td>
+                        <td className="px-4 py-3 text-[var(--gc-ink-secondary)]">{desc.action}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

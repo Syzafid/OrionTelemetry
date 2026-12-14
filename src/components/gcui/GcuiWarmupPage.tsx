@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, Flame } from "lucide-react";
 import { toast } from "sonner";
 import { useTelemetry } from "@/context/TelemetryContext";
-import { voltageHistory } from "@/data/mockTelemetry";
+import { ALT_VERIFY_V, voltageHistory } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
 import { formatGcuiPredictionStatus } from "./gcui-formatters";
@@ -11,8 +11,11 @@ import {
   GcuiEmptyState,
   GcuiKpiCard,
   GcuiPageHeader,
+  GcuiProgressBar,
   GcuiStatusPill,
 } from "./GcuiPrimitives";
+import { useGcuiIsCompact } from "./use-gcui-media";
+import { cn } from "@/lib/utils";
 
 interface GcuiWarmupPageProps {
   onInspectUnit: (unitId: string) => void;
@@ -23,6 +26,7 @@ type WarmupFilter = "ALL" | "URGENT" | "ACTIVE";
 export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
   const { units, configs, history, dispatchWarmup } = useTelemetry();
   const [filter, setFilter] = useState<WarmupFilter>("ALL");
+  const isCompact = useGcuiIsCompact();
 
   const rows = useMemo(() => {
     return units
@@ -161,18 +165,137 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                 description="Pilih filter Semua Unit untuk melihat seluruh armada di gudang"
               />
             </div>
+          ) : isCompact ? (
+            <ul
+              aria-label="Daftar antrean pemanasan"
+              className="divide-y divide-[var(--gc-border)]"
+            >
+              {visibleRows.map(({ unit, pred, category }) => {
+                const isWarming = unit.telemetry.engine_on || unit.state === "WARMUP";
+                const pillTone =
+                  category === "CRITICAL"
+                    ? "danger"
+                    : category === "WARNING"
+                      ? "warning"
+                      : isWarming
+                        ? "info"
+                        : "success";
+                const pillLabel =
+                  category === "CRITICAL"
+                    ? "Segera"
+                    : category === "WARNING"
+                      ? "Perlu Pantau"
+                      : isWarming
+                        ? "Mengisi"
+                        : "Stabil";
+                const altPct = Math.min(
+                  100,
+                  Math.max(
+                    0,
+                    Math.round(((unit.telemetry.v_bat - 11.8) / (ALT_VERIFY_V - 11.8)) * 100),
+                  ),
+                );
+
+                return (
+                  <li key={unit.unit_id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onInspectUnit(unit.unit_id)}
+                        className="gcui-focus min-h-[44px] min-w-0 flex-1 text-left"
+                      >
+                        <p className="truncate text-sm font-medium text-[var(--gc-primary)]">
+                          {unit.bay} · {unit.model} {unit.trim}
+                        </p>
+                        <p className="gcui-mono text-xs text-[var(--gc-ink-muted)]">
+                          {unit.unit_id}
+                        </p>
+                      </button>
+                      <GcuiStatusPill label={pillLabel} tone={pillTone} />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3 text-xs">
+                      <div className="space-y-1">
+                        <span className="text-[var(--gc-ink-muted)]">Voltase & Target</span>
+                        <p className="gcui-mono text-sm font-medium text-[var(--gc-ink)]">
+                          {unit.telemetry.v_bat.toFixed(2)} V
+                        </p>
+                        {isWarming ? (
+                          <GcuiProgressBar
+                            value={altPct}
+                            tone="info"
+                            label={`Target pengisian ${unit.unit_id}`}
+                          />
+                        ) : (
+                          <p className="gcui-mono text-[var(--gc-ink-muted)]">
+                            {pred.slopeMvPerHour >= 0
+                              ? `+${pred.slopeMvPerHour} mV/jam`
+                              : `${pred.slopeMvPerHour} mV/jam`}
+                          </p>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[var(--gc-ink-muted)]">SOC 25°C</span>
+                          <span className="gcui-mono font-medium text-[var(--gc-ink)]">
+                            {pred.tempCompensatedSocPct}%
+                          </span>
+                        </div>
+                        <GcuiProgressBar
+                          value={pred.tempCompensatedSocPct}
+                          tone={pillTone}
+                          label={`SOC ${unit.unit_id}`}
+                        />
+                        <p className="truncate text-[var(--gc-ink-muted)]">
+                          {formatGcuiPredictionStatus(pred.statusText)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        dispatchWarmup(unit.unit_id);
+                        toast.success(`Instruksi pemanasan dikirim ke ${unit.unit_id}`);
+                      }}
+                      disabled={isWarming}
+                      className={cn(
+                        "gcui-focus gcui-btn-secondary inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium disabled:opacity-50",
+                      )}
+                    >
+                      {isWarming ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[var(--gc-success)]" />
+                          <span>Sedang Pemanasan (Target {ALT_VERIFY_V.toFixed(1)} V)</span>
+                        </>
+                      ) : (
+                        <>
+                          <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Kirim Pemanasan</span>
+                        </>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            <div className="overflow-x-auto">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Tabel prioritas pemanasan"
+              className="gcui-table-region overflow-x-auto"
+            >
               <table className="w-full border-collapse text-left text-xs">
                 <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-secondary)]">
                   <tr>
-                    <th className="px-4 py-2.5">Unit & Bay</th>
-                    <th className="px-4 py-2.5">Kondisi</th>
-                    <th className="px-4 py-2.5 text-right">Voltase</th>
-                    <th className="px-4 py-2.5 text-right">Laju Kuras</th>
-                    <th className="px-4 py-2.5 text-right">SOC 25°C</th>
-                    <th className="px-4 py-2.5">Estimasi / TTC</th>
-                    <th className="px-4 py-2.5 text-right">Tindakan</th>
+                    <th className="py-2.5 pl-4 pr-3">Unit & Bay</th>
+                    <th className="px-3 py-2.5">Kondisi</th>
+                    <th className="px-3 py-2.5 text-right">Voltase</th>
+                    <th className="px-3 py-2.5 text-right">Laju Kuras</th>
+                    <th className="px-3 py-2.5">SOC 25°C</th>
+                    <th className="px-3 py-2.5">Estimasi / TTC</th>
+                    <th className="py-2.5 pl-3 pr-4 text-right">Tindakan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--gc-border)]">
@@ -194,6 +317,13 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                           : isWarming
                             ? "Mengisi"
                             : "Stabil";
+                    const altPct = Math.min(
+                      100,
+                      Math.max(
+                        0,
+                        Math.round(((unit.telemetry.v_bat - 11.8) / (ALT_VERIFY_V - 11.8)) * 100),
+                      ),
+                    );
 
                     return (
                       <tr
@@ -201,7 +331,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                         onClick={() => onInspectUnit(unit.unit_id)}
                         className="cursor-pointer hover:bg-[var(--gc-hover)]"
                       >
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="py-3 pl-4 pr-3 whitespace-nowrap">
                           <span className="font-medium text-[var(--gc-primary)]">
                             {unit.bay} · {unit.model} {unit.trim}
                           </span>
@@ -209,24 +339,42 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                             {unit.unit_id}
                           </span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="px-3 py-3 whitespace-nowrap">
                           <GcuiStatusPill label={pillLabel} tone={pillTone} />
                         </td>
-                        <td className="px-4 py-3 text-right gcui-mono font-medium whitespace-nowrap">
-                          {unit.telemetry.v_bat.toFixed(2)} V
+                        <td className="px-3 py-3 text-right gcui-mono font-medium whitespace-nowrap">
+                          <div>{unit.telemetry.v_bat.toFixed(2)} V</div>
+                          {isWarming && (
+                            <div className="mt-1 ml-auto w-20">
+                              <GcuiProgressBar
+                                value={altPct}
+                                tone="info"
+                                label={`Target pengisian ${unit.unit_id}`}
+                              />
+                            </div>
+                          )}
                         </td>
-                        <td className="px-4 py-3 text-right gcui-mono text-[var(--gc-ink-secondary)] whitespace-nowrap">
+                        <td className="px-3 py-3 text-right gcui-mono text-[var(--gc-ink-secondary)] whitespace-nowrap">
                           {pred.slopeMvPerHour >= 0
                             ? `+${pred.slopeMvPerHour} mV/jam`
                             : `${pred.slopeMvPerHour} mV/jam`}
                         </td>
-                        <td className="px-4 py-3 text-right gcui-mono whitespace-nowrap">
-                          {pred.tempCompensatedSocPct}%
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <div className="w-24 space-y-1">
+                            <div className="gcui-mono text-xs font-medium text-[var(--gc-ink)]">
+                              {pred.tempCompensatedSocPct}%
+                            </div>
+                            <GcuiProgressBar
+                              value={pred.tempCompensatedSocPct}
+                              tone={pillTone}
+                              label={`SOC ${unit.unit_id}`}
+                            />
+                          </div>
                         </td>
-                        <td className="px-4 py-3 text-[var(--gc-ink-secondary)] whitespace-nowrap">
+                        <td className="px-3 py-3 text-[var(--gc-ink-secondary)] whitespace-nowrap">
                           {formatGcuiPredictionStatus(pred.statusText)}
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap">
                           <button
                             type="button"
                             onClick={(e) => {

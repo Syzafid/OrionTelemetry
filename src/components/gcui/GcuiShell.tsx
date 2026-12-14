@@ -12,6 +12,7 @@ import {
 } from "./gcui-loaders";
 import { persistGcuiTheme, readInitialGcuiTheme, type GcuiTheme } from "./gcui-theme";
 import { parseGcuiSearchParams, type GcuiViewId } from "./gcui-types";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { GcuiMobileBottomNav } from "./GcuiMobileBottomNav";
 import { GcuiNoticeBanner, GcuiPrintHeader, GcuiSkeletonPage } from "./GcuiPrimitives";
 import { GcuiRegisterUnitDialog } from "./GcuiRegisterUnitDialog";
@@ -145,115 +146,117 @@ export function GcuiShell() {
   );
 
   return (
-    <div
-      data-gcui-theme={gcuiTheme}
-      className="gcui-root flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"
-    >
-      <GcuiTopBar
-        gcuiTheme={gcuiTheme}
-        onToggleTheme={handleToggleTheme}
-        onToggleSidebar={handleToggleSidebar}
-        activeView={activeView}
-        onNavigateView={(view) => handleNavigateView(view)}
-        onSelectUnitForDrawer={handleInspectUnit}
-        searchOpen={searchOpen}
-        onSearchOpenChange={setSearchOpen}
-      />
-
-      <div className="flex min-h-0 flex-1">
-        <GcuiSidebar
+    <TooltipProvider delayDuration={200}>
+      <div
+        data-gcui-theme={gcuiTheme}
+        className="gcui-root flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"
+      >
+        <GcuiTopBar
           gcuiTheme={gcuiTheme}
+          onToggleTheme={handleToggleTheme}
+          onToggleSidebar={handleToggleSidebar}
           activeView={activeView}
-          onSelectView={(view) => handleNavigateView(view)}
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-          mobileOpen={mobileNavOpen}
-          onMobileOpenChange={setMobileNavOpen}
-          criticalCount={statusCounts.CRITICAL}
-          warmupCount={warmupCount}
-          lastSyncTime={lastSyncTime}
+          onNavigateView={(view) => handleNavigateView(view)}
+          onSelectUnitForDrawer={handleInspectUnit}
+          searchOpen={searchOpen}
+          onSearchOpenChange={setSearchOpen}
         />
 
-        <main className="min-w-0 flex-1 overflow-y-auto gcui-scroll pb-20 lg:pb-0">
-          <GcuiPrintHeader lastSyncTime={lastSyncTime} />
+        <div className="flex min-h-0 flex-1">
+          <GcuiSidebar
+            gcuiTheme={gcuiTheme}
+            activeView={activeView}
+            onSelectView={(view) => handleNavigateView(view)}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+            mobileOpen={mobileNavOpen}
+            onMobileOpenChange={setMobileNavOpen}
+            criticalCount={statusCounts.CRITICAL}
+            warmupCount={warmupCount}
+            lastSyncTime={lastSyncTime}
+          />
 
-          {dataSource === "LIVE_API" && apiStatus === "FALLBACK_ERROR" && (
-            <div className="gcui-no-print px-4 pt-4 sm:px-6">
-              <GcuiNoticeBanner
-                tone="warning"
-                title="Koneksi Live API Mengalami Gangguan"
-                message="Menampilkan snapshot terakhir yang tersimpan lokal. Coba segarkan koneksi atau beralih ke Simulator untuk uji offline."
-                action={
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={pollNow}
-                      className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
-                    >
-                      Coba Lagi
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDataSource("SIMULATOR")}
-                      className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
-                    >
-                      Pakai Simulator
-                    </button>
-                  </div>
-                }
-              />
-            </div>
-          )}
+          <main className="min-w-0 flex-1 overflow-y-auto gcui-scroll pb-20 lg:pb-0">
+            <GcuiPrintHeader lastSyncTime={lastSyncTime} />
 
-          <Suspense fallback={<GcuiSkeletonPage />}>
-            {activeView === "overview" && (
-              <GcuiOverviewPage
-                onNavigateView={handleNavigateView}
-                onInspectUnit={handleInspectUnit}
-                onOpenRegister={() => setRegisterOpen(true)}
-              />
+            {dataSource === "LIVE_API" && apiStatus === "FALLBACK_ERROR" && (
+              <div className="gcui-no-print px-4 pt-4 sm:px-6">
+                <GcuiNoticeBanner
+                  tone="warning"
+                  title="Koneksi Live API Mengalami Gangguan"
+                  message="Menampilkan snapshot terakhir yang tersimpan lokal. Coba segarkan koneksi atau beralih ke Simulator untuk uji offline."
+                  action={
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={pollNow}
+                        className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+                      >
+                        Coba Lagi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDataSource("SIMULATOR")}
+                        className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+                      >
+                        Pakai Simulator
+                      </button>
+                    </div>
+                  }
+                />
+              </div>
             )}
-            {activeView === "fleet" && (
-              <GcuiFleetTablePage
-                gcuiTheme={gcuiTheme}
-                onInspectUnit={handleInspectUnit}
-                onOpenRegister={() => setRegisterOpen(true)}
-              />
-            )}
-            {activeView === "monitoring" && (
-              <GcuiMonitoringPage onNavigateView={handleNavigateView} />
-            )}
-            {activeView === "warmup" && <GcuiWarmupPage onInspectUnit={handleInspectUnit} />}
-            {activeView === "diagnostics" && <GcuiDiagnosticsPage />}
-            {activeView === "presence" && <GcuiPresencePage />}
-            {activeView === "config" && <GcuiConfigPage />}
-          </Suspense>
-        </main>
+
+            <Suspense fallback={<GcuiSkeletonPage />}>
+              {activeView === "overview" && (
+                <GcuiOverviewPage
+                  onNavigateView={handleNavigateView}
+                  onInspectUnit={handleInspectUnit}
+                  onOpenRegister={() => setRegisterOpen(true)}
+                />
+              )}
+              {activeView === "fleet" && (
+                <GcuiFleetTablePage
+                  gcuiTheme={gcuiTheme}
+                  onInspectUnit={handleInspectUnit}
+                  onOpenRegister={() => setRegisterOpen(true)}
+                />
+              )}
+              {activeView === "monitoring" && (
+                <GcuiMonitoringPage onNavigateView={handleNavigateView} />
+              )}
+              {activeView === "warmup" && <GcuiWarmupPage onInspectUnit={handleInspectUnit} />}
+              {activeView === "diagnostics" && <GcuiDiagnosticsPage />}
+              {activeView === "presence" && <GcuiPresencePage />}
+              {activeView === "config" && <GcuiConfigPage />}
+            </Suspense>
+          </main>
+        </div>
+
+        <GcuiMobileBottomNav
+          activeView={activeView}
+          onSelectView={(view) => handleNavigateView(view)}
+          onOpenMenu={() => setMobileNavOpen(true)}
+          criticalCount={statusCounts.CRITICAL}
+          warmupCount={warmupCount}
+        />
+
+        <GcuiUnitDrawer
+          unit={drawerUnit}
+          gcuiTheme={gcuiTheme}
+          open={Boolean(drawerUnit)}
+          onOpenChange={(open) => {
+            if (!open) setDrawerUnitId(null);
+          }}
+          onNavigateView={handleNavigateView}
+        />
+
+        <GcuiRegisterUnitDialog
+          open={registerOpen}
+          onOpenChange={setRegisterOpen}
+          gcuiTheme={gcuiTheme}
+        />
       </div>
-
-      <GcuiMobileBottomNav
-        activeView={activeView}
-        onSelectView={(view) => handleNavigateView(view)}
-        onOpenMenu={() => setMobileNavOpen(true)}
-        criticalCount={statusCounts.CRITICAL}
-        warmupCount={warmupCount}
-      />
-
-      <GcuiUnitDrawer
-        unit={drawerUnit}
-        gcuiTheme={gcuiTheme}
-        open={Boolean(drawerUnit)}
-        onOpenChange={(open) => {
-          if (!open) setDrawerUnitId(null);
-        }}
-        onNavigateView={handleNavigateView}
-      />
-
-      <GcuiRegisterUnitDialog
-        open={registerOpen}
-        onOpenChange={setRegisterOpen}
-        gcuiTheme={gcuiTheme}
-      />
-    </div>
+    </TooltipProvider>
   );
 }

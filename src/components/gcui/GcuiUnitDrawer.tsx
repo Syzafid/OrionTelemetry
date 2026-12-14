@@ -29,7 +29,9 @@ import {
 } from "./gcui-formatters";
 import { buildGcuiDeepLinkUrl, type GcuiViewId } from "./gcui-types";
 import type { GcuiTheme } from "./gcui-theme";
-import { GcuiStatusPill, type GcuiTone } from "./GcuiPrimitives";
+import { GcuiProgressBar, GcuiStatusPill, type GcuiTone } from "./GcuiPrimitives";
+import { useGcuiIsCompact } from "./use-gcui-media";
+import { cn } from "@/lib/utils";
 
 interface GcuiUnitDrawerProps {
   unit: VehicleUnit | null;
@@ -46,8 +48,9 @@ export function GcuiUnitDrawer({
   onOpenChange,
   onNavigateView,
 }: GcuiUnitDrawerProps) {
-  const { configs, history, dataSource, dispatchWarmup } = useTelemetry();
+  const { configs, history, auditLogs, dataSource, dispatchWarmup } = useTelemetry();
   const [copied, setCopied] = useState(false);
+  const isCompact = useGcuiIsCompact();
 
   const cfg = unit ? configs[unit.unit_id] : undefined;
   const critV = cfg?.crit_v ?? 11.8;
@@ -60,6 +63,11 @@ export function GcuiUnitDrawer({
   }, [history, unit]);
 
   const yDomain = useMemo(() => computeVoltageChartDomain(series, critV), [series, critV]);
+
+  const unitLogs = useMemo(
+    () => (unit ? auditLogs.filter((l) => l.unit_id === unit.unit_id).slice(0, 4) : []),
+    [auditLogs, unit],
+  );
 
   if (!unit) return null;
 
@@ -91,10 +99,18 @@ export function GcuiUnitDrawer({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        side="right"
+        side={isCompact ? "bottom" : "right"}
         data-gcui-theme={gcuiTheme}
-        className="gcui-portal flex w-full flex-col border-l border-[var(--gc-border)] bg-[var(--gc-surface)] p-0 text-[var(--gc-ink)] sm:max-w-[440px]"
+        className={cn(
+          "gcui-portal flex w-full flex-col border-[var(--gc-border)] bg-[var(--gc-surface)] p-0 text-[var(--gc-ink)]",
+          isCompact ? "max-h-[88dvh] rounded-t-[16px] border-t" : "border-l sm:max-w-[440px]",
+        )}
       >
+        {isCompact && (
+          <div aria-hidden="true" className="flex justify-center pt-2.5 pb-1">
+            <span className="h-1 w-10 rounded-full bg-[var(--gc-border-strong)]" />
+          </div>
+        )}
         <SheetHeader className="border-b border-[var(--gc-border)] px-5 py-4 text-left">
           <div className="flex flex-wrap items-center gap-2 pr-8">
             <GcuiStatusPill
@@ -129,12 +145,17 @@ export function GcuiUnitDrawer({
               </p>
             </div>
 
-            <div className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3">
+            <div className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3 space-y-1.5">
               <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Prediksi & SOC 25°C</p>
-              <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
+              <p className="gcui-mono text-xl font-medium text-[var(--gc-ink)]">
                 {pred.tempCompensatedSocPct}%
               </p>
-              <p className="mt-0.5 truncate text-xs text-[var(--gc-ink-muted)]">
+              <GcuiProgressBar
+                value={pred.tempCompensatedSocPct}
+                tone={healthTone}
+                label={`SOC ${unit.unit_id}`}
+              />
+              <p className="truncate text-xs text-[var(--gc-ink-muted)]">
                 {formatGcuiPredictionStatus(pred.statusText)}
               </p>
             </div>
@@ -170,9 +191,10 @@ export function GcuiUnitDrawer({
             </div>
             <div className="h-[140px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={series} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                <AreaChart data={series} margin={{ top: 6, right: 18, left: 0, bottom: 0 }}>
                   <XAxis
                     dataKey="t"
+                    padding={{ left: 4, right: 10 }}
                     tick={{ fontSize: 11, fill: "var(--gc-ink-muted)" }}
                     axisLine={false}
                     tickLine={false}
@@ -230,6 +252,30 @@ export function GcuiUnitDrawer({
                 <span>{copied ? "Tersalin" : "Salin Tautan"}</span>
               </button>
             </div>
+          </div>
+
+          {/* Recent Unit Audit Activity */}
+          <div className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 space-y-2">
+            <p className="text-xs font-medium text-[var(--gc-ink)]">Aktivitas Unit Terbaru</p>
+            {unitLogs.length === 0 ? (
+              <p className="text-xs text-[var(--gc-ink-muted)]">
+                Belum ada catatan aktivitas khusus untuk unit ini
+              </p>
+            ) : (
+              <ul className="divide-y divide-[var(--gc-border)]">
+                {unitLogs.map((log) => (
+                  <li key={log.id} className="py-2 first:pt-0 last:pb-0 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[var(--gc-ink)]">{log.event_type}</span>
+                      <span className="gcui-mono text-[var(--gc-ink-muted)]">{log.created_at}</span>
+                    </div>
+                    <p className="mt-0.5 text-[var(--gc-ink-secondary)] line-clamp-2">
+                      {log.message}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
 
