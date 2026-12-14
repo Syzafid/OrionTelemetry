@@ -186,7 +186,7 @@ export function GcuiConfigPage() {
       <div
         role="tablist"
         aria-label="Kategori pengaturan konsol"
-        className="gcui-no-print flex border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6 overflow-x-auto"
+        className="gcui-no-print gcui-tablist flex overflow-x-auto border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6"
       >
         {(
           [
@@ -202,12 +202,15 @@ export function GcuiConfigPage() {
               role="tab"
               type="button"
               aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={(e) => {
+                setActiveTab(tab.id);
+                e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+              }}
               className={cn(
-                "gcui-focus shrink-0 border-b-2 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
+                "gcui-focus gcui-tab-item shrink-0 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
                 isActive
-                  ? "border-[var(--gc-primary)] text-[var(--gc-primary)]"
-                  : "border-transparent text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
+                  ? "text-[var(--gc-primary)]"
+                  : "text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
               )}
             >
               {tab.label}
@@ -458,51 +461,108 @@ export function GcuiConfigPage() {
               </div>
             </GcuiCard>
 
-            <GcuiCard
-              title="Hasil Regresi Linear OLS"
-              subtitle={`Rumus: V_bat = (ADC_mV x slope) + offset · ${PCB_ADC_PRESETS[pcbPreset].label}`}
-              className="xl:col-span-5"
-            >
-              <div className="space-y-4">
-                <dl className="space-y-2.5 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[var(--gc-ink-muted)]">Slope (m)</dt>
-                    <dd className="gcui-mono font-medium text-[var(--gc-ink)]">
-                      {calFit.slope.toFixed(7)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-[var(--gc-ink-muted)]">Offset (c)</dt>
-                    <dd className="gcui-mono font-medium text-[var(--gc-ink)]">
-                      {calFit.offset.toFixed(4)} V
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-[var(--gc-border)] pt-2">
-                    <dt className="text-[var(--gc-ink-muted)]">Koefisien Determinasi (R2)</dt>
-                    <dd
-                      className={cn(
-                        "gcui-mono font-medium",
-                        calFit.rSquared >= 0.99
-                          ? "text-[var(--gc-success)]"
-                          : "text-[var(--gc-danger)]",
-                      )}
-                    >
-                      {calFit.rSquared.toFixed(6)}
-                    </dd>
-                  </div>
-                </dl>
+            <div className="space-y-5 xl:col-span-5">
+              <GcuiCard
+                title="Hasil Regresi Linear OLS"
+                subtitle={`Rumus: V_bat = (ADC_mV x slope) + offset · ${PCB_ADC_PRESETS[pcbPreset].label}`}
+              >
+                <div className="space-y-4">
+                  <dl className="space-y-2.5 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <dt className="text-[var(--gc-ink-muted)]">Slope (m)</dt>
+                      <dd className="gcui-mono font-medium text-[var(--gc-ink)]">
+                        {calFit.slope.toFixed(7)}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt className="text-[var(--gc-ink-muted)]">Offset (c)</dt>
+                      <dd className="gcui-mono font-medium text-[var(--gc-ink)]">
+                        {calFit.offset.toFixed(4)} V
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-[var(--gc-border)] pt-2">
+                      <dt className="text-[var(--gc-ink-muted)]">Koefisien Determinasi (R2)</dt>
+                      <dd
+                        className={cn(
+                          "gcui-mono font-medium",
+                          calFit.rSquared >= 0.99
+                            ? "text-[var(--gc-success)]"
+                            : "text-[var(--gc-danger)]",
+                        )}
+                      >
+                        {calFit.rSquared.toFixed(6)}
+                      </dd>
+                    </div>
+                  </dl>
 
-                <button
-                  type="button"
-                  onClick={handleApplyCalibration}
-                  disabled={savingCal || !calValidation.valid}
-                  className="gcui-focus gcui-btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] px-4 text-xs font-medium disabled:opacity-60 lg:min-h-[40px]"
-                >
-                  <HardDriveUpload className="h-4 w-4" aria-hidden="true" />
-                  <span>{savingCal ? "Mengirim..." : "Simpan & Kirim Kalibrasi OTA ke ESP32"}</span>
-                </button>
-              </div>
-            </GcuiCard>
+                  <button
+                    type="button"
+                    onClick={handleApplyCalibration}
+                    disabled={savingCal || !calValidation.valid}
+                    className="gcui-focus gcui-btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] px-4 text-xs font-medium disabled:opacity-60 lg:min-h-[40px]"
+                  >
+                    <HardDriveUpload className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {savingCal ? "Mengirim..." : "Simpan & Kirim Kalibrasi OTA ke ESP32"}
+                    </span>
+                  </button>
+                </div>
+              </GcuiCard>
+
+              <GcuiCard
+                title="Verifikasi Residual Titik Uji"
+                subtitle="Selisih prediksi kurva OLS terhadap pembacaan multimeter"
+                noPadding
+              >
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-secondary)]">
+                      <tr>
+                        <th className="px-3 py-2">Titik</th>
+                        <th className="px-3 py-2 text-right">DMM (V)</th>
+                        <th className="px-3 py-2 text-right">Prediksi (V)</th>
+                        <th className="px-3 py-2 text-right">Deviasi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--gc-border)]">
+                      {calPoints.map((pt, idx) => {
+                        const dmm = Number(pt.dmm);
+                        const mv = Number(pt.mv);
+                        const validRow = Number.isFinite(dmm) && Number.isFinite(mv);
+                        const predV = validRow ? mv * calFit.slope + calFit.offset : 0;
+                        const errMv = validRow ? Math.round((predV - dmm) * 1000) : 0;
+                        const absErr = Math.abs(errMv);
+                        return (
+                          <tr key={idx}>
+                            <td className="px-3 py-2 gcui-mono text-[var(--gc-ink-muted)]">
+                              #{idx + 1}
+                            </td>
+                            <td className="px-3 py-2 text-right gcui-mono">
+                              {validRow ? dmm.toFixed(2) : "--"}
+                            </td>
+                            <td className="px-3 py-2 text-right gcui-mono">
+                              {validRow ? predV.toFixed(3) : "--"}
+                            </td>
+                            <td
+                              className={cn(
+                                "px-3 py-2 text-right gcui-mono font-medium",
+                                !validRow
+                                  ? "text-[var(--gc-ink-muted)]"
+                                  : absErr <= 30
+                                    ? "text-[var(--gc-success)]"
+                                    : "text-[var(--gc-warning)]",
+                              )}
+                            >
+                              {validRow ? `${errMv >= 0 ? `+${errMv}` : errMv} mV` : "--"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </GcuiCard>
+            </div>
           </div>
         )}
 

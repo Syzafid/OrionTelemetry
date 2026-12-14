@@ -3,10 +3,13 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  BatteryWarning,
   FileSpreadsheet,
   Flame,
+  Gauge,
   Plus,
   Printer,
+  Radio,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -242,6 +245,7 @@ export function GcuiOverviewPage({
             unit={`/ ${units.length} online`}
             deltaText={`${statusCounts.HEALTHY} unit sehat di gudang`}
             tone={onlineCount > 0 ? "success" : "neutral"}
+            icon={<Radio className="h-4 w-4" aria-hidden="true" />}
             onClick={() => onNavigateView("fleet")}
           />
           <GcuiKpiCard
@@ -254,6 +258,7 @@ export function GcuiOverviewPage({
                 : "Tidak ada unit berstatus kritis"
             }
             tone={statusCounts.CRITICAL > 0 ? "danger" : "success"}
+            icon={<BatteryWarning className="h-4 w-4" aria-hidden="true" />}
             onClick={() => onNavigateView("fleet")}
           />
           <GcuiKpiCard
@@ -262,6 +267,7 @@ export function GcuiOverviewPage({
             unit="unit"
             deltaText={`${statusCounts.WARNING} unit peringatan dini (< 12.30 V)`}
             tone={statusCounts.WARNING > 0 || statusCounts.CRITICAL > 0 ? "warning" : "success"}
+            icon={<Flame className="h-4 w-4" aria-hidden="true" />}
             onClick={() => onNavigateView("warmup")}
           />
           <GcuiKpiCard
@@ -270,6 +276,7 @@ export function GcuiOverviewPage({
             unit="V"
             deltaText="Ambang standar siaga minimal 11.80 V"
             tone={avgVoltage < 11.8 ? "danger" : avgVoltage < 12.3 ? "warning" : "info"}
+            icon={<Gauge className="h-4 w-4" aria-hidden="true" />}
             onClick={() => onNavigateView("monitoring")}
           />
         </section>
@@ -480,25 +487,29 @@ export function GcuiOverviewPage({
                           </span>
                         </div>
                         <p className="mt-0.5 truncate gcui-mono text-xs text-[var(--gc-ink-muted)]">
-                          {u.unit_id} ·{" "}
-                          {formatGcuiStatusLabel(
-                            u.status_label,
-                            u.telemetry.v_bat,
-                            critV,
-                            u.telemetry.engine_on,
-                          )}
+                          {u.unit_id}
                         </p>
                       </button>
 
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span
-                          className={cn(
-                            "gcui-mono text-xs font-medium",
-                            isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-warning)]",
-                          )}
-                        >
-                          {u.telemetry.v_bat.toFixed(2)} V
-                        </span>
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <div className="text-right">
+                          <span
+                            className={cn(
+                              "block gcui-mono text-xs font-medium",
+                              isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-warning)]",
+                            )}
+                          >
+                            {u.telemetry.v_bat.toFixed(2)} V
+                          </span>
+                          <span className="block text-xs text-[var(--gc-ink-muted)]">
+                            {formatGcuiStatusLabel(
+                              u.status_label,
+                              u.telemetry.v_bat,
+                              critV,
+                              u.telemetry.engine_on,
+                            )}
+                          </span>
+                        </div>
                         <button
                           type="button"
                           onClick={() => {

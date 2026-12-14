@@ -67,6 +67,7 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     expect(
       await screen.findByRole("heading", { name: "Ringkasan Armada" }, { timeout: 8000 }),
     ).toBeInTheDocument();
+    expect(screen.getAllByText("Cloud Console").length).toBeGreaterThan(0);
 
     const rootEl = container.querySelector(".gcui-root");
     expect(rootEl).toHaveAttribute("data-gcui-theme", "light");
@@ -117,6 +118,7 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Kalibrasi ADC \(SOP C\.1\)/i }));
     expect(screen.getByText(/Hasil Regresi Linear OLS/i)).toBeInTheDocument();
     expect(screen.getByText(/0\.00470/)).toBeInTheDocument();
+    expect(screen.getByText("Verifikasi Residual Titik Uji")).toBeInTheDocument();
   }, 35000);
 
   it("navigates Monitoring 6-subsystems, Warmup, Diagnostics engine-off masking, and Presence", async () => {

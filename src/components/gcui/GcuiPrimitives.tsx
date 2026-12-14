@@ -1,6 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, ChevronRight, Info, Radio } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronRight,
+  Info,
+  Radio,
+} from "lucide-react";
+import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { buildSparklinePath } from "./gcui-formatters";
 import { cn } from "@/lib/utils";
@@ -21,6 +29,14 @@ const TONE_DOT: Record<GcuiTone, string> = {
   success: "bg-[var(--gc-success)]",
   warning: "bg-[var(--gc-warning)]",
   danger: "bg-[var(--gc-danger)]",
+};
+
+const TONE_SOFT_ICON: Record<GcuiTone, string> = {
+  neutral: "bg-[var(--gc-surface-alt)] text-[var(--gc-ink-secondary)]",
+  info: "bg-[var(--gc-info-bg)] text-[var(--gc-info)]",
+  success: "bg-[var(--gc-success-bg)] text-[var(--gc-success)]",
+  warning: "bg-[var(--gc-warning-bg)] text-[var(--gc-warning)]",
+  danger: "bg-[var(--gc-danger-bg)] text-[var(--gc-danger)]",
 };
 
 export function GcuiPageHeader({
@@ -127,6 +143,7 @@ export function GcuiKpiCard({
   unit,
   deltaText,
   tone = "neutral",
+  icon,
   onClick,
   className,
 }: {
@@ -135,22 +152,46 @@ export function GcuiKpiCard({
   unit?: string;
   deltaText: string;
   tone?: GcuiTone;
+  icon?: ReactNode;
   onClick?: () => void;
   className?: string;
 }) {
   const inner = (
     <>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-[var(--gc-ink-muted)]">{label}</span>
-        <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", TONE_DOT[tone])} />
+        {icon ? (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px]",
+              TONE_SOFT_ICON[tone],
+            )}
+          >
+            {icon}
+          </span>
+        ) : (
+          <span
+            aria-hidden="true"
+            className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", TONE_DOT[tone])}
+          />
+        )}
       </div>
-      <div className="mt-2 flex items-baseline gap-1.5">
+      <div className="mt-1.5 flex items-baseline gap-1.5">
         <span className="gcui-mono text-2xl font-medium tracking-tight text-[var(--gc-ink)]">
           {value}
         </span>
         {unit && <span className="text-xs font-medium text-[var(--gc-ink-muted)]">{unit}</span>}
       </div>
-      <p className="mt-2 text-xs text-[var(--gc-ink-secondary)]">{deltaText}</p>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <p className="text-xs text-[var(--gc-ink-secondary)]">{deltaText}</p>
+        {onClick && (
+          <ArrowUpRight
+            className="h-3.5 w-3.5 shrink-0 text-[var(--gc-ink-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--gc-primary)]"
+            aria-hidden="true"
+          />
+        )}
+      </div>
     </>
   );
 
@@ -160,7 +201,7 @@ export function GcuiKpiCard({
         type="button"
         onClick={onClick}
         className={cn(
-          "gcui-card gcui-focus w-full min-h-[108px] p-4 text-left transition-colors hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
+          "gcui-card gcui-focus group w-full min-h-[112px] p-4 text-left transition-colors hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
           className,
         )}
       >
@@ -169,7 +210,7 @@ export function GcuiKpiCard({
     );
   }
 
-  return <div className={cn("gcui-card min-h-[108px] p-4", className)}>{inner}</div>;
+  return <div className={cn("gcui-card min-h-[112px] p-4", className)}>{inner}</div>;
 }
 
 export function GcuiCard({
@@ -273,23 +314,57 @@ export function GcuiEmptyState({
   );
 }
 
-export function GcuiSkeletonPage() {
+export function GcuiSkeletonPage({
+  variant = "overview",
+}: {
+  variant?: "overview" | "table" | "detail";
+}) {
   return (
     <div role="status" aria-live="polite" className="space-y-5 p-4 sm:p-6">
       <span className="sr-only">Memuat halaman konsol...</span>
       <div className="space-y-2 border-b border-[var(--gc-border)] pb-4">
-        <Skeleton className="h-3.5 w-40 bg-[var(--gc-surface-alt)]" />
-        <Skeleton className="h-6 w-64 bg-[var(--gc-surface-alt)]" />
+        <div className="gcui-shimmer h-3.5 w-40 rounded-[4px]" />
+        <div className="gcui-shimmer h-6 w-64 rounded-[4px]" />
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((k) => (
-          <Skeleton key={k} className="h-28 rounded-[8px] bg-[var(--gc-surface-alt)]" />
-        ))}
-      </div>
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Skeleton className="h-72 rounded-[8px] bg-[var(--gc-surface-alt)] xl:col-span-8" />
-        <Skeleton className="h-72 rounded-[8px] bg-[var(--gc-surface-alt)] xl:col-span-4" />
-      </div>
+      {variant === "table" ? (
+        <div className="gcui-card overflow-hidden">
+          <div className="flex flex-wrap gap-2 border-b border-[var(--gc-border)] px-4 py-3">
+            <div className="gcui-shimmer h-9 w-56 rounded-[4px]" />
+            <div className="gcui-shimmer h-9 w-24 rounded-full" />
+            <div className="gcui-shimmer h-9 w-24 rounded-full" />
+          </div>
+          <div className="divide-y divide-[var(--gc-border)] p-4">
+            {[0, 1, 2, 3, 4, 5].map((k) => (
+              <div key={k} className="flex items-center justify-between gap-4 py-3">
+                <div className="gcui-shimmer h-4 w-44 rounded-[4px]" />
+                <div className="gcui-shimmer h-5 w-20 rounded-[4px]" />
+                <div className="gcui-shimmer h-4 w-24 rounded-[4px]" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : variant === "detail" ? (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {[0, 1, 2, 3, 4, 5].map((k) => (
+              <div key={k} className="gcui-shimmer h-24 rounded-[8px]" />
+            ))}
+          </div>
+          <div className="gcui-shimmer h-80 rounded-[8px]" />
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((k) => (
+              <div key={k} className="gcui-shimmer h-28 rounded-[8px]" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+            <div className="gcui-shimmer h-72 rounded-[8px] xl:col-span-8" />
+            <div className="gcui-shimmer h-72 rounded-[8px] xl:col-span-4" />
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -304,13 +379,16 @@ export function GcuiPrintHeader({ lastSyncTime }: { lastSyncTime: string | null 
   return (
     <div className="hidden print:block border-b border-[#bdc1c6] px-6 py-4 text-xs text-[#202124]">
       <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-base font-semibold">
-            ORION Cloud Console - Laporan Kondisi Armada & Aki 12V
-          </p>
-          <p className="text-[#5f6368]">
-            PT Dipo Internasional Pahala Otomotif · Mitsubishi Stock Yard
-          </p>
+        <div className="flex items-center gap-3">
+          <OrionLogo variant="emblem" theme="light" mode="svg" className="h-9 w-9 shrink-0" />
+          <div>
+            <p className="text-base font-semibold">
+              ORION Cloud Console - Laporan Kondisi Armada & Aki 12V
+            </p>
+            <p className="text-[#5f6368]">
+              PT Dipo Internasional Pahala Otomotif · Mitsubishi Stock Yard
+            </p>
+          </div>
         </div>
         <div className="text-right gcui-mono">
           <p>Sinkronisasi data: {lastSyncTime ?? "Snapshot lokal"}</p>

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { m } from "motion/react";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { classifyUnitHealthCategory, computeFleetStatusCounts } from "@/lib/fleet-filter";
 import {
@@ -145,6 +146,13 @@ export function GcuiShell() {
     [drawerUnitId, units],
   );
 
+  const skeletonVariant =
+    activeView === "fleet" || activeView === "warmup" || activeView === "presence"
+      ? "table"
+      : activeView === "overview"
+        ? "overview"
+        : "detail";
+
   return (
     <TooltipProvider delayDuration={200}>
       <div
@@ -207,28 +215,35 @@ export function GcuiShell() {
               </div>
             )}
 
-            <Suspense fallback={<GcuiSkeletonPage />}>
-              {activeView === "overview" && (
-                <GcuiOverviewPage
-                  onNavigateView={handleNavigateView}
-                  onInspectUnit={handleInspectUnit}
-                  onOpenRegister={() => setRegisterOpen(true)}
-                />
-              )}
-              {activeView === "fleet" && (
-                <GcuiFleetTablePage
-                  gcuiTheme={gcuiTheme}
-                  onInspectUnit={handleInspectUnit}
-                  onOpenRegister={() => setRegisterOpen(true)}
-                />
-              )}
-              {activeView === "monitoring" && (
-                <GcuiMonitoringPage onNavigateView={handleNavigateView} />
-              )}
-              {activeView === "warmup" && <GcuiWarmupPage onInspectUnit={handleInspectUnit} />}
-              {activeView === "diagnostics" && <GcuiDiagnosticsPage />}
-              {activeView === "presence" && <GcuiPresencePage />}
-              {activeView === "config" && <GcuiConfigPage />}
+            <Suspense fallback={<GcuiSkeletonPage variant={skeletonVariant} />}>
+              <m.div
+                key={activeView}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }}
+              >
+                {activeView === "overview" && (
+                  <GcuiOverviewPage
+                    onNavigateView={handleNavigateView}
+                    onInspectUnit={handleInspectUnit}
+                    onOpenRegister={() => setRegisterOpen(true)}
+                  />
+                )}
+                {activeView === "fleet" && (
+                  <GcuiFleetTablePage
+                    gcuiTheme={gcuiTheme}
+                    onInspectUnit={handleInspectUnit}
+                    onOpenRegister={() => setRegisterOpen(true)}
+                  />
+                )}
+                {activeView === "monitoring" && (
+                  <GcuiMonitoringPage onNavigateView={handleNavigateView} />
+                )}
+                {activeView === "warmup" && <GcuiWarmupPage onInspectUnit={handleInspectUnit} />}
+                {activeView === "diagnostics" && <GcuiDiagnosticsPage />}
+                {activeView === "presence" && <GcuiPresencePage />}
+                {activeView === "config" && <GcuiConfigPage />}
+              </m.div>
             </Suspense>
           </main>
         </div>

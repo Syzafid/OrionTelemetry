@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
-  Cpu,
   ExternalLink,
   Layers,
   Menu,
@@ -9,11 +8,11 @@ import {
   Radio,
   RefreshCw,
   Search,
-  Server,
   Sun,
 } from "lucide-react";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
+import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +31,7 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatSyncRelativeLabel } from "./gcui-formatters";
+import { GCUI_NAV_ICON_MAP } from "./gcui-nav-icons";
 import { GCUI_NAV_GROUPS, type GcuiViewId } from "./gcui-types";
 import type { GcuiTheme } from "./gcui-theme";
 import { GcuiStatusPill } from "./GcuiPrimitives";
@@ -60,6 +60,7 @@ export function GcuiTopBar({
 }: GcuiTopBarProps) {
   const {
     units,
+    configs,
     dataSource,
     setDataSource,
     apiStatus,
@@ -70,8 +71,31 @@ export function GcuiTopBar({
   } = useTelemetry();
 
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  const [syncMenuOpen, setSyncMenuOpen] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const refreshTimerRef = useRef<number | null>(null);
   const [lastSyncMs, setLastSyncMs] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleManualRefresh = () => {
+    pollNow();
+    setManualRefreshing(true);
+    if (refreshTimerRef.current !== null) {
+      window.clearTimeout(refreshTimerRef.current);
+    }
+    refreshTimerRef.current = window.setTimeout(() => {
+      setManualRefreshing(false);
+      refreshTimerRef.current = null;
+    }, 700);
+  };
 
   useEffect(() => {
     if (lastSyncTime) {
@@ -95,6 +119,7 @@ export function GcuiTopBar({
           : "danger";
 
   const relativeAge = formatSyncRelativeLabel(lastSyncTime, lastSyncMs, nowMs);
+  const isSyncing = (dataSource === "LIVE_API" && apiStatus === "CONNECTING") || manualRefreshing;
   const syncLabel =
     dataSource === "SIMULATOR"
       ? "Simulator"
@@ -103,6 +128,91 @@ export function GcuiTopBar({
         : apiStatus === "CONNECTING"
           ? "Menghubungkan"
           : "API Terputus";
+
+  const renderDataSourceMenu = (onClose: () => void) => (
+    <div className="space-y-3">
+      <div>
+        <p className="text-xs font-medium text-[var(--gc-ink)]">Konteks Sumber Data</p>
+        <p className="text-xs text-[var(--gc-ink-muted)]">
+          Pilih sumber telemetri untuk seluruh halaman konsol
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setDataSource("LIVE_API");
+            onClose();
+          }}
+          className={cn(
+            "gcui-focus min-h-[36px] rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors",
+            dataSource === "LIVE_API"
+              ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+              : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
+          )}
+        >
+          Live API MySQL
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setDataSource("SIMULATOR");
+            onClose();
+          }}
+          className={cn(
+            "gcui-focus min-h-[36px] rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors",
+            dataSource === "SIMULATOR"
+              ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+              : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
+          )}
+        >
+          Mode Simulator
+        </button>
+      </div>
+
+      {dataSource === "SIMULATOR" && (
+        <div className="border-t border-[var(--gc-border)] pt-2.5">
+          <p className="mb-1.5 text-xs font-medium text-[var(--gc-ink-muted)]">
+            Skala Simulasi Armada
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {([3, 12] as const).map((scale) => (
+              <button
+                key={scale}
+                type="button"
+                onClick={() => {
+                  setFleetScale(scale);
+                  onClose();
+                }}
+                className={cn(
+                  "gcui-focus min-h-[36px] rounded-[4px] border px-2.5 py-1 text-xs font-medium",
+                  fleetScale === scale
+                    ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+                    : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
+                )}
+              >
+                {scale} Unit Demo
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="border-t border-[var(--gc-border)] pt-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onNavigateView("config");
+          }}
+          className="gcui-focus flex min-h-[36px] w-full items-center justify-between rounded-[4px] px-2 text-xs font-medium text-[var(--gc-primary)] hover:bg-[var(--gc-hover)]"
+        >
+          <span>Pengaturan endpoint API & kalibrasi</span>
+          <ChevronDown className="h-3.5 w-3.5 -rotate-90" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -123,11 +233,12 @@ export function GcuiTopBar({
             onClick={() => onNavigateView("overview")}
             className="gcui-focus flex min-h-[44px] items-center gap-2 rounded-[4px] px-1.5 py-1 text-left hover:bg-[var(--gc-hover)] lg:min-h-[36px]"
           >
-            <OrionLogo variant="icon" theme={gcuiTheme} mode="svg" className="h-6 w-6 shrink-0" />
-            <span className="hidden text-sm font-medium tracking-tight text-[var(--gc-ink)] lg:inline whitespace-nowrap">
-              ORION Cloud Console
+            <OrionLogo variant="emblem" theme={gcuiTheme} mode="svg" className="h-7 w-7 shrink-0" />
+            <span className="hidden text-sm tracking-tight text-[var(--gc-ink)] lg:inline whitespace-nowrap">
+              <span className="font-semibold">ORION</span>{" "}
+              <span className="font-normal text-[var(--gc-ink-secondary)]">Cloud Console</span>
             </span>
-            <span className="text-sm font-medium tracking-tight text-[var(--gc-ink)] lg:hidden whitespace-nowrap">
+            <span className="text-sm font-semibold tracking-tight text-[var(--gc-ink)] lg:hidden whitespace-nowrap">
               ORION
             </span>
           </button>
@@ -152,88 +263,7 @@ export function GcuiTopBar({
               align="start"
               className="gcui-portal w-72 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-[var(--gc-ink)] shadow-lg"
             >
-              <div className="space-y-3">
-                <div>
-                  <p className="text-xs font-medium text-[var(--gc-ink)]">Konteks Sumber Data</p>
-                  <p className="text-xs text-[var(--gc-ink-muted)]">
-                    Pilih sumber telemetri untuk seluruh halaman konsol
-                  </p>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDataSource("LIVE_API");
-                      setProjectMenuOpen(false);
-                    }}
-                    className={cn(
-                      "gcui-focus min-h-[36px] rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                      dataSource === "LIVE_API"
-                        ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
-                        : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
-                    )}
-                  >
-                    Live API MySQL
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDataSource("SIMULATOR");
-                      setProjectMenuOpen(false);
-                    }}
-                    className={cn(
-                      "gcui-focus min-h-[36px] rounded-[4px] border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                      dataSource === "SIMULATOR"
-                        ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
-                        : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
-                    )}
-                  >
-                    Mode Simulator
-                  </button>
-                </div>
-
-                {dataSource === "SIMULATOR" && (
-                  <div className="border-t border-[var(--gc-border)] pt-2.5">
-                    <p className="mb-1.5 text-xs font-medium text-[var(--gc-ink-muted)]">
-                      Skala Simulasi Armada
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {([3, 12] as const).map((scale) => (
-                        <button
-                          key={scale}
-                          type="button"
-                          onClick={() => {
-                            setFleetScale(scale);
-                            setProjectMenuOpen(false);
-                          }}
-                          className={cn(
-                            "gcui-focus min-h-[36px] rounded-[4px] border px-2.5 py-1 text-xs font-medium",
-                            fleetScale === scale
-                              ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
-                              : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
-                          )}
-                        >
-                          {scale} Unit Demo
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="border-t border-[var(--gc-border)] pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProjectMenuOpen(false);
-                      onNavigateView("config");
-                    }}
-                    className="gcui-focus flex min-h-[36px] w-full items-center justify-between rounded-[4px] px-2 text-xs font-medium text-[var(--gc-primary)] hover:bg-[var(--gc-hover)]"
-                  >
-                    <span>Pengaturan endpoint API & kalibrasi</span>
-                    <ChevronDown className="h-3.5 w-3.5 -rotate-90" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
+              {renderDataSourceMenu(() => setProjectMenuOpen(false))}
             </PopoverContent>
           </Popover>
         </div>
@@ -256,26 +286,45 @@ export function GcuiTopBar({
           </button>
         </div>
 
-        {/* Right: Sync Status + Refresh + Theme Toggle + Link to Classic HMI */}
+        {/* Right: Sync Status Switcher (clickable at lg+) + Refresh + Theme Toggle + Link to Classic HMI */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <div className="hidden items-center lg:flex">
-            <GcuiStatusPill
-              label={syncLabel}
-              tone={syncTone}
-              icon={dataSource === "LIVE_API" ? "radio" : "dot"}
-              mono
-            />
-          </div>
+          <Popover open={syncMenuOpen} onOpenChange={setSyncMenuOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label="Ubah sumber data telemetri"
+                className="gcui-focus hidden rounded-[4px] transition-opacity hover:opacity-85 lg:inline-flex"
+              >
+                <GcuiStatusPill
+                  label={syncLabel}
+                  tone={syncTone}
+                  icon={dataSource === "LIVE_API" ? "radio" : "dot"}
+                  mono
+                />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              data-gcui-theme={gcuiTheme}
+              align="end"
+              className="gcui-portal w-72 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-[var(--gc-ink)] shadow-lg"
+            >
+              {renderDataSourceMenu(() => setSyncMenuOpen(false))}
+            </PopoverContent>
+          </Popover>
 
           {dataSource === "LIVE_API" && (
             <button
               type="button"
-              onClick={pollNow}
+              onClick={handleManualRefresh}
               title="Ambil data terbaru dari server"
               aria-label="Segarkan data telemetri"
               className="gcui-focus inline-flex h-11 w-11 items-center justify-center rounded-[4px] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] lg:h-9 lg:w-9"
             >
-              <RefreshCw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <RefreshCw
+                className={cn("h-4 w-4", isSyncing && "gcui-spin")}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </button>
           )}
 
@@ -302,6 +351,12 @@ export function GcuiTopBar({
             <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           </a>
         </div>
+        {isSyncing && (
+          <progress
+            aria-label="Menyinkronkan data telemetri"
+            className="gcui-linear-progress pointer-events-none absolute inset-x-0 bottom-0 h-[2px] w-full"
+          />
+        )}
       </header>
 
       {/* Global Command Search Modal */}
@@ -327,56 +382,76 @@ export function GcuiTopBar({
               </CommandEmpty>
 
               <CommandGroup heading="Unit Kendaraan">
-                {units.map((u) => (
-                  <CommandItem
-                    key={u.unit_id}
-                    value={`${u.unit_id} ${u.model} ${u.trim} ${u.bay} ${u.vin} ${u.telemetry.dtc}`}
-                    onSelect={() => {
-                      onSearchOpenChange(false);
-                      onSelectUnitForDrawer(u.unit_id);
-                    }}
-                    className="flex cursor-pointer items-center justify-between gap-2 rounded-[4px] px-2.5 py-2 text-xs"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Cpu className="h-4 w-4 shrink-0 text-[var(--gc-primary)]" />
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-[var(--gc-ink)]">
-                          {u.model} {u.trim} · {u.bay}
-                        </p>
-                        <p className="truncate gcui-mono text-xs text-[var(--gc-ink-muted)]">
-                          {u.unit_id} · VIN {u.vin}
-                        </p>
+                {units.map((u) => {
+                  const cat = classifyUnitHealthCategory(u, configs[u.unit_id]?.crit_v ?? 11.8);
+                  const dotColor =
+                    cat === "CRITICAL"
+                      ? "bg-[var(--gc-danger)]"
+                      : cat === "WARNING"
+                        ? "bg-[var(--gc-warning)]"
+                        : "bg-[var(--gc-success)]";
+                  return (
+                    <CommandItem
+                      key={u.unit_id}
+                      value={`${u.unit_id} ${u.model} ${u.trim} ${u.bay} ${u.vin} ${u.telemetry.dtc}`}
+                      onSelect={() => {
+                        onSearchOpenChange(false);
+                        onSelectUnitForDrawer(u.unit_id);
+                      }}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-[4px] px-2.5 py-2 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--gc-surface-alt)]"
+                        >
+                          <span className={cn("h-2.5 w-2.5 rounded-full", dotColor)} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-[var(--gc-ink)]">
+                            {u.model} {u.trim} · {u.bay}
+                          </p>
+                          <p className="truncate gcui-mono text-xs text-[var(--gc-ink-muted)]">
+                            {u.unit_id} · VIN {u.vin}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <span className="gcui-mono shrink-0 text-xs font-medium text-[var(--gc-ink-secondary)]">
-                      {u.telemetry.v_bat.toFixed(2)} V
-                    </span>
-                  </CommandItem>
-                ))}
+                      <span className="gcui-mono shrink-0 text-xs font-medium text-[var(--gc-ink-secondary)]">
+                        {u.telemetry.v_bat.toFixed(2)} V
+                      </span>
+                    </CommandItem>
+                  );
+                })}
               </CommandGroup>
 
               <CommandSeparator className="my-1 bg-[var(--gc-border)]" />
 
               <CommandGroup heading="Halaman Konsol">
-                {GCUI_NAV_GROUPS.flatMap((g) => g.items).map((item) => (
-                  <CommandItem
-                    key={item.id}
-                    value={`${item.label} ${item.description}`}
-                    onSelect={() => {
-                      onSearchOpenChange(false);
-                      onNavigateView(item.id);
-                    }}
-                    className="flex cursor-pointer items-center justify-between gap-2 rounded-[4px] px-2.5 py-2 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Server className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]" />
-                      <div>
-                        <p className="font-medium text-[var(--gc-ink)]">{item.label}</p>
-                        <p className="text-xs text-[var(--gc-ink-muted)]">{item.description}</p>
+                {GCUI_NAV_GROUPS.flatMap((g) => g.items).map((item) => {
+                  const PageIcon = GCUI_NAV_ICON_MAP[item.id];
+                  return (
+                    <CommandItem
+                      key={item.id}
+                      value={`${item.label} ${item.description}`}
+                      onSelect={() => {
+                        onSearchOpenChange(false);
+                        onNavigateView(item.id);
+                      }}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-[4px] px-2.5 py-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <PageIcon
+                          className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <p className="font-medium text-[var(--gc-ink)]">{item.label}</p>
+                          <p className="text-xs text-[var(--gc-ink-muted)]">{item.description}</p>
+                        </div>
                       </div>
-                    </div>
-                  </CommandItem>
-                ))}
+                    </CommandItem>
+                  );
+                })}
               </CommandGroup>
 
               <CommandSeparator className="my-1 bg-[var(--gc-border)]" />

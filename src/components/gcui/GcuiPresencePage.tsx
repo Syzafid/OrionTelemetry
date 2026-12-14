@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Search, ShieldAlert, ShieldCheck } from "lucide-react";
+import { MapPin, Radio, Search, ShieldAlert, ShieldCheck, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { OPERATIONAL_TAGS, type AuditSeverity, type OperationalTag } from "@/data/mockTelemetry";
@@ -83,6 +83,7 @@ export function GcuiPresencePage() {
             unit={`/ ${guardEval.totalUnits} unit`}
             deltaText="Terdeteksi di SSID utama gudang stok"
             tone="success"
+            icon={<MapPin className="h-4 w-4" aria-hidden="true" />}
           />
           <GcuiKpiCard
             label="Hotspot Teknisi (TECH)"
@@ -90,6 +91,7 @@ export function GcuiPresencePage() {
             unit="unit"
             deltaText="Unit sedang road-test bersama teknisi"
             tone="info"
+            icon={<Radio className="h-4 w-4" aria-hidden="true" />}
           />
           <GcuiKpiCard
             label="Di Luar / Buffer Offline"
@@ -97,6 +99,7 @@ export function GcuiPresencePage() {
             unit="unit"
             deltaText={`${guardEval.burstCount} unit memiliki antrean burst LittleFS`}
             tone={guardEval.awayCount > 0 ? "warning" : "neutral"}
+            icon={<WifiOff className="h-4 w-4" aria-hidden="true" />}
           />
         </div>
 

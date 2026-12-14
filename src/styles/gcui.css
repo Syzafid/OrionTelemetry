@@ -292,6 +292,72 @@
   z-index: 1;
 }
 
+.gcui-nav-active {
+  position: relative;
+}
+.gcui-nav-active::before {
+  content: "";
+  position: absolute;
+  inset: 6px auto 6px 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background-color: var(--gc-primary);
+}
+
+.gcui-linear-progress {
+  appearance: none;
+  border: 0;
+  overflow: clip;
+  container-type: inline-size;
+  background: var(--gc-active-bg);
+  --gc-prog-duration: 1.4s;
+}
+.gcui-linear-progress::-webkit-progress-bar {
+  background: transparent;
+}
+.gcui-linear-progress::-webkit-progress-value {
+  background: var(--gc-primary);
+  border-radius: 999px;
+}
+.gcui-linear-progress::-moz-progress-bar {
+  background: var(--gc-primary);
+  border-radius: 999px;
+}
+.gcui-linear-progress:indeterminate::-webkit-progress-value {
+  inline-size: 35%;
+  margin-right: auto;
+  animation: gcuiProgressSlide var(--gc-prog-duration) infinite linear;
+}
+.gcui-linear-progress:indeterminate::-moz-progress-bar {
+  inline-size: 35%;
+  margin-right: auto;
+  animation: gcuiProgressSlide var(--gc-prog-duration) infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcui-linear-progress {
+    --gc-prog-duration: 10s;
+  }
+}
+
+@keyframes gcuiProgressSlide {
+  from {
+    inline-size: 35%;
+    margin-right: auto;
+    translate: -100%;
+  }
+  to {
+    inline-size: 35%;
+    margin-right: auto;
+    translate: 100cqi;
+  }
+}
+
+.gcui-shimmer {
+  background-color: var(--gc-surface-alt);
+  background-color: color-mix(in oklab, var(--gc-surface-alt) 84%, var(--gc-ink) 16%);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   @keyframes gcuiTopoFlow {
     to {
@@ -301,6 +367,35 @@
   .gcui-topo-flow {
     stroke-dasharray: 6 6;
     animation: gcuiTopoFlow 1.6s linear infinite;
+  }
+
+  @keyframes gcuiShimmer {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+  .gcui-shimmer {
+    background-image: linear-gradient(
+      110deg,
+      transparent 20%,
+      color-mix(in oklab, var(--gc-surface) 75%, transparent) 50%,
+      transparent 80%
+    );
+    background-size: 200% 100%;
+    background-attachment: fixed;
+    animation: gcuiShimmer 1.6s linear infinite;
+  }
+
+  @keyframes gcuiSpin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .gcui-spin {
+    animation: gcuiSpin 0.8s linear infinite;
   }
 }
 

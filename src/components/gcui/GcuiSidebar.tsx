@@ -1,16 +1,6 @@
-import {
-  Activity,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Flame,
-  LayoutDashboard,
-  MapPin,
-  Server,
-  SlidersHorizontal,
-  Stethoscope,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { OrionLogo } from "@/components/hmi/OrionLogo";
 import {
   Sheet,
   SheetContent,
@@ -18,19 +8,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { GCUI_NAV_ICON_MAP } from "./gcui-nav-icons";
 import { GCUI_NAV_GROUPS, type GcuiViewId } from "./gcui-types";
 import type { GcuiTheme } from "./gcui-theme";
 import { cn } from "@/lib/utils";
-
-const NAV_ICON_MAP: Record<GcuiViewId, typeof LayoutDashboard> = {
-  overview: LayoutDashboard,
-  fleet: Server,
-  monitoring: Activity,
-  warmup: Flame,
-  diagnostics: Stethoscope,
-  presence: MapPin,
-  config: SlidersHorizontal,
-};
 
 interface GcuiSidebarProps {
   gcuiTheme: GcuiTheme;
@@ -74,58 +56,85 @@ function SidebarNavContent({
           )}
           <ul className="space-y-1">
             {group.items.map((item) => {
-              const Icon = NAV_ICON_MAP[item.id];
+              const Icon = GCUI_NAV_ICON_MAP[item.id];
               const isActive = activeView === item.id;
               const badgeCount =
                 item.id === "fleet" ? criticalCount : item.id === "warmup" ? warmupCount : 0;
 
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectView(item.id);
-                      onCloseMobile?.();
-                    }}
-                    title={collapsed ? item.label : undefined}
-                    aria-current={isActive ? "page" : undefined}
-                    className={cn(
-                      "gcui-focus group relative flex min-h-[44px] w-full items-center rounded-[4px] px-3 py-2 text-[13px] font-medium transition-colors lg:min-h-[36px]",
-                      collapsed ? "justify-center px-2" : "justify-between gap-2.5",
-                      isActive
-                        ? "bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
-                        : "text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]",
-                    )}
-                  >
-                    <span className={cn("flex min-w-0 items-center", !collapsed && "gap-3")}>
-                      <Icon
-                        className={cn(
-                          "h-[18px] w-[18px] shrink-0",
-                          isActive
-                            ? "text-[var(--gc-active-fg)]"
-                            : "text-[var(--gc-ink-muted)] group-hover:text-[var(--gc-ink)]",
-                        )}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      {!collapsed && <span className="truncate">{item.label}</span>}
-                    </span>
-
-                    {!collapsed && badgeCount > 0 && (
+              const buttonEl = (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectView(item.id);
+                    onCloseMobile?.();
+                  }}
+                  aria-label={collapsed ? item.label : undefined}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "gcui-focus group relative flex min-h-[44px] w-full items-center rounded-[4px] px-3 py-2 text-[13px] font-medium transition-colors lg:min-h-[36px]",
+                    collapsed ? "justify-center px-2" : "justify-between gap-2.5",
+                    isActive && !collapsed && "gcui-nav-active",
+                    isActive
+                      ? "bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+                      : "text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]",
+                  )}
+                >
+                  <span className={cn("relative flex min-w-0 items-center", !collapsed && "gap-3")}>
+                    <Icon
+                      className={cn(
+                        "h-[18px] w-[18px] shrink-0",
+                        isActive
+                          ? "text-[var(--gc-active-fg)]"
+                          : "text-[var(--gc-ink-muted)] group-hover:text-[var(--gc-ink)]",
+                      )}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    {collapsed && badgeCount > 0 && (
                       <span
+                        aria-hidden="true"
                         className={cn(
-                          "gcui-mono inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-medium",
-                          item.id === "fleet"
-                            ? "bg-[var(--gc-danger-bg)] text-[var(--gc-danger)]"
-                            : "bg-[var(--gc-warning-bg)] text-[var(--gc-warning)]",
+                          "absolute -right-1 -top-1 h-2 w-2 rounded-full ring-2 ring-[var(--gc-surface)]",
+                          item.id === "fleet" ? "bg-[#c5221f]" : "bg-[#b06000]",
                         )}
-                      >
-                        {badgeCount}
-                      </span>
+                      />
                     )}
-                  </button>
-                </li>
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </span>
+
+                  {!collapsed && badgeCount > 0 && (
+                    <span
+                      className={cn(
+                        "gcui-mono inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-medium",
+                        item.id === "fleet"
+                          ? "bg-[var(--gc-danger-bg)] text-[var(--gc-danger)]"
+                          : "bg-[var(--gc-warning-bg)] text-[var(--gc-warning)]",
+                      )}
+                    >
+                      {badgeCount}
+                    </span>
+                  )}
+                </button>
               );
+
+              if (collapsed) {
+                return (
+                  <li key={item.id}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>{buttonEl}</TooltipTrigger>
+                      <TooltipContent
+                        side="right"
+                        className="border border-[#3c4043] bg-[#202124] px-2.5 py-1.5 text-xs text-white shadow-md"
+                      >
+                        {item.label}
+                        {badgeCount > 0 ? ` (${badgeCount})` : ""}
+                      </TooltipContent>
+                    </Tooltip>
+                  </li>
+                );
+              }
+
+              return <li key={item.id}>{buttonEl}</li>;
             })}
           </ul>
         </div>
@@ -203,12 +212,22 @@ export function GcuiSidebar({
           className="gcui-portal flex w-[280px] flex-col border-r border-[var(--gc-border)] bg-[var(--gc-surface)] p-0 text-[var(--gc-ink)]"
         >
           <SheetHeader className="border-b border-[var(--gc-border)] px-4 py-3 text-left">
-            <SheetTitle className="text-sm font-medium text-[var(--gc-ink)]">
-              ORION Cloud Console
-            </SheetTitle>
-            <SheetDescription className="text-xs text-[var(--gc-ink-muted)]">
-              Dipo Stock Yard · Mitsubishi
-            </SheetDescription>
+            <div className="flex items-center gap-2.5">
+              <OrionLogo
+                variant="emblem"
+                theme={gcuiTheme}
+                mode="svg"
+                className="h-7 w-7 shrink-0"
+              />
+              <div className="min-w-0">
+                <SheetTitle className="text-sm font-semibold text-[var(--gc-ink)]">
+                  ORION Cloud Console
+                </SheetTitle>
+                <SheetDescription className="text-xs text-[var(--gc-ink-muted)]">
+                  Dipo Stock Yard · Mitsubishi
+                </SheetDescription>
+              </div>
+            </div>
           </SheetHeader>
 
           <SidebarNavContent
