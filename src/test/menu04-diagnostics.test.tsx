@@ -18,9 +18,9 @@ vi.mock("recharts", async (importOriginal) => {
 });
 
 class ResizeObserverStub {
-  observe() { }
-  unobserve() { }
-  disconnect() { }
+  observe() {}
+  unobserve() {}
+  disconnect() {}
 }
 
 let originalResizeObserver: typeof globalThis.ResizeObserver | undefined;

@@ -1,0 +1,703 @@
+import { useMemo, useState } from "react";
+import {
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type RowSelectionState,
+  type SortingState,
+  type VisibilityState,
+} from "@tanstack/react-table";
+import {
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Columns3,
+  Download,
+  FileSpreadsheet,
+  Flame,
+  Plus,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useTelemetry } from "@/context/TelemetryContext";
+import { getUnitConnectionState, voltageHistory, type VehicleUnit } from "@/data/mockTelemetry";
+import {
+  buildExportFilename,
+  buildTelemetryCsv,
+  computeBatteryPrediction,
+  resolveExportTimeWindow,
+} from "@/lib/battery-analytics";
+import { buildFormattedExcelPrettier } from "@/lib/excel-export";
+import {
+  classifyUnitHealthCategory,
+  computeFleetStatusCounts,
+  matchesFleetSearch,
+  type FleetStatusFilter,
+} from "@/lib/fleet-filter";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { GcuiTheme } from "./gcui-theme";
+import { GcuiEmptyState, GcuiPageHeader, GcuiStatusPill, type GcuiTone } from "./GcuiPrimitives";
+import { cn } from "@/lib/utils";
+
+interface GcuiFleetTablePageProps {
+  gcuiTheme: GcuiTheme;
+  onInspectUnit: (unitId: string) => void;
+  onOpenRegister: () => void;
+}
+
+type ZoneFilter = "ALL" | "YARD" | "TECH_HOTSPOT" | "OFFLINE";
+
+function resolveZoneKey(u: VehicleUnit): Exclude<ZoneFilter, "ALL"> {
+  const z = (u.net_zone || u.telemetry.net_zone || (u.in_yard ? "YARD" : "OFFLINE")).toUpperCase();
+  if (z === "TECH_HOTSPOT") return "TECH_HOTSPOT";
+  if (z === "OFFLINE") return "OFFLINE";
+  return u.in_yard ? "YARD" : "OFFLINE";
+}
+
+export function GcuiFleetTablePage({
+  gcuiTheme,
+  onInspectUnit,
+  onOpenRegister,
+}: GcuiFleetTablePageProps) {
+  const { units, configs, history, auditLogs, tickets, dataSource, pollNow, dispatchWarmup } =
+    useTelemetry();
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<FleetStatusFilter>("ALL");
+  const [zoneFilter, setZoneFilter] = useState<ZoneFilter>("ALL");
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({
+    vin: false,
+    adc_raw_mv: true,
+    rtc_temp_c: true,
+  });
+
+  const statusCounts = useMemo(() => computeFleetStatusCounts(units, configs), [units, configs]);
+
+  const filteredData = useMemo(() => {
+    return units.filter((u) => {
+      if (!matchesFleetSearch(u, searchQuery)) return false;
+      if (statusFilter !== "ALL") {
+        const critV = configs[u.unit_id]?.crit_v ?? 11.8;
+        if (classifyUnitHealthCategory(u, critV) !== statusFilter) return false;
+      }
+      if (zoneFilter !== "ALL" && resolveZoneKey(u) !== zoneFilter) return false;
+      return true;
+    });
+  }, [units, configs, searchQuery, statusFilter, zoneFilter]);
+
+  const columns = useMemo<ColumnDef<VehicleUnit>[]>(
+    () => [
+      {
+        id: "select",
+        header: ({ table }) => (
+          <input
+            type="checkbox"
+            aria-label="Pilih semua unit di halaman ini"
+            checked={table.getIsAllPageRowsSelected()}
+            onChange={table.getToggleAllPageRowsSelectedHandler()}
+            className="h-4 w-4 rounded-[2px] border-[var(--gc-border-strong)] accent-[var(--gc-primary)]"
+          />
+        ),
+        cell: ({ row }) => (
+          <input
+            type="checkbox"
+            aria-label={`Pilih ${row.original.unit_id}`}
+            checked={row.getIsSelected()}
+            onChange={row.getToggleSelectedHandler()}
+            onClick={(e) => e.stopPropagation()}
+            className="h-4 w-4 rounded-[2px] border-[var(--gc-border-strong)] accent-[var(--gc-primary)]"
+          />
+        ),
+        enableSorting: false,
+        enableHiding: false,
+      },
+      {
+        id: "unit",
+        accessorFn: (row) => `${row.bay} ${row.unit_id} ${row.model}`,
+        header: ({ column }) => (
+          <button
+            type="button"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+            className="gcui-focus inline-flex items-center gap-1 font-medium text-[var(--gc-ink-secondary)] hover:text-[var(--gc-ink)]"
+          >
+            <span>Unit & Model</span>
+            <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        ),
+        cell: ({ row }) => {
+          const u = row.original;
+          return (
+            <div className="min-w-[180px]">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onInspectUnit(u.unit_id);
+                }}
+                className="gcui-focus text-left text-[13px] font-medium text-[var(--gc-primary)] hover:underline"
+              >
+                {u.model} {u.trim}
+              </button>
+              <div className="mt-0.5 flex items-center gap-1.5 gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                <span>{u.unit_id}</span>
+                <span>·</span>
+                <span>Bay {u.bay}</span>
+              </div>
+            </div>
+          );
+        },
+        enableHiding: false,
+      },
+      {
+        id: "vin",
+        accessorKey: "vin",
+        header: "VIN",
+        cell: ({ row }) => (
+          <span className="gcui-mono text-xs text-[var(--gc-ink-secondary)]">
+            {row.original.vin}
+          </span>
+        ),
+      },
+      {
+        id: "status",
+        accessorFn: (row) => classifyUnitHealthCategory(row, configs[row.unit_id]?.crit_v ?? 11.8),
+        header: "Status",
+        cell: ({ row }) => {
+          const u = row.original;
+          const cat = classifyUnitHealthCategory(u, configs[u.unit_id]?.crit_v ?? 11.8);
+          const tone: GcuiTone =
+            cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warning" : "success";
+          const label =
+            cat === "CRITICAL" ? "Kritis Aki" : cat === "WARNING" ? "Perhatian" : "Sehat";
+          return (
+            <GcuiStatusPill
+              label={label}
+              tone={tone}
+              icon={cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warn" : "check"}
+            />
+          );
+        },
+      },
+      {
+        id: "v_bat",
+        accessorFn: (row) => row.telemetry.v_bat,
+        header: ({ column }) => (
+          <button
+            type="button"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+            className="gcui-focus inline-flex items-center gap-1 font-medium text-[var(--gc-ink-secondary)] hover:text-[var(--gc-ink)]"
+          >
+            <span>Tegangan Aki</span>
+            <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        ),
+        cell: ({ row }) => {
+          const u = row.original;
+          const critV = configs[u.unit_id]?.crit_v ?? 11.8;
+          const isCrit = u.telemetry.v_bat < critV;
+          return (
+            <div className="gcui-mono">
+              <span
+                className={cn(
+                  "text-[13px] font-medium",
+                  isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-ink)]",
+                )}
+              >
+                {u.telemetry.v_bat.toFixed(2)} V
+              </span>
+              <span className="block text-[11px] text-[var(--gc-ink-muted)]">
+                Batas {critV.toFixed(2)} V
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        id: "adc_raw_mv",
+        accessorFn: (row) => row.telemetry.adc_raw_mv,
+        header: "ADC GPIO34",
+        cell: ({ row }) => (
+          <span className="gcui-mono text-xs text-[var(--gc-ink-secondary)]">
+            {row.original.telemetry.adc_raw_mv} mV
+          </span>
+        ),
+      },
+      {
+        id: "soc",
+        accessorFn: (row) => {
+          const hist =
+            history[row.unit_id] && history[row.unit_id]!.length > 0
+              ? history[row.unit_id]!
+              : voltageHistory(row.telemetry.v_bat, row.telemetry.engine_on);
+          return computeBatteryPrediction(
+            hist,
+            row.telemetry.v_bat,
+            configs[row.unit_id]?.crit_v ?? 11.8,
+            row.telemetry.engine_on,
+            row.telemetry.rtc_temp_c,
+          ).tempCompensatedSocPct;
+        },
+        header: "SOC 25°C",
+        cell: ({ row }) => {
+          const u = row.original;
+          const hist =
+            history[u.unit_id] && history[u.unit_id]!.length > 0
+              ? history[u.unit_id]!
+              : voltageHistory(u.telemetry.v_bat, u.telemetry.engine_on);
+          const pred = computeBatteryPrediction(
+            hist,
+            u.telemetry.v_bat,
+            configs[u.unit_id]?.crit_v ?? 11.8,
+            u.telemetry.engine_on,
+            u.telemetry.rtc_temp_c,
+          );
+          return (
+            <div>
+              <span className="gcui-mono text-xs font-medium text-[var(--gc-ink)]">
+                {pred.tempCompensatedSocPct}%
+              </span>
+              <span className="block max-w-[160px] truncate text-[11px] text-[var(--gc-ink-muted)]">
+                {pred.statusText}
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        id: "connection",
+        accessorFn: (row) => getUnitConnectionState(row, dataSource === "LIVE_API").badgeText,
+        header: "Koneksi & Zona",
+        cell: ({ row }) => {
+          const u = row.original;
+          const conn = getUnitConnectionState(u, dataSource === "LIVE_API");
+          return (
+            <div className="space-y-0.5">
+              <GcuiStatusPill
+                label={conn.badgeText}
+                tone={conn.isOnline ? "success" : "neutral"}
+                icon={conn.isOnline ? "radio" : "dot"}
+              />
+              <span className="block gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                {u.telemetry.rssi} dBm · {resolveZoneKey(u)}
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        id: "rtc_temp_c",
+        accessorFn: (row) => row.telemetry.rtc_temp_c,
+        header: "Suhu RTC",
+        cell: ({ row }) => (
+          <span className="gcui-mono text-xs text-[var(--gc-ink-secondary)]">
+            {row.original.telemetry.rtc_temp_c.toFixed(1)} °C
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        header: "",
+        cell: ({ row }) => (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onInspectUnit(row.original.unit_id);
+            }}
+            className="gcui-focus gcui-btn-secondary min-h-[32px] rounded-[4px] px-2.5 text-xs font-medium"
+          >
+            Inspeksi
+          </button>
+        ),
+        enableSorting: false,
+        enableHiding: false,
+      },
+    ],
+    [configs, history, dataSource, onInspectUnit],
+  );
+
+  const table = useReactTable({
+    data: filteredData,
+    columns,
+    state: {
+      sorting,
+      rowSelection,
+      columnVisibility,
+    },
+    initialState: {
+      pagination: {
+        pageSize: 10,
+      },
+    },
+    getRowId: (row) => row.unit_id,
+    onSortingChange: setSorting,
+    onRowSelectionChange: setRowSelection,
+    onColumnVisibilityChange: setColumnVisibility,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+  });
+
+  const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id]);
+
+  const handleExportExcel = (targetIds?: string[]) => {
+    const targetUnits =
+      targetIds && targetIds.length > 0
+        ? units.filter((u) => targetIds.includes(u.unit_id))
+        : filteredData;
+    const xls = buildFormattedExcelPrettier(targetUnits, configs, history, "ALL", {
+      isLiveApi: dataSource === "LIVE_API",
+      tickets,
+      auditLogs,
+    });
+    const blob = new Blob([xls], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = buildExportFilename(
+      "ORION_TELEMETRY_REPORT",
+      targetIds && targetIds.length > 0 ? targetIds.join(",") : "ALL",
+      resolveExportTimeWindow(),
+      "xls",
+    );
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Berhasil mengekspor ${targetUnits.length} unit ke Excel`);
+  };
+
+  const handleExportCsv = () => {
+    const csv = buildTelemetryCsv(filteredData, history, "ALL", {
+      isLiveApi: dataSource === "LIVE_API",
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = buildExportFilename("ORION_TELEMETRY", "ALL", resolveExportTimeWindow(), "csv");
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Berhasil mengekspor ${filteredData.length} unit ke CSV`);
+  };
+
+  const pageIndex = table.getState().pagination.pageIndex;
+  const pageSize = table.getState().pagination.pageSize;
+  const totalRows = table.getFilteredRowModel().rows.length;
+  const startRow = totalRows === 0 ? 0 : pageIndex * pageSize + 1;
+  const endRow = Math.min(totalRows, (pageIndex + 1) * pageSize);
+
+  return (
+    <div className="flex flex-col">
+      <GcuiPageHeader
+        groupLabel="Pemantauan"
+        title="Inventaris Armada"
+        subtitle="Tabel sumber daya kendaraan bergaya konsol enterprise dengan filter status, seleksi massal, dan laci inspeksi."
+        actions={
+          <>
+            {dataSource === "LIVE_API" && (
+              <button
+                type="button"
+                onClick={pollNow}
+                className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Segarkan</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportExcel()}
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Ekspor Excel</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenRegister}
+              className="gcui-focus gcui-btn-primary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Daftarkan Unit</span>
+            </button>
+          </>
+        }
+      />
+
+      <div className="p-4 sm:p-6">
+        <div className="gcui-card overflow-hidden">
+          {/* GCP Filter & Token Bar */}
+          <div className="flex flex-col gap-3 border-b border-[var(--gc-border)] px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[220px] flex-1 sm:flex-initial">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[var(--gc-ink-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter model, bay, unit ID, atau VIN..."
+                  aria-label="Filter inventaris armada"
+                  className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] pl-8 pr-8 text-xs text-[var(--gc-ink)] placeholder:text-[var(--gc-ink-muted)] sm:w-[260px]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Hapus kata kunci filter"
+                    className="absolute right-2 top-2 text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Filter status kesehatan aki"
+              >
+                {(
+                  [
+                    { key: "ALL", label: `Semua (${statusCounts.ALL})` },
+                    { key: "CRITICAL", label: `Kritis (${statusCounts.CRITICAL})` },
+                    { key: "WARNING", label: `Perhatian (${statusCounts.WARNING})` },
+                    { key: "HEALTHY", label: `Sehat (${statusCounts.HEALTHY})` },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setStatusFilter(item.key)}
+                    className={cn(
+                      "gcui-focus min-h-[32px] rounded-full border px-3 text-xs font-medium transition-colors",
+                      statusFilter === item.key
+                        ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+                        : "border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filter zona jaringan"
+                value={zoneFilter}
+                onChange={(e) => setZoneFilter(e.target.value as ZoneFilter)}
+                className="gcui-focus h-9 rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)]"
+              >
+                <option value="ALL">Semua Zona</option>
+                <option value="YARD">Di Dalam Yard (YARD)</option>
+                <option value="TECH_HOTSPOT">Hotspot Teknisi</option>
+                <option value="OFFLINE">Luar Yard / Offline</option>
+              </select>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+                  >
+                    <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Kolom</span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  data-gcui-theme={gcuiTheme}
+                  align="end"
+                  className="gcui-portal w-48 border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)]"
+                >
+                  <DropdownMenuLabel className="text-xs font-medium">
+                    Tampilkan Kolom
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator className="bg-[var(--gc-border)]" />
+                  {[
+                    { id: "vin", label: "Nomor Rangka (VIN)" },
+                    { id: "status", label: "Status Aki" },
+                    { id: "v_bat", label: "Tegangan Aki" },
+                    { id: "adc_raw_mv", label: "ADC GPIO34" },
+                    { id: "soc", label: "SOC 25°C" },
+                    { id: "connection", label: "Koneksi & Zona" },
+                    { id: "rtc_temp_c", label: "Suhu RTC" },
+                  ].map((col) => {
+                    const column = table.getColumn(col.id);
+                    if (!column) return null;
+                    return (
+                      <DropdownMenuCheckboxItem
+                        key={col.id}
+                        checked={column.getIsVisible()}
+                        onCheckedChange={(val) => column.toggleVisibility(Boolean(val))}
+                        className="text-xs"
+                      >
+                        {col.label}
+                      </DropdownMenuCheckboxItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+
+          {/* Bulk Selection Toolbar */}
+          {selectedIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-4 py-2 text-xs text-[var(--gc-info)]">
+              <span className="font-medium">{selectedIds.length} unit dipilih</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleExportExcel(selectedIds)}
+                  className="gcui-focus gcui-btn-secondary inline-flex min-h-[30px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Ekspor Terpilih</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    selectedIds.forEach((id) => dispatchWarmup(id));
+                    toast.success(`Instruksi pemanasan dikirim untuk ${selectedIds.length} unit`);
+                    setRowSelection({});
+                  }}
+                  className="gcui-focus gcui-btn-primary inline-flex min-h-[30px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
+                >
+                  <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Pemanasan Massal</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Data Table */}
+          {table.getRowModel().rows.length === 0 ? (
+            <div className="p-6">
+              <GcuiEmptyState
+                title="Tidak ada unit yang cocok dengan filter"
+                description="Ubah kata kunci pencarian, status kesehatan aki, atau filter zona untuk menampilkan unit lain."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setStatusFilter("ALL");
+                      setZoneFilter("ALL");
+                    }}
+                    className="gcui-focus gcui-btn-secondary min-h-[36px] rounded-[4px] px-3 text-xs font-medium"
+                  >
+                    Reset Filter
+                  </button>
+                }
+              />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[11px] font-medium text-[var(--gc-ink-secondary)]">
+                  {table.getHeaderGroups().map((headerGroup) => (
+                    <tr key={headerGroup.id}>
+                      {headerGroup.headers.map((header) => (
+                        <th key={header.id} className="px-4 py-2.5 whitespace-nowrap">
+                          {header.isPlaceholder
+                            ? null
+                            : flexRender(header.column.columnDef.header, header.getContext())}
+                        </th>
+                      ))}
+                    </tr>
+                  ))}
+                </thead>
+                <tbody className="divide-y divide-[var(--gc-border)]">
+                  {table.getRowModel().rows.map((row) => (
+                    <tr
+                      key={row.id}
+                      onClick={() => onInspectUnit(row.original.unit_id)}
+                      className={cn(
+                        "cursor-pointer transition-colors hover:bg-[var(--gc-hover)]",
+                        row.getIsSelected() && "bg-[var(--gc-active-bg)]/50",
+                      )}
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <td key={cell.id} className="px-4 py-2.5 align-middle whitespace-nowrap">
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* GCP Pagination Footer */}
+          <footer className="flex flex-col gap-3 border-t border-[var(--gc-border)] px-4 py-2.5 text-xs text-[var(--gc-ink-muted)] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <span>Baris per halaman:</span>
+              <select
+                aria-label="Jumlah baris per halaman"
+                value={pageSize}
+                onChange={(e) => table.setPageSize(Number(e.target.value))}
+                className="gcui-focus h-8 rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2 gcui-mono text-xs text-[var(--gc-ink)]"
+              >
+                {[10, 25, 50].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 sm:justify-end">
+              <span className="gcui-mono">
+                {startRow}-{endRow} dari {totalRows} unit
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => table.previousPage()}
+                  disabled={!table.getCanPreviousPage()}
+                  aria-label="Halaman sebelumnya"
+                  className="gcui-focus inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-[var(--gc-border)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => table.nextPage()}
+                  disabled={!table.getCanNextPage()}
+                  aria-label="Halaman berikutnya"
+                  className="gcui-focus inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-[var(--gc-border)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] disabled:opacity-40"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </footer>
+        </div>
+      </div>
+    </div>
+  );
+}

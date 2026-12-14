@@ -1,0 +1,564 @@
+import { useMemo, useState } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  FileSpreadsheet,
+  Flame,
+  Plus,
+  RefreshCw,
+} from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { toast } from "sonner";
+import { useTelemetry } from "@/context/TelemetryContext";
+import { getUnitConnectionState, voltageHistory } from "@/data/mockTelemetry";
+import { buildExportFilename, resolveExportTimeWindow } from "@/lib/battery-analytics";
+import { buildFormattedExcelPrettier } from "@/lib/excel-export";
+import { classifyUnitHealthCategory, computeFleetStatusCounts } from "@/lib/fleet-filter";
+import { computeZoneCounts } from "@/lib/pagination";
+import type { GcuiViewId } from "./gcui-types";
+import {
+  GcuiCard,
+  GcuiEmptyState,
+  GcuiKpiCard,
+  GcuiPageHeader,
+  GcuiStatusPill,
+} from "./GcuiPrimitives";
+import { cn } from "@/lib/utils";
+
+interface GcuiOverviewPageProps {
+  onNavigateView: (view: GcuiViewId, unitId?: string) => void;
+  onInspectUnit: (unitId: string) => void;
+  onOpenRegister: () => void;
+}
+
+export function GcuiOverviewPage({
+  onNavigateView,
+  onInspectUnit,
+  onOpenRegister,
+}: GcuiOverviewPageProps) {
+  const {
+    units,
+    configs,
+    history,
+    auditLogs,
+    tickets,
+    dataSource,
+    selectedId,
+    selectUnit,
+    dispatchWarmup,
+    pollNow,
+  } = useTelemetry();
+
+  const [chartUnitId, setChartUnitId] = useState<string>(selectedId);
+
+  const effectiveChartUnit = useMemo(
+    () => units.find((u) => u.unit_id === chartUnitId) ?? units[0],
+    [chartUnitId, units],
+  );
+
+  const statusCounts = useMemo(() => computeFleetStatusCounts(units, configs), [units, configs]);
+  const onlineCount = useMemo(
+    () => units.filter((u) => getUnitConnectionState(u, dataSource === "LIVE_API").isOnline).length,
+    [units, dataSource],
+  );
+
+  const avgVoltage = useMemo(() => {
+    if (units.length === 0) return 0;
+    const sum = units.reduce((acc, u) => acc + u.telemetry.v_bat, 0);
+    return sum / units.length;
+  }, [units]);
+
+  const urgentUnits = useMemo(() => {
+    return units
+      .filter((u) => {
+        const critV = configs[u.unit_id]?.crit_v ?? 11.8;
+        return classifyUnitHealthCategory(u, critV) !== "HEALTHY";
+      })
+      .slice()
+      .sort((a, b) => a.telemetry.v_bat - b.telemetry.v_bat);
+  }, [units, configs]);
+
+  const zoneSummaries = useMemo(() => {
+    const zones = computeZoneCounts(units);
+    return zones.map((z) => {
+      const zoneUnits = units.filter((u) => u.bay.toUpperCase().startsWith(z.zone));
+      const zoneOnline = zoneUnits.filter(
+        (u) => getUnitConnectionState(u, dataSource === "LIVE_API").isOnline,
+      ).length;
+      const zoneCritical = zoneUnits.filter(
+        (u) => classifyUnitHealthCategory(u, configs[u.unit_id]?.crit_v ?? 11.8) === "CRITICAL",
+      ).length;
+      const minV = zoneUnits.reduce(
+        (m, u) => Math.min(m, u.telemetry.v_bat),
+        Number.POSITIVE_INFINITY,
+      );
+      return {
+        zone: z.zone,
+        total: z.count,
+        online: zoneOnline,
+        critical: zoneCritical,
+        minV: Number.isFinite(minV) ? minV : 0,
+      };
+    });
+  }, [units, configs, dataSource]);
+
+  const chartSeries = useMemo(() => {
+    if (!effectiveChartUnit) return [];
+    const h = history[effectiveChartUnit.unit_id];
+    if (h && h.length >= 2) return h;
+    return voltageHistory(
+      effectiveChartUnit.telemetry.v_bat,
+      effectiveChartUnit.telemetry.engine_on,
+    );
+  }, [effectiveChartUnit, history]);
+
+  const chartStats = useMemo(() => {
+    if (chartSeries.length === 0) return { min: 0, max: 0, avg: 0 };
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
+    let sum = 0;
+    for (const pt of chartSeries) {
+      if (pt.v < min) min = pt.v;
+      if (pt.v > max) max = pt.v;
+      sum += pt.v;
+    }
+    return { min, max, avg: sum / chartSeries.length };
+  }, [chartSeries]);
+
+  const chartCritV = effectiveChartUnit
+    ? (configs[effectiveChartUnit.unit_id]?.crit_v ?? 11.8)
+    : 11.8;
+
+  const handleExportExcel = () => {
+    const xls = buildFormattedExcelPrettier(units, configs, history, "ALL", {
+      isLiveApi: dataSource === "LIVE_API",
+      tickets,
+      auditLogs,
+    });
+    const blob = new Blob([xls], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = buildExportFilename(
+      "ORION_TELEMETRY_REPORT",
+      "ALL",
+      resolveExportTimeWindow(),
+      "xls",
+    );
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Laporan Excel (${units.length} unit) diunduh`);
+  };
+
+  return (
+    <div className="flex flex-col">
+      <GcuiPageHeader
+        groupLabel="Pemantauan"
+        title="Ringkasan Armada"
+        subtitle="Ikhtisar kesehatan aki 12V, unit yang membutuhkan pemanasan, dan aktivitas log gudang stok."
+        actions={
+          <>
+            {dataSource === "LIVE_API" && (
+              <button
+                type="button"
+                onClick={pollNow}
+                className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Segarkan</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Ekspor Excel</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenRegister}
+              className="gcui-focus gcui-btn-primary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Daftarkan Unit</span>
+            </button>
+          </>
+        }
+      />
+
+      <div className="space-y-5 p-4 sm:p-6">
+        {/* 4 KPI Summary Cards */}
+        <section
+          aria-label="Ringkasan KPI armada"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <GcuiKpiCard
+            label="Total Unit & Koneksi"
+            value={onlineCount}
+            unit={`/ ${units.length} online`}
+            deltaText={`${statusCounts.HEALTHY} unit sehat di gudang`}
+            tone={onlineCount > 0 ? "success" : "neutral"}
+            onClick={() => onNavigateView("fleet")}
+          />
+          <GcuiKpiCard
+            label="Peringatan Kritis Aki"
+            value={statusCounts.CRITICAL}
+            unit="unit"
+            deltaText={
+              statusCounts.CRITICAL > 0
+                ? "Di bawah ambang kritis atau DTC aktif"
+                : "Tidak ada unit berstatus kritis"
+            }
+            tone={statusCounts.CRITICAL > 0 ? "danger" : "success"}
+            onClick={() => onNavigateView("fleet")}
+          />
+          <GcuiKpiCard
+            label="Antrean Perhatian / Pemanasan"
+            value={statusCounts.CRITICAL + statusCounts.WARNING}
+            unit="unit"
+            deltaText={`${statusCounts.WARNING} unit peringatan dini (< 12.30 V)`}
+            tone={statusCounts.WARNING > 0 || statusCounts.CRITICAL > 0 ? "warning" : "success"}
+            onClick={() => onNavigateView("warmup")}
+          />
+          <GcuiKpiCard
+            label="Rata-rata Tegangan Armada"
+            value={avgVoltage.toFixed(2)}
+            unit="V"
+            deltaText="Ambang standar siaga minimal 11.80 V"
+            tone={avgVoltage < 11.8 ? "danger" : avgVoltage < 12.3 ? "warning" : "info"}
+            onClick={() => onNavigateView("monitoring")}
+          />
+        </section>
+
+        {/* Primary 2-column Cloud Monitoring + Active Alerts */}
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+          <GcuiCard
+            title="Monitoring Tegangan Aki 12V"
+            subtitle={
+              effectiveChartUnit
+                ? `${effectiveChartUnit.unit_id} · ${effectiveChartUnit.model} ${effectiveChartUnit.trim}`
+                : "Pilih unit untuk inspeksi kurva tegangan"
+            }
+            className="xl:col-span-8"
+            actions={
+              units.length > 0 && effectiveChartUnit ? (
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="Pilih unit untuk grafik monitoring"
+                    value={effectiveChartUnit.unit_id}
+                    onChange={(e) => {
+                      setChartUnitId(e.target.value);
+                      selectUnit(e.target.value);
+                    }}
+                    className="gcui-focus h-8 rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2 text-xs text-[var(--gc-ink)]"
+                  >
+                    {units.map((u) => (
+                      <option key={u.unit_id} value={u.unit_id}>
+                        {u.bay} · {u.model} ({u.telemetry.v_bat.toFixed(2)} V)
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateView("monitoring", effectiveChartUnit.unit_id)}
+                    className="gcui-focus gcui-btn-secondary inline-flex h-8 items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
+                  >
+                    <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Detail</span>
+                  </button>
+                </div>
+              ) : undefined
+            }
+          >
+            {effectiveChartUnit ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-3.5 py-2.5 text-xs">
+                  <div>
+                    <span className="text-[var(--gc-ink-muted)]">Terbaru</span>
+                    <p className="gcui-mono text-sm font-medium text-[var(--gc-ink)]">
+                      {effectiveChartUnit.telemetry.v_bat.toFixed(2)} V
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[var(--gc-ink-muted)]">Rata-rata Sampel</span>
+                    <p className="gcui-mono text-sm font-medium text-[var(--gc-ink)]">
+                      {chartStats.avg.toFixed(2)} V
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[var(--gc-ink-muted)]">Rentang (Min - Maks)</span>
+                    <p className="gcui-mono text-sm font-medium text-[var(--gc-ink)]">
+                      {chartStats.min.toFixed(2)} - {chartStats.max.toFixed(2)} V
+                    </p>
+                  </div>
+                </div>
+
+                <div className="h-[250px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart
+                      data={chartSeries}
+                      margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
+                    >
+                      <CartesianGrid
+                        stroke="var(--chart-grid)"
+                        strokeDasharray="3 3"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="t"
+                        tick={{ fontSize: 11, fill: "var(--gc-ink-muted)" }}
+                        axisLine={{ stroke: "var(--gc-border)" }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        width={54}
+                        domain={[
+                          (dataMin: number) => Number((dataMin - 0.3).toFixed(1)),
+                          (dataMax: number) => Number((dataMax + 0.3).toFixed(1)),
+                        ]}
+                        tickFormatter={(val: number) => `${Number(val).toFixed(1)} V`}
+                        tick={{ fontSize: 11, fill: "var(--gc-ink-muted)" }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "var(--gc-surface)",
+                          borderColor: "var(--gc-border)",
+                          borderRadius: "6px",
+                          fontSize: "12px",
+                          color: "var(--gc-ink)",
+                        }}
+                      />
+                      <ReferenceLine
+                        y={chartCritV}
+                        stroke="var(--gc-danger)"
+                        strokeDasharray="4 4"
+                        label={{
+                          value: `Kritis ${chartCritV.toFixed(2)} V`,
+                          position: "insideTopRight",
+                          fill: "var(--gc-danger)",
+                          fontSize: 11,
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="v"
+                        name="Tegangan Aki (V)"
+                        stroke="var(--gc-primary)"
+                        strokeWidth={2}
+                        fill="var(--gc-primary)"
+                        fillOpacity={0.1}
+                        isAnimationActive={false}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            ) : (
+              <GcuiEmptyState
+                title="Belum ada unit terdaftar"
+                description="Daftarkan unit ESP32 pertama untuk mulai menampilkan tren tegangan aki."
+              />
+            )}
+          </GcuiCard>
+
+          <GcuiCard
+            title="Peringatan & Tindakan Mendesak"
+            subtitle="Unit kritis dan perhatian dini diurutkan dari tegangan terendah"
+            className="xl:col-span-4"
+            noPadding
+            actions={
+              <button
+                type="button"
+                onClick={() => onNavigateView("warmup")}
+                className="gcui-focus inline-flex items-center gap-1 text-xs font-medium text-[var(--gc-primary)] hover:underline"
+              >
+                <span>Antrean</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            }
+          >
+            {urgentUnits.length === 0 ? (
+              <div className="p-4">
+                <GcuiEmptyState
+                  title="Semua unit dalam kondisi sehat"
+                  description="Tidak ada aki di bawah ambang 12.30 V maupun kode gangguan DTC aktif."
+                />
+              </div>
+            ) : (
+              <ul className="divide-y divide-[var(--gc-border)]">
+                {urgentUnits.slice(0, 6).map((u) => {
+                  const critV = configs[u.unit_id]?.crit_v ?? 11.8;
+                  const cat = classifyUnitHealthCategory(u, critV);
+                  const isCrit = cat === "CRITICAL";
+                  return (
+                    <li
+                      key={u.unit_id}
+                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--gc-hover)]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onInspectUnit(u.unit_id)}
+                        className="gcui-focus min-w-0 flex-1 text-left"
+                      >
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle
+                            className={cn(
+                              "h-4 w-4 shrink-0",
+                              isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-warning)]",
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate text-xs font-medium text-[var(--gc-ink)]">
+                            {u.bay} · {u.model} {u.trim}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                          {u.unit_id} · {u.status_label}
+                        </p>
+                      </button>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span
+                          className={cn(
+                            "gcui-mono text-xs font-medium",
+                            isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-warning)]",
+                          )}
+                        >
+                          {u.telemetry.v_bat.toFixed(2)} V
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            dispatchWarmup(u.unit_id);
+                            toast.success(`Pemanasan dijadwalkan untuk ${u.unit_id}`);
+                          }}
+                          title="Jadwalkan pemanasan mesin"
+                          aria-label={`Jadwalkan pemanasan untuk ${u.unit_id}`}
+                          className="gcui-focus gcui-btn-secondary inline-flex h-8 w-8 items-center justify-center rounded-[4px]"
+                        >
+                          <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </GcuiCard>
+        </div>
+
+        {/* Bottom Row: Zone Breakdown + Recent Audit Trail */}
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+          <GcuiCard
+            title="Distribusi Zona Parkir (Bay)"
+            subtitle="Ringkasan jumlah unit, koneksi aktif, dan tegangan terendah per blok bay"
+            className="xl:col-span-6"
+            noPadding
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[11px] font-medium text-[var(--gc-ink-muted)]">
+                  <tr>
+                    <th className="px-4 py-2.5">Zona Bay</th>
+                    <th className="px-4 py-2.5 text-right">Total Unit</th>
+                    <th className="px-4 py-2.5 text-right">Online</th>
+                    <th className="px-4 py-2.5 text-right">Kritis</th>
+                    <th className="px-4 py-2.5 text-right">Voltase Min</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--gc-border)]">
+                  {zoneSummaries.map((z) => (
+                    <tr key={z.zone} className="hover:bg-[var(--gc-hover)]">
+                      <td className="px-4 py-2.5 font-medium text-[var(--gc-ink)]">
+                        Blok {z.zone}
+                      </td>
+                      <td className="px-4 py-2.5 text-right gcui-mono">{z.total}</td>
+                      <td className="px-4 py-2.5 text-right gcui-mono text-[var(--gc-success)]">
+                        {z.online}
+                      </td>
+                      <td className="px-4 py-2.5 text-right gcui-mono">
+                        {z.critical > 0 ? (
+                          <span className="text-[var(--gc-danger)]">{z.critical}</span>
+                        ) : (
+                          <span className="text-[var(--gc-ink-muted)]">0</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-right gcui-mono text-[var(--gc-ink)]">
+                        {z.minV.toFixed(2)} V
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </GcuiCard>
+
+          <GcuiCard
+            title="Aktivitas Audit Terbaru"
+            subtitle="Catatan kejadian sistem dan sinkronisasi node terbaru"
+            className="xl:col-span-6"
+            noPadding
+            actions={
+              <button
+                type="button"
+                onClick={() => onNavigateView("presence")}
+                className="gcui-focus inline-flex items-center gap-1 text-xs font-medium text-[var(--gc-primary)] hover:underline"
+              >
+                <span>Lihat semua log</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            }
+          >
+            <ul className="divide-y divide-[var(--gc-border)]">
+              {auditLogs.slice(0, 5).map((log) => (
+                <li
+                  key={log.id}
+                  className="flex items-start justify-between gap-3 px-4 py-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <GcuiStatusPill
+                        label={log.severity}
+                        tone={
+                          log.severity === "CRITICAL"
+                            ? "danger"
+                            : log.severity === "WARN"
+                              ? "warning"
+                              : "info"
+                        }
+                        icon="none"
+                      />
+                      <span className="gcui-mono font-medium text-[var(--gc-ink)] truncate">
+                        {log.unit_id}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[var(--gc-ink-secondary)] line-clamp-1">
+                      {log.message}
+                    </p>
+                  </div>
+                  <span className="gcui-mono shrink-0 text-[11px] text-[var(--gc-ink-muted)]">
+                    {log.created_at}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </GcuiCard>
+        </div>
+      </div>
+    </div>
+  );
+}

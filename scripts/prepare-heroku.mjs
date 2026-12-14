@@ -88,6 +88,10 @@ Options -Indexes
   # Serve pre-rendered /dashboard without directory trailing-slash redirect
   RewriteRule ^dashboard(?:/.*)?$ /dashboard/index.html [L]
 
+  # Serve pre-rendered /gcui and /gcui/dashboard (Google Cloud Console UI)
+  RewriteRule ^gcui/?$ /gcui/index.html [L]
+  RewriteRule ^gcui/dashboard(?:/.*)?$ /gcui/dashboard/index.html [L]
+
   # Root & SPA fallback
   RewriteRule ^ /index.html [L]
 </IfModule>
@@ -118,6 +122,12 @@ async function main() {
   await mkdir(outputPublicDir, { recursive: true });
   await prerenderRoute(server, "/", path.join(outputPublicDir, "index.html"));
   await prerenderRoute(server, "/dashboard", path.join(outputPublicDir, "dashboard", "index.html"));
+  await prerenderRoute(server, "/gcui", path.join(outputPublicDir, "gcui", "index.html"));
+  await prerenderRoute(
+    server,
+    "/gcui/dashboard",
+    path.join(outputPublicDir, "gcui", "dashboard", "index.html"),
+  );
 
   await rm(backendDestDir, { recursive: true, force: true });
   await mkdir(backendDestDir, { recursive: true });
