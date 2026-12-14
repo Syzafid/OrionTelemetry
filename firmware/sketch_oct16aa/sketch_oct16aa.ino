@@ -24,13 +24,14 @@
 #include "driver/twai.h"
 #include "esp_sleep.h"
 #include "esp_wifi.h"
+#include <lwip/dns.h>
 
 // Forward Declaration untuk Arduino IDE Preprocessor (C++ prototype resolver)
 struct TelemetryItem;
 
 // ======================== PILIH VERSI HARDWARE PCB ===========================
 // Pilih 1 untuk PCB v1.0 (R1=300k, R2=68k) atau 2 untuk PCB v2.0 (R1=100k, R2=27k)
-#define ORION_PCB_VERSION 1
+#define ORION_PCB_VERSION 2
 // 0 = Produksi / Mobil Nyata (jangan buat data RPM/Coolant/BBM palsu saat ECU mati)
 // 1 = Bench-Test Simulator Fallback saat sensor/ECU belum terpasang
 #define ORION_BENCH_SIM_FALLBACK 0
@@ -837,7 +838,9 @@ void decodeObdDtcBytes(uint8_t b1, uint8_t b2, char *outStr, size_t maxLen) {
 int8_t sniffCanBaudPassive(bool use250k, uint32_t listenMs = 60) {
   twai_general_config_t g_config = TWAI_GENERAL_CONFIG_DEFAULT((gpio_num_t)PIN_CAN_TX, (gpio_num_t)PIN_CAN_RX, TWAI_MODE_LISTEN_ONLY);
   g_config.rx_queue_len          = 16;
-  twai_timing_config_t  t_config = use250k ? TWAI_TIMING_CONFIG_250KBITS() : TWAI_TIMING_CONFIG_500KBITS();
+  const twai_timing_config_t t_config_250k = TWAI_TIMING_CONFIG_250KBITS();
+  const twai_timing_config_t t_config_500k = TWAI_TIMING_CONFIG_500KBITS();
+  twai_timing_config_t  t_config = use250k ? t_config_250k : t_config_500k;
   twai_filter_config_t  f_config = TWAI_FILTER_CONFIG_ACCEPT_ALL();
 
   if (twai_driver_install(&g_config, &t_config, &f_config) != ESP_OK) {
@@ -875,7 +878,9 @@ int8_t sniffCanBaudPassive(bool use250k, uint32_t listenMs = 60) {
 bool installTwaiForObdProto(uint8_t proto) {
   twai_general_config_t g_config = TWAI_GENERAL_CONFIG_DEFAULT((gpio_num_t)PIN_CAN_TX, (gpio_num_t)PIN_CAN_RX, TWAI_MODE_NORMAL);
   g_config.rx_queue_len          = 32; // Cegah buffer RX meluap oleh trafik bus CAN mobil asli
-  twai_timing_config_t  t_config = isObdProto250k(proto) ? TWAI_TIMING_CONFIG_250KBITS() : TWAI_TIMING_CONFIG_500KBITS();
+  const twai_timing_config_t t_config_250k = TWAI_TIMING_CONFIG_250KBITS();
+  const twai_timing_config_t t_config_500k = TWAI_TIMING_CONFIG_500KBITS();
+  twai_timing_config_t  t_config = isObdProto250k(proto) ? t_config_250k : t_config_500k;
   twai_filter_config_t  f_config = {};
 
   if (isObdProto29Bit(proto)) {
@@ -1975,7 +1980,9 @@ void setup() {
                     WiFi.localIP().toString().c_str(), WiFi.gatewayIP().toString().c_str(),
                     WiFi.dnsIP(0).toString().c_str());
       // Tetapkan DNS publik 8.8.8.8 sebagai sekunder jika DNS resolver internal hotspot bermasalah
-      WiFi.dnsIP(1, IPAddress(8, 8, 8, 8));
+      ip_addr_t fallbackDns;
+      IP_ADDR4(&fallbackDns, 8, 8, 8, 8);
+      dns_setserver(1, &fallbackDns);
     } else if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
       uint8_t reason = info.wifi_sta_disconnected.reason;
       Serial.printf("[WIFI EVENT] Terputus / Gagal! Kode: %u (%s)\n",
