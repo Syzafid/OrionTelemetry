@@ -8,6 +8,7 @@ import {
   Minimize2,
   Moon,
   MoreHorizontal,
+  PanelsTopLeft,
   Radio,
   Settings2,
   Sun,
@@ -32,6 +33,7 @@ import {
 import { OrionLogo } from "./OrionLogo";
 import { Led } from "./primitives";
 import { ThemeToggle } from "./ThemeToggle";
+import { computeAvgValidRssi } from "@/lib/telemetry-formatters";
 import { cn } from "@/lib/utils";
 import * as m from "motion/react-m";
 import { DURATION, EASE_STANDARD } from "@/lib/motion-tokens";
@@ -240,12 +242,8 @@ export function TopNav() {
   const onlineCount = activeOnlineUnits.length;
   const totalCount = units.length;
   const rssiSource = inYardUnits.length > 0 ? inYardUnits : units;
-  const avgRssi =
-    rssiSource.length > 0
-      ? Math.round(
-          rssiSource.reduce((acc, u) => acc + (u.telemetry?.rssi ?? -90), 0) / rssiSource.length,
-        )
-      : null;
+  const avgRssi = computeAvgValidRssi(rssiSource);
+  const avgRssiLabel = avgRssi !== null ? `${avgRssi} dBm` : "-- dBm";
 
   const apTone: "emerald" | "amber" | "crimson" =
     inYardUnits.length === 0 && onlineCount === 0
@@ -259,9 +257,9 @@ export function TopNav() {
   const apLabel =
     onlineCount === 0
       ? inYardUnits.length > 0
-        ? `Yard AP (0/${totalCount} Live · ${inYardUnits.length} Deep Sleep, ${avgRssi} dBm)`
+        ? `Yard AP (0/${totalCount} Live · ${inYardUnits.length} Deep Sleep, ${avgRssiLabel})`
         : `Yard AP (0/${totalCount} Online)`
-      : `Yard AP (${onlineCount}/${totalCount} Online, Avg ${avgRssi} dBm)`;
+      : `Yard AP (${onlineCount}/${totalCount} Online, Avg ${avgRssiLabel})`;
 
   const apLabelMobile =
     onlineCount === 0 && inYardUnits.length > 0
@@ -277,7 +275,7 @@ export function TopNav() {
             className="flex min-h-[44px] md:min-h-[36px] shrink-0 items-center gap-2 sm:gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="ORION: Kembali ke beranda"
           >
-            <OrionLogo variant="icon" animateDraw className="h-7 w-7 sm:h-8 sm:w-8 shrink-0" />
+            <OrionLogo variant="emblem" animateDraw className="h-7 w-7 sm:h-8 sm:w-8 shrink-0" />
             <div className="leading-tight">
               <div className="font-display text-sm sm:text-base font-medium tracking-[0.06em] text-foreground">
                 ORION
@@ -483,6 +481,21 @@ export function TopNav() {
 
             {/* Secondary flat utility strip */}
             <div className="flex items-center gap-0.5 sm:border-l sm:border-hairline sm:pl-1.5">
+              <Link
+                to="/gcui/dashboard"
+                title="Buka tampilan Google Cloud Console (/gcui/dashboard)"
+                aria-label="Buka Google Cloud Console UI"
+                className="hidden sm:inline-flex min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-transparent px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <PanelsTopLeft
+                  size={16}
+                  strokeWidth={1.5}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="hidden 2xl:inline whitespace-nowrap">Cloud Console</span>
+              </Link>
+
               <a
                 href="/docs/"
                 title="Buka Dokumentasi Teknis ORION (/docs/)"
@@ -595,6 +608,14 @@ export function TopNav() {
                       <span>Docs</span>
                     </a>
 
+                    <Link
+                      to="/gcui/dashboard"
+                      className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
+                    >
+                      <PanelsTopLeft size={15} strokeWidth={1.5} aria-hidden="true" />
+                      <span>Cloud Console</span>
+                    </Link>
+
                     {isFullscreenSupported && (
                       <button
                         type="button"
@@ -676,6 +697,15 @@ export function TopNav() {
           </nav>
           <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background via-background/70 to-transparent lg:hidden" />
         </div>
+        {live && apiStatus === "CONNECTING" && (
+          <div
+            role="progressbar"
+            aria-label="Menyinkronkan data telemetri"
+            className="h-[2px] w-full overflow-hidden bg-hairline/40"
+          >
+            <div className="h-full hmi-progress-indeterminate" />
+          </div>
+        )}
       </header>
 
       {commandMounted && (

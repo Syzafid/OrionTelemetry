@@ -95,7 +95,9 @@ function SidebarNavContent({
                         aria-hidden="true"
                         className={cn(
                           "absolute -right-1 -top-1 h-2 w-2 rounded-full ring-2 ring-[var(--gc-surface)]",
-                          item.id === "fleet" ? "bg-[#c5221f]" : "bg-[#b06000]",
+                          item.id === "fleet"
+                            ? "bg-[var(--gc-badge-danger-bg)]"
+                            : "bg-[var(--gc-badge-warning-bg)]",
                         )}
                       />
                     )}
@@ -124,7 +126,7 @@ function SidebarNavContent({
                       <TooltipTrigger asChild>{buttonEl}</TooltipTrigger>
                       <TooltipContent
                         side="right"
-                        className="border border-[#3c4043] bg-[#202124] px-2.5 py-1.5 text-xs text-white shadow-md"
+                        className="border border-[var(--gc-tooltip-border)] bg-[var(--gc-tooltip-bg)] px-2.5 py-1.5 text-xs text-[var(--gc-tooltip-ink)] shadow-md"
                       >
                         {item.label}
                         {badgeCount > 0 ? ` (${badgeCount})` : ""}

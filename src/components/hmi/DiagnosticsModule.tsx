@@ -38,6 +38,7 @@ import {
   type DiagnosticsChartPoint,
 } from "@/lib/obd-diagnostics";
 import { formatDurationCompact, getVehicleElectricalProfile } from "@/lib/vehicle-topology";
+import { describeDtcCode } from "@/lib/telemetry-formatters";
 import { useChartIntroOnly } from "./motion-bits";
 import { Led, Panel } from "./primitives";
 import { UnitQuickSelector } from "./UnitQuickSelector";
@@ -1051,11 +1052,23 @@ export function DiagnosticsModule() {
                     </div>
                   </div>
                 ) : hasDtc ? (
-                  <div className="mt-3 num text-xs text-foreground/90">
-                    Kode kerusakan tersimpan <strong className="text-crimson">{t.dtc}</strong>{" "}
-                    dilaporkan melalui pembacaan pasif Mode 03. Lakukan pemeriksaan scanner bengkel
-                    resmi MUT-III.
-                  </div>
+                  (() => {
+                    const dtcMeta = describeDtcCode(t.dtc);
+                    return (
+                      <div className="mt-4 space-y-2 border-t border-hairline/70 pt-3">
+                        <div className="font-display text-sm font-semibold text-foreground">
+                          {dtcMeta.title}
+                        </div>
+                        <div className="label-hmi text-xs text-muted-foreground">
+                          {dtcMeta.subsystem}
+                        </div>
+                        <p className="num text-xs leading-relaxed text-foreground/90">
+                          {dtcMeta.action}. Lakukan verifikasi lanjutan memakai scanner bengkel
+                          resmi MUT-III apabila diperlukan.
+                        </p>
+                      </div>
+                    );
+                  })()
                 ) : (
                   <div className="mt-3 num text-xs text-muted-foreground leading-relaxed">
                     Tidak ada kode kerusakan mesin tersimpan pada memori ECU (P0000). Seluruh sensor

@@ -22,6 +22,7 @@ import {
   resolveRawEventStatus,
 } from "@/lib/presence-analytics";
 import { formatDurationCompact } from "@/lib/vehicle-topology";
+import { formatRssiSafe } from "@/lib/telemetry-formatters";
 import { paginateSlice } from "@/lib/pagination";
 import { PaginationBar } from "./PaginationBar";
 import { UnitQuickSelector } from "./UnitQuickSelector";
@@ -354,6 +355,15 @@ export function PresenceModule() {
             <span>
               Zona: <strong className="text-foreground">{activeZone}</strong>
               {resolvedSsid ? ` (${resolvedSsid})` : ""}
+            </span>
+            <span className="text-border" aria-hidden="true">
+              |
+            </span>
+            <span>
+              Sinyal:{" "}
+              <strong className="text-foreground">
+                {formatRssiSafe(selected.telemetry.rssi, conn.isOnline).value}
+              </strong>
             </span>
           </div>
 

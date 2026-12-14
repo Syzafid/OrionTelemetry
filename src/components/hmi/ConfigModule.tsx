@@ -296,6 +296,30 @@ export function ConfigModule() {
     () => validateOlsCalibrationFit(fit, validCalCount),
     [fit, validCalCount],
   );
+  const residualAudit = useMemo(() => {
+    const items = cal.map((row, idx) => {
+      const dmm = Number.parseFloat(row.dmm);
+      const mv = Number.parseFloat(row.mv);
+      if (!Number.isFinite(dmm) || !Number.isFinite(mv) || dmm <= 0 || mv <= 0) {
+        return { label: `#${idx + 1}`, residualMv: null as number | null };
+      }
+      const predicted = fit.slope * mv + fit.offset;
+      return {
+        label: `#${idx + 1}`,
+        residualMv: Math.round((predicted - dmm) * 1000),
+      };
+    });
+    const absValues = items
+      .map((item) => item.residualMv)
+      .filter((v): v is number => v !== null)
+      .map((v) => Math.abs(v));
+    const maxAbsMv = absValues.length > 0 ? Math.max(...absValues) : null;
+    return {
+      items,
+      maxAbsMv,
+      sopPass: maxAbsMv !== null && maxAbsMv <= 15,
+    };
+  }, [cal, fit]);
 
   const activePreset = PCB_ADC_PRESETS[pcbVersion];
 
@@ -1714,6 +1738,52 @@ export function ConfigModule() {
                   </div>
                 </div>
               </div>
+
+              {validCalCount >= 2 && (
+                <div className="rounded-[4px] border border-hairline bg-background/40 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="label-hmi text-[11px] text-foreground">
+                      Verifikasi Residual Titik Uji (SOP C.1)
+                    </span>
+                    <span
+                      className={cn(
+                        "num rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                        residualAudit.sopPass
+                          ? "border-emerald/40 bg-emerald/10 text-emerald"
+                          : "border-amber/50 bg-amber/10 text-amber",
+                      )}
+                    >
+                      {residualAudit.sopPass
+                        ? `Lulus SOP (Maks ±${residualAudit.maxAbsMv} mV)`
+                        : `Perlu Cek Ulang (Maks ±${residualAudit.maxAbsMv ?? "--"} mV)`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                    {residualAudit.items.map((item) => (
+                      <div
+                        key={item.label}
+                        className="flex items-center justify-between rounded-[4px] border border-hairline/70 bg-card/60 px-2 py-1 text-[11px]"
+                      >
+                        <span className="text-muted-foreground">{item.label}</span>
+                        <span
+                          className={cn(
+                            "font-mono font-medium",
+                            item.residualMv === null
+                              ? "text-muted-foreground"
+                              : Math.abs(item.residualMv) <= 15
+                                ? "text-emerald"
+                                : "text-amber",
+                          )}
+                        >
+                          {item.residualMv === null
+                            ? "--"
+                            : `${item.residualMv >= 0 ? "+" : ""}${item.residualMv} mV`}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {!olsValidation.valid && (
                 <div

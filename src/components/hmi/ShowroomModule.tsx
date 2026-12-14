@@ -5,6 +5,7 @@ import { getUnitConnectionState } from "@/data/mockTelemetry";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
 import { Led, Panel, Stat, unitTone, fmtV } from "./primitives";
 import { cn } from "@/lib/utils";
+import { formatRssiSafe, formatUnitStatusLabel } from "@/lib/telemetry-formatters";
 import {
   formatDurationCompact,
   formatSleepInterval,
@@ -117,7 +118,14 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                       : "border-input bg-card text-foreground hover:border-foreground/60",
                   )}
                 >
-                  <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <RefreshCw
+                    size={16}
+                    strokeWidth={1.5}
+                    className={cn(
+                      apiStatus === "CONNECTING" && "animate-spin motion-reduce:animate-none",
+                    )}
+                    aria-hidden="true"
+                  />
                   <span>Segarkan Data ({lastSyncTime ?? "--"})</span>
                 </button>
               )}
@@ -133,7 +141,12 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
               <div className="flex items-center gap-1.5">
                 <Led tone={tone} />
                 <span className="num text-xs font-medium text-foreground">
-                  {selected.status_label}
+                  {formatUnitStatusLabel(
+                    selected.status_label,
+                    t.v_bat,
+                    selectedConfig?.crit_v ?? 11.8,
+                    t.engine_on,
+                  )}
                 </span>
               </div>
               <span
@@ -289,7 +302,10 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
               Protokol: <strong className="font-medium text-foreground">ORION v1.6.2</strong>
             </span>
             <span className="border-l border-hairline pl-3">
-              Sinyal: <strong className="font-medium text-foreground">{t.rssi} dBm</strong>
+              Sinyal:{" "}
+              <strong className="font-medium text-foreground">
+                {formatRssiSafe(t.rssi, conn.isOnline).value}
+              </strong>
             </span>
             <span className="border-l border-hairline pl-3">
               Boot #{t.boot} · Seq:{" "}
@@ -384,7 +400,12 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                   <div className="mt-2 flex flex-col gap-1 border-t border-hairline/60 pt-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className={cn("num text-xs font-medium", `text-${tn}`)}>
-                        {u.status_label}
+                        {formatUnitStatusLabel(
+                          u.status_label,
+                          u.telemetry.v_bat,
+                          configs[u.unit_id]?.crit_v ?? 11.8,
+                          u.telemetry.engine_on,
+                        )}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2 num text-xs">

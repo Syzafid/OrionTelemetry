@@ -47,7 +47,7 @@ import {
 import { OrionLogo } from "./OrionLogo";
 import { PaginationBar } from "./PaginationBar";
 import { UnitQrCode, buildUnitDeepLinkUrl } from "./UnitQrCode";
-import { Led, Stat, unitTone, fmtV } from "./primitives";
+import { Led, Stat, unitTone, fmtV, type Tone } from "./primitives";
 import { computeZoneCounts, extractBayZone, paginateSlice } from "@/lib/pagination";
 import {
   buildExportFilename,
@@ -70,6 +70,12 @@ import {
   type FleetStatusFilter,
 } from "@/lib/fleet-filter";
 import { formatDurationCompact, formatSleepInterval } from "@/lib/vehicle-topology";
+import {
+  buildSparklinePath,
+  formatPredictionStatusId,
+  formatRssiSafe,
+  formatUnitStatusLabel,
+} from "@/lib/telemetry-formatters";
 import { cn } from "@/lib/utils";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -100,6 +106,51 @@ function formatMmSs(totalSec: number): string {
   const m = Math.floor(totalSec / 60);
   const s = totalSec % 60;
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+type FleetSavedView = "ALL" | "ACTION_NEEDED" | "AWAY" | "OFFLINE";
+
+function HmiSparkline({
+  points,
+  critV,
+  tone,
+}: {
+  points: ReadonlyArray<{ v: number }>;
+  critV: number;
+  tone: Tone;
+}) {
+  const geom = buildSparklinePath(points, 72, 22, critV);
+  const stroke = HEX[tone];
+  return (
+    <svg
+      width={72}
+      height={22}
+      viewBox="0 0 72 22"
+      role="img"
+      aria-label={`Grafik tren voltase mini, arah ${geom.trend === "up" ? "naik" : geom.trend === "down" ? "turun" : "stabil"}`}
+      className="shrink-0 overflow-visible"
+    >
+      <line
+        x1={2}
+        x2={70}
+        y1={geom.critY}
+        y2={geom.critY}
+        stroke="var(--crimson)"
+        strokeOpacity={0.45}
+        strokeWidth={1}
+        strokeDasharray="2 2"
+      />
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={geom.polyline}
+      />
+      <circle cx={geom.lastX} cy={geom.lastY} r={2.2} fill={stroke} />
+    </svg>
+  );
 }
 
 const MONTH_OPTIONS = [
@@ -206,6 +257,7 @@ export function FleetModule() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<FleetStatusFilter>("ALL");
   const [zoneFilter, setZoneFilter] = useState<string>("ALL");
+  const [savedView, setSavedView] = useState<FleetSavedView>("ALL");
   const [sortBy, setSortBy] = useState<FleetSortMode>("PRIORITY");
   const [viewMode, setViewMode] = useState<"CARDS" | "TABLE">("CARDS");
   const [cardPageSize, setCardPageSize] = useState<number>(3);
@@ -236,10 +288,10 @@ export function FleetModule() {
   const [techName, setTechName] = useState("");
   const [techNotes, setTechNotes] = useState("");
 
-  // Reset page to first slice whenever search, status, zone, sort, or view changes
+  // Reset page to first slice whenever search, status, zone, savedView, sort, or view changes
   useEffect(() => {
     setPage(0);
-  }, [searchQuery, statusFilter, zoneFilter, sortBy, viewMode]);
+  }, [searchQuery, statusFilter, zoneFilter, savedView, sortBy, viewMode]);
 
   useEffect(() => {
     const hasRunningUnit = units.some((u) => u.in_yard && u.telemetry.engine_on);
@@ -383,6 +435,26 @@ export function FleetModule() {
   }, []);
 
   const counts = useMemo(() => computeFleetStatusCounts(units, configs), [units, configs]);
+  const isLiveApi = dataSource === "LIVE_API";
+
+  const savedViewCounts = useMemo(() => {
+    let actionNeeded = 0;
+    let away = 0;
+    let offline = 0;
+    for (const u of units) {
+      const crit = configs[u.unit_id]?.crit_v ?? 11.8;
+      if (
+        u.telemetry.crit_alert ||
+        u.telemetry.v_bat < Math.max(12.3, crit) ||
+        u.telemetry.dtc_cnt > 0
+      ) {
+        actionNeeded += 1;
+      }
+      if (!u.in_yard) away += 1;
+      if (!getUnitConnectionState(u, isLiveApi).isOnline) offline += 1;
+    }
+    return { actionNeeded, away, offline };
+  }, [units, configs, isLiveApi]);
 
   const filteredUnits = useMemo(
     () =>
@@ -390,8 +462,21 @@ export function FleetModule() {
         searchQuery,
         statusFilter,
         sortBy,
+      }).filter((u) => {
+        if (savedView === "ALL") return true;
+        if (savedView === "ACTION_NEEDED") {
+          const crit = configs[u.unit_id]?.crit_v ?? 11.8;
+          return (
+            u.telemetry.crit_alert ||
+            u.telemetry.v_bat < Math.max(12.3, crit) ||
+            u.telemetry.dtc_cnt > 0
+          );
+        }
+        if (savedView === "AWAY") return !u.in_yard;
+        if (savedView === "OFFLINE") return !getUnitConnectionState(u, isLiveApi).isOnline;
+        return true;
       }),
-    [units, configs, history, searchQuery, statusFilter, sortBy],
+    [units, configs, history, searchQuery, statusFilter, sortBy, savedView, isLiveApi],
   );
 
   const zoneCounts = useMemo(() => computeZoneCounts(filteredUnits), [filteredUnits]);
@@ -559,6 +644,7 @@ export function FleetModule() {
     setSearchQuery("");
     setStatusFilter("ALL");
     setZoneFilter("ALL");
+    setSavedView("ALL");
     setSortBy("PRIORITY");
     setPage(0);
   }, []);
@@ -751,6 +837,119 @@ export function FleetModule() {
               <span>Unduh CSV ({exportUnitCount})</span>
             </button>
           </div>
+        </div>
+
+        {/* Saved Views + Removable Active Filter Chips */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-1.5">
+          <div className="scrollbar-none flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto sm:overflow-visible max-w-full">
+            <span className="label-hmi mr-1 shrink-0 text-[11px]">Tampilan:</span>
+            {(
+              [
+                {
+                  id: "ACTION_NEEDED",
+                  label: "Perlu Tindakan",
+                  count: savedViewCounts.actionNeeded,
+                },
+                { id: "AWAY", label: "Di Luar Gudang", count: savedViewCounts.away },
+                { id: "OFFLINE", label: "Node Offline", count: savedViewCounts.offline },
+              ] as const
+            ).map((preset) => {
+              const active = savedView === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSavedView(active ? "ALL" : preset.id)}
+                  className={cn(
+                    "num inline-flex min-h-[44px] md:min-h-[28px] shrink-0 cursor-pointer items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                    active
+                      ? "border-crimson/60 bg-crimson/15 font-semibold text-crimson"
+                      : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span>{preset.label}</span>
+                  <span className="rounded-[4px] bg-card px-1 py-0.5 text-[11px] font-medium">
+                    {preset.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {(searchQuery.trim() !== "" ||
+            statusFilter !== "ALL" ||
+            effectiveZoneFilter !== "ALL" ||
+            savedView !== "ALL") && (
+            <div className="flex flex-wrap items-center gap-1.5 num text-[11px]">
+              <span className="text-muted-foreground">Filter aktif:</span>
+              {searchQuery.trim() !== "" && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label={`Hapus filter pencarian ${searchQuery}`}
+                  className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+                >
+                  <span>Cari: &ldquo;{searchQuery.trim()}&rdquo;</span>
+                  <X size={11} aria-hidden="true" />
+                </button>
+              )}
+              {statusFilter !== "ALL" && (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("ALL")}
+                  aria-label={`Hapus filter status ${statusFilter}`}
+                  className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+                >
+                  <span>
+                    Status:{" "}
+                    {statusFilter === "CRITICAL"
+                      ? "Kritis"
+                      : statusFilter === "WARNING"
+                        ? "Peringatan"
+                        : "Normal / Mengisi"}
+                  </span>
+                  <X size={11} aria-hidden="true" />
+                </button>
+              )}
+              {effectiveZoneFilter !== "ALL" && (
+                <button
+                  type="button"
+                  onClick={() => setZoneFilter("ALL")}
+                  aria-label={`Hapus filter zona ${effectiveZoneFilter}`}
+                  className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+                >
+                  <span>Zona: {effectiveZoneFilter}</span>
+                  <X size={11} aria-hidden="true" />
+                </button>
+              )}
+              {savedView !== "ALL" && (
+                <button
+                  type="button"
+                  onClick={() => setSavedView("ALL")}
+                  aria-label="Hapus tampilan tersimpan"
+                  className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+                >
+                  <span>
+                    Tampilan:{" "}
+                    {savedView === "ACTION_NEEDED"
+                      ? "Perlu Tindakan"
+                      : savedView === "AWAY"
+                        ? "Di Luar Gudang"
+                        : "Node Offline"}
+                  </span>
+                  <X size={11} aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center px-2 py-0.5 font-semibold text-crimson hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                Reset semua
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Compact Quick-Jump & Zone Filter Bar (adapts cleanly for > 12 units) */}
@@ -956,8 +1155,11 @@ export function FleetModule() {
                         <span className="font-normal text-muted-foreground">{u.trim}</span>
                       </div>
                     </div>
-                    <div className={cn("num text-base font-semibold shrink-0", `text-${tone}`)}>
-                      {fmtV(t.v_bat)}V
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <div className={cn("num text-base font-semibold", `text-${tone}`)}>
+                        {fmtV(t.v_bat)}V
+                      </div>
+                      <HmiSparkline points={data} critV={crit} tone={tone} />
                     </div>
                   </div>
 
@@ -1072,13 +1274,18 @@ export function FleetModule() {
                         <div className="text-[11px] text-muted-foreground">{u.vin}</div>
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap">
-                        <div className={cn("text-sm font-semibold", `text-${tone}`)}>
-                          {fmtV(t.v_bat)} V
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {prediction.slopeMvPerHour >= 0 ? "+" : ""}
-                          {prediction.slopeMvPerHour.toFixed(0)} mV/jam · Suhu{" "}
-                          {t.rtc_temp_c.toFixed(1)}°C
+                        <div className="flex items-center gap-2.5">
+                          <HmiSparkline points={data} critV={crit} tone={tone} />
+                          <div>
+                            <div className={cn("text-sm font-semibold", `text-${tone}`)}>
+                              {fmtV(t.v_bat)} V
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {prediction.slopeMvPerHour >= 0 ? "+" : ""}
+                              {prediction.slopeMvPerHour.toFixed(0)} mV/jam · Suhu{" "}
+                              {t.rtc_temp_c.toFixed(1)}°C
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap">
@@ -1089,7 +1296,7 @@ export function FleetModule() {
                           )}
                         >
                           <Led tone={prediction.tone} />
-                          <span>{prediction.statusText}</span>
+                          <span>{formatPredictionStatusId(prediction.statusText)}</span>
                         </span>
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap">
@@ -1537,7 +1744,7 @@ export function FleetModule() {
                       <div className="flex items-center justify-between gap-2 text-muted-foreground">
                         <span>Status Unit:</span>
                         <span className={cn("font-semibold truncate", `text-${tone}`)}>
-                          {u.status_label}
+                          {formatUnitStatusLabel(u.status_label, t.v_bat, crit, t.engine_on)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 text-muted-foreground">
@@ -1555,7 +1762,8 @@ export function FleetModule() {
                       <div className="flex items-center justify-between gap-2 text-muted-foreground">
                         <span>Jaringan &amp; Buffer:</span>
                         <span className="font-medium text-foreground">
-                          {zoneOrSsid} ({t.rssi} dBm) · {u.buffer_used} slot
+                          {zoneOrSsid} ({formatRssiSafe(t.rssi, conn.isOnline).value}) ·{" "}
+                          {u.buffer_used} slot
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 text-muted-foreground">
@@ -2187,7 +2395,7 @@ function PdiCertificateModal({
           <div>
             <div className="label-hmi text-[11px]">Wake Counter &amp; Jaringan</div>
             <div className="num mt-0.5 text-xs text-foreground">
-              Boot #{t.boot} · {t.rssi} dBm (
+              Boot #{t.boot} · {formatRssiSafe(t.rssi, conn.isOnline).value} (
               {(t.sync_ssid || unit.sync_ssid || "").trim() || unit.net_zone || "YARD"})
             </div>
           </div>

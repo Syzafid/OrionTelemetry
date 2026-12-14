@@ -22,14 +22,30 @@ const ConfigModule = lazy(loadConfigModule);
 
 function ModuleLoadingFallback() {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="panel flex flex-1 min-h-[320px] items-center justify-center p-6"
-    >
-      <span className="num text-xs text-muted-foreground tracking-wider">
-        Memuat tampilan dashboard...
-      </span>
+    <div role="status" aria-live="polite" className="flex flex-1 min-h-[320px] flex-col gap-3 p-1">
+      <span className="sr-only">Memuat tampilan dashboard...</span>
+      <div className="panel flex h-12 items-center justify-between gap-3 px-4">
+        <div className="hmi-shimmer h-3.5 w-44 rounded-[4px]" />
+        <div className="flex items-center gap-2">
+          <div className="hmi-shimmer h-6 w-20 rounded-[4px]" />
+          <div className="hmi-shimmer h-6 w-20 rounded-[4px]" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="panel space-y-2.5 p-4">
+            <div className="hmi-shimmer h-3 w-24 rounded-[4px]" />
+            <div className="hmi-shimmer h-6 w-32 rounded-[4px]" />
+            <div className="hmi-shimmer h-3 w-full rounded-[4px]" />
+          </div>
+        ))}
+      </div>
+      <div className="panel flex-1 min-h-[180px] space-y-3 p-4">
+        <div className="hmi-shimmer h-4 w-56 rounded-[4px]" />
+        <div className="hmi-shimmer h-3 w-full rounded-[4px]" />
+        <div className="hmi-shimmer h-3 w-5/6 rounded-[4px]" />
+        <div className="hmi-shimmer h-28 w-full rounded-[4px]" />
+      </div>
     </div>
   );
 }

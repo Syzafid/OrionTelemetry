@@ -75,8 +75,8 @@ export function GcuiMobileBottomNav({
                   className={cn(
                     "gcui-mono absolute -right-3 -top-2 inline-flex min-w-[18px] items-center justify-center rounded-full px-1 text-xs font-medium leading-[18px]",
                     item.badgeTone === "danger"
-                      ? "bg-[#c5221f] text-white"
-                      : "bg-[#b06000] text-white",
+                      ? "bg-[var(--gc-badge-danger-bg)] text-[var(--gc-badge-ink)]"
+                      : "bg-[var(--gc-badge-warning-bg)] text-[var(--gc-badge-ink)]",
                   )}
                 >
                   {item.badge}

@@ -6,6 +6,7 @@ import {
 } from "@/data/mockTelemetry";
 import { fmtV, Led, type Tone } from "./primitives";
 import { cn } from "@/lib/utils";
+import { formatRssiSafe } from "@/lib/telemetry-formatters";
 import {
   formatDurationCompact,
   formatSleepInterval,
@@ -151,7 +152,7 @@ export function VehicleTopologyMap({
     rf_network: {
       title: "PROBE 06: ANTENA RF DUAL-BAND & GEOFENCE",
       location: "Pilar A Atap Kabin Interior",
-      reading: `Zona: ${unit.net_zone ?? "YARD"}${resolvedSsid ? ` (${resolvedSsid})` : ""} · ${t.rssi} dBm | ${conn.badgeText} | Buffer: ${unit.buffer_used} rec`,
+      reading: `Zona: ${unit.net_zone ?? "YARD"}${resolvedSsid ? ` (${resolvedSsid})` : ""} · ${formatRssiSafe(t.rssi, conn.isOnline).value} | ${conn.badgeText} | Buffer: ${unit.buffer_used} rec`,
       tone: rfTone,
     },
   };
@@ -228,14 +229,24 @@ export function VehicleTopologyMap({
             strokeWidth="0.85"
           />
           <text
-            x="50"
-            y="204"
+            x="42"
+            y="194"
             fill="var(--topo-label)"
             fontSize="10"
             fontFamily="monospace"
-            fontWeight="500"
+            fontWeight="600"
           >
-            CL VEHICLE CENTERLINE
+            CL
+          </text>
+          <text
+            x="904"
+            y="194"
+            fill="var(--topo-label)"
+            fontSize="10"
+            fontFamily="monospace"
+            fontWeight="600"
+          >
+            CL
           </text>
 
           {/* Chassis silhouette */}
@@ -1196,7 +1207,8 @@ export function VehicleTopologyMap({
                 fontWeight="bold"
                 fontFamily="monospace"
               >
-                {unit.net_zone ?? "YARD"} ({t.rssi} dBm) {isLinkOffline ? "[SLEEP]" : "[LIVE]"}
+                {unit.net_zone ?? "YARD"} ({formatRssiSafe(t.rssi, !isLinkOffline).value}){" "}
+                {isLinkOffline ? "[SLEEP]" : "[LIVE]"}
               </text>
             </g>
           </g>

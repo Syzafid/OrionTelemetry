@@ -513,7 +513,7 @@ export function GcuiInfoTip({ label, description }: { label: string; description
       </TooltipTrigger>
       <TooltipContent
         side="top"
-        className="max-w-[240px] border border-[#3c4043] bg-[#202124] px-3 py-2 text-xs leading-relaxed text-white shadow-md"
+        className="max-w-[240px] border border-[var(--gc-tooltip-border)] bg-[var(--gc-tooltip-bg)] px-3 py-2 text-xs leading-relaxed text-[var(--gc-tooltip-ink)] shadow-md"
       >
         {description}
       </TooltipContent>

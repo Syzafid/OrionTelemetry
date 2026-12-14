@@ -9,6 +9,7 @@ import {
 import { GUIDE_SUBTAB_EVENT } from "@/data/webGuideSteps";
 import { fmtV, Led, type Tone } from "./primitives";
 import { cn } from "@/lib/utils";
+import { formatRssiSafe } from "@/lib/telemetry-formatters";
 import {
   formatDurationCompact,
   formatSleepInterval,
@@ -176,8 +177,13 @@ function ChannelTelemetryVisual({
     pct = Math.max(0, Math.min(100, Math.round((rtcTempC / 65) * 100)));
     meterLabel = `${rtcTempC.toFixed(1)}°C / 65°C`;
   } else if (type === "rf") {
-    pct = isOnline ? Math.max(0, Math.min(100, Math.round(((rssi + 100) / 60) * 100))) : 12;
-    meterLabel = `${rssi} dBm · ${isOnline ? "ONLINE" : "SLEEP"}`;
+    const rssiSafe = formatRssiSafe(rssi, isOnline);
+    const hasValidRssi = rssiSafe.value !== "-- dBm";
+    pct =
+      isOnline && hasValidRssi
+        ? Math.max(0, Math.min(100, Math.round(((rssi + 100) / 60) * 100)))
+        : 0;
+    meterLabel = `${rssiSafe.value} · ${isOnline ? "ONLINE" : "SLEEP"}`;
   }
 
   return (
@@ -584,7 +590,7 @@ export function ComponentNodeInspector({
         channelId: "RF-01",
         nodeKey: "rf_network",
         parameter: "TELEMETRY_UPLINK (Gateway Jaringan)",
-        readout: `${unit.net_zone ?? "YARD"}${resolvedSsid ? ` · ${resolvedSsid}` : ""} (${t.rssi} dBm)`,
+        readout: `${unit.net_zone ?? "YARD"}${resolvedSsid ? ` · ${resolvedSsid}` : ""} (${formatRssiSafe(t.rssi, conn.isOnline).value})`,
         subReadout: `${conn.badgeText}${
           unit.last_seen
             ? ` · ${unit.last_seen}`
@@ -1306,7 +1312,9 @@ export function ComponentNodeInspector({
               <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
                   <div className="text-[11px] text-muted-foreground">KEKUATAN SINYAL (RSSI)</div>
-                  <div className="text-sm font-semibold text-foreground mt-0.5">{t.rssi} dBm</div>
+                  <div className="text-sm font-semibold text-foreground mt-0.5">
+                    {formatRssiSafe(t.rssi, conn.isOnline).value}
+                  </div>
                   <div className="text-[11px] text-muted-foreground mt-0.5">
                     Status Koneksi: {conn.badgeText}
                   </div>

@@ -840,7 +840,7 @@ export function GcuiFleetTablePage({
                             className={cn(
                               "flex h-5 w-5 items-center justify-center rounded-[4px] border",
                               checked
-                                ? "border-[var(--gc-primary)] bg-[var(--gc-primary)] text-white"
+                                ? "border-[var(--gc-primary)] bg-[var(--gc-primary)] text-[var(--gc-primary-ink)]"
                                 : "border-[var(--gc-control-border)] bg-[var(--gc-surface)]",
                             )}
                           >

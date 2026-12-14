@@ -89,7 +89,12 @@
   --scrim-backdrop: rgba(0, 0, 0, 0.78);
   --guide-dim-mini: rgba(0, 0, 0, 0.16);
   --guide-dim-full: rgba(0, 0, 0, 0.28);
-  --hero-scrim: radial-gradient(ellipse at 25% 60%, rgba(14, 17, 22, 0.95) 0%, rgba(14, 17, 22, 0.78) 62%, rgba(14, 17, 22, 0.45) 100%);
+  --hero-scrim: radial-gradient(
+    ellipse at 25% 60%,
+    rgba(14, 17, 22, 0.95) 0%,
+    rgba(14, 17, 22, 0.78) 62%,
+    rgba(14, 17, 22, 0.45) 100%
+  );
   --panel-overlay-shadow: none;
 
   /* Topology CAD blueprint palette (Dark Mode) */
@@ -99,18 +104,18 @@
   --topo-surface-solid: oklch(0.12 0.01 265);
   --topo-surface-elevated: oklch(0.18 0.01 265);
   --topo-surface-mid: oklch(0.16 0.01 265);
-  --topo-surface-deep: oklch(0.10 0.008 265);
-  --topo-wheel: oklch(0.20 0.01 265);
+  --topo-surface-deep: oklch(0.1 0.008 265);
+  --topo-wheel: oklch(0.2 0.01 265);
   --topo-badge-bg: oklch(0.24 0.02 265);
   --topo-stroke: oklch(0.48 0.015 265);
   --topo-stroke-mid: oklch(0.42 0.015 265);
   --topo-stroke-muted: oklch(0.38 0.015 265);
   --topo-stroke-subtle: oklch(0.35 0.015 265);
-  --topo-wire-idle: oklch(0.40 0.015 265);
+  --topo-wire-idle: oklch(0.4 0.015 265);
   --topo-centerline: oklch(0.45 0.015 265 / 0.6);
   --topo-label: oklch(0.72 0.01 260);
   --topo-label-bright: oklch(0.75 0.01 260);
-  --topo-label-muted: oklch(0.50 0.01 260);
+  --topo-label-muted: oklch(0.5 0.01 260);
 }
 
 :root[data-theme="light"] {
@@ -151,7 +156,12 @@
   --scrim-backdrop: rgba(17, 22, 31, 0.45);
   --guide-dim-mini: rgba(17, 22, 31, 0.14);
   --guide-dim-full: rgba(17, 22, 31, 0.24);
-  --hero-scrim: radial-gradient(ellipse at 25% 60%, rgba(244, 245, 247, 0.96) 0%, rgba(244, 245, 247, 0.88) 55%, rgba(244, 245, 247, 0.64) 100%);
+  --hero-scrim: radial-gradient(
+    ellipse at 25% 60%,
+    rgba(244, 245, 247, 0.96) 0%,
+    rgba(244, 245, 247, 0.88) 55%,
+    rgba(244, 245, 247, 0.64) 100%
+  );
   --panel-overlay-shadow: 0 12px 32px rgba(17, 22, 31, 0.14), 0 2px 6px rgba(17, 22, 31, 0.08);
 
   /* Topology CAD blueprint palette (Light Mode) */
@@ -566,5 +576,50 @@ html.is-fullscreen body::-webkit-scrollbar {
     background: #ffffff !important;
     color: #0e1116 !important;
     border-color: #cbd5e1 !important;
+  }
+}
+
+@keyframes hmi-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(65%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.hmi-progress-indeterminate {
+  width: 38%;
+  background-color: var(--crimson);
+  animation: hmi-progress-slide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes hmi-shimmer-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.hmi-shimmer {
+  background: linear-gradient(90deg, var(--secondary) 25%, var(--muted) 50%, var(--secondary) 75%);
+  background-size: 200% 100%;
+  animation: hmi-shimmer-sweep 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hmi-progress-indeterminate {
+    width: 100%;
+    animation: none;
+    opacity: 0.7;
+  }
+  .hmi-shimmer {
+    animation: none;
+    background: var(--secondary);
   }
 }

@@ -28,6 +28,7 @@ import {
   type VehicleUnit,
 } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
+import { formatPredictionStatusId, formatUnitStatusLabel } from "@/lib/telemetry-formatters";
 import { Led, Panel, fmtV, unitTone } from "./primitives";
 import { UnitQuickSelector } from "./UnitQuickSelector";
 import { cn } from "@/lib/utils";
@@ -780,24 +781,73 @@ export function WarmupQueueModule() {
               <div className="space-y-2">
                 {pendingQueue.map((u, i) => {
                   const unitDispatched = u.status_label === "Warm-Up Dispatched";
+                  const crit = configs[u.unit_id]?.crit_v ?? 11.8;
+                  const pred = computeBatteryPrediction(
+                    history[u.unit_id] ?? [],
+                    u.telemetry.v_bat,
+                    crit,
+                    u.telemetry.engine_on,
+                    u.telemetry.rtc_temp_c,
+                  );
+                  const socPct = Math.max(0, Math.min(100, Math.round(pred.tempCompensatedSocPct)));
+                  const socBarClass =
+                    pred.tone === "crimson"
+                      ? "bg-crimson"
+                      : pred.tone === "amber"
+                        ? "bg-amber"
+                        : "bg-emerald";
+                  const statusId = formatUnitStatusLabel(
+                    u.status_label,
+                    u.telemetry.v_bat,
+                    crit,
+                    u.telemetry.engine_on,
+                  );
                   return (
                     <div
                       key={u.unit_id}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-hairline bg-background/40 p-2.5 transition-colors hover:border-foreground/40"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="num text-xs font-medium text-muted-foreground w-6 shrink-0">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <span className="num text-xs font-medium text-muted-foreground w-6 shrink-0 pt-0.5">
                           #{i + 1}
                         </span>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-foreground text-xs">{u.bay}</span>
                             <span className="text-xs text-foreground/90 truncate">
                               {u.model} {u.trim}
                             </span>
+                            <span className="num rounded-[4px] border border-hairline bg-secondary/60 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              {statusId}
+                            </span>
                           </div>
                           <div className="num text-[11px] text-muted-foreground">
-                            VIN: {u.vin} · Tegangan: {u.telemetry.v_bat.toFixed(2)}V
+                            VIN: {u.vin} · Tegangan: {u.telemetry.v_bat.toFixed(2)}V ·{" "}
+                            {formatPredictionStatusId(pred.statusText)}
+                          </div>
+                          <div className="flex items-center gap-2 max-w-[260px]">
+                            <span className="num text-[11px] text-muted-foreground shrink-0">
+                              SOC 25°C
+                            </span>
+                            <div
+                              className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary"
+                              role="progressbar"
+                              aria-label={`SOC terkoreksi 25 derajat Celsius ${u.unit_id}`}
+                              aria-valuenow={socPct}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                            >
+                              <div
+                                className={cn(
+                                  "h-full transition-[width] duration-300",
+                                  socBarClass,
+                                )}
+                                style={{ width: `${socPct}%` }}
+                              />
+                            </div>
+                            <span className="num text-[11px] font-medium text-foreground shrink-0">
+                              {socPct}%
+                            </span>
                           </div>
                         </div>
                       </div>
