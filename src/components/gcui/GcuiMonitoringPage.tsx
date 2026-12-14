@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Activity, Cpu, Flame, SlidersHorizontal } from "lucide-react";
+import { Activity, Cpu, Flame, SlidersHorizontal, Thermometer } from "lucide-react";
 import {
   Area,
   AreaChart,
   CartesianGrid,
+  Line,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -20,8 +21,16 @@ import {
   getVehicleElectricalProfile,
   type TopologyNodeId,
 } from "@/lib/vehicle-topology";
+import {
+  computeVoltageChartDomain,
+  filterSeriesByTimeRange,
+  formatGcuiPredictionStatus,
+  formatGcuiRssi,
+  GCUI_TIME_RANGE_OPTIONS,
+  type GcuiTimeRange,
+} from "./gcui-formatters";
 import type { GcuiViewId } from "./gcui-types";
-import { GcuiCard, GcuiPageHeader, GcuiStatusPill } from "./GcuiPrimitives";
+import { GcuiCard, GcuiPageHeader, GcuiStatusPill, type GcuiTone } from "./GcuiPrimitives";
 import { cn } from "@/lib/utils";
 
 interface GcuiMonitoringPageProps {
@@ -46,23 +55,97 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
 
   const [activeTab, setActiveTab] = useState<MonitoringTab>("metrics");
   const [activeNode, setActiveNode] = useState<TopologyNodeId>("all");
+  const [timeRange, setTimeRange] = useState<GcuiTimeRange>("all");
+  const [showTempOverlay, setShowTempOverlay] = useState(false);
 
   const cfg = configs[selected.unit_id];
   const critV = cfg?.crit_v ?? 11.8;
   const t = selected.telemetry;
   const conn = getUnitConnectionState(selected, dataSource === "LIVE_API");
   const profile = getVehicleElectricalProfile(selected.model);
+  const rssiInfo = formatGcuiRssi(t.rssi, conn.isOnline);
 
-  const series = useMemo(() => {
+  const rawSeries = useMemo(() => {
     const h = history[selected.unit_id];
     if (h && h.length >= 2) return h;
     return voltageHistory(t.v_bat, t.engine_on);
   }, [history, selected.unit_id, t.v_bat, t.engine_on]);
 
+  const series = useMemo(() => {
+    const filtered = filterSeriesByTimeRange(rawSeries, timeRange);
+    return filtered.map((pt) => ({
+      ...pt,
+      rtcTemp: typeof pt.temp_c === "number" && pt.temp_c > 0 ? pt.temp_c : t.rtc_temp_c,
+    }));
+  }, [rawSeries, timeRange, t.rtc_temp_c]);
+
+  const yDomain = useMemo(() => computeVoltageChartDomain(series, critV), [series, critV]);
+
   const pred = useMemo(
-    () => computeBatteryPrediction(series, t.v_bat, critV, t.engine_on, t.rtc_temp_c),
-    [series, t.v_bat, critV, t.engine_on, t.rtc_temp_c],
+    () => computeBatteryPrediction(rawSeries, t.v_bat, critV, t.engine_on, t.rtc_temp_c),
+    [rawSeries, t.v_bat, critV, t.engine_on, t.rtc_temp_c],
   );
+
+  const subsystems = useMemo<
+    Array<{
+      id: Exclude<TopologyNodeId, "all">;
+      name: string;
+      reading: string;
+      status: string;
+      tone: GcuiTone;
+    }>
+  >(() => {
+    const batTone: GcuiTone =
+      t.crit_alert || t.v_bat < critV ? "danger" : t.v_bat < 12.3 ? "warning" : "success";
+    const altTone: GcuiTone = t.engine_on && t.v_bat >= ALT_VERIFY_V ? "success" : "neutral";
+    const canTone: GcuiTone = t.can_ok === false || t.dtc_cnt > 0 ? "danger" : "success";
+    const rfTone: GcuiTone = conn.isOnline ? "success" : "warning";
+
+    return [
+      {
+        id: "battery",
+        name: "Aki 12V & Pembagi Q2",
+        reading: `${t.v_bat.toFixed(2)} V (${t.adc_raw_mv} mV)`,
+        status: batTone === "danger" ? "Kritis" : batTone === "warning" ? "Menurun" : "Normal",
+        tone: batTone,
+      },
+      {
+        id: "alternator",
+        name: "Alternator & Pengisian",
+        reading: t.engine_on ? `${t.v_bat.toFixed(2)} V aktif` : "Mesin mati",
+        status: t.engine_on ? "Mengisi" : "Siaga",
+        tone: altTone,
+      },
+      {
+        id: "powertrain",
+        name: "ECU Mesin & Starter",
+        reading: t.engine_on ? `${t.rpm} rpm · ${t.temp_c} °C` : "Kunci kontak OFF",
+        status: t.engine_on ? "Aktif" : "Siaga",
+        tone: t.engine_on ? "info" : "neutral",
+      },
+      {
+        id: "can_obd",
+        name: "Bus CAN SN65HVD230",
+        reading: t.dtc_cnt > 0 ? `${t.dtc_cnt} DTC (${t.dtc})` : "0 DTC · ISO 15765-4",
+        status: t.can_ok === false ? "Gangguan" : t.dtc_cnt > 0 ? "Peringatan" : "Normal",
+        tone: canTone,
+      },
+      {
+        id: "esp32_core",
+        name: "ESP32 & RTC DS3231",
+        reading: `${t.rtc_temp_c.toFixed(1)} °C · Sleep ${t.shunt_sleep_ua} uA`,
+        status: "Stabil",
+        tone: "success",
+      },
+      {
+        id: "rf_network",
+        name: "Wi-Fi & Cloud Sync",
+        reading: `${rssiInfo.value} · ${t.sync_ssid || conn.badgeText}`,
+        status: conn.isOnline ? "Online" : "Offline",
+        tone: rfTone,
+      },
+    ];
+  }, [t, critV, conn, rssiInfo.value]);
 
   return (
     <div className="flex flex-col">
@@ -76,7 +159,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
               aria-label="Pilih unit untuk monitoring detail"
               value={selected.unit_id}
               onChange={(e) => selectUnit(e.target.value)}
-              className="gcui-focus h-9 rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3 text-xs font-medium text-[var(--gc-ink)]"
+              className="gcui-focus gcui-control h-11 rounded-[4px] bg-[var(--gc-surface)] px-3 text-xs font-medium text-[var(--gc-ink)] lg:h-9"
             >
               {units.map((u) => (
                 <option key={u.unit_id} value={u.unit_id}>
@@ -90,7 +173,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                 dispatchWarmup(selected.unit_id);
                 toast.success(`Instruksi pemanasan dikirim ke ${selected.unit_id}`);
               }}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <Flame className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Pemanasan</span>
@@ -98,7 +181,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
             <button
               type="button"
               onClick={() => onNavigateView("config", selected.unit_id)}
-              className="gcui-focus gcui-btn-primary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+              className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Kalibrasi Node</span>
@@ -111,7 +194,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
       <div
         role="tablist"
         aria-label="Tampilan detail monitoring"
-        className="flex border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6 overflow-x-auto"
+        className="gcui-no-print flex border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6 overflow-x-auto"
       >
         {(
           [
@@ -146,61 +229,57 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <div className="gcui-card p-3.5">
-                <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">
-                  Tegangan Terminal
-                </p>
+                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Tegangan Terminal</p>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
                   {t.v_bat.toFixed(2)} V
                 </p>
-                <p className="mt-0.5 text-[11px] text-[var(--gc-ink-muted)]">
+                <p className="mt-0.5 text-xs text-[var(--gc-ink-muted)]">
                   Komp. 25°C: {pred.compensatedV25.toFixed(2)} V
                 </p>
               </div>
               <div className="gcui-card p-3.5">
-                <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">ADC Raw GPIO34</p>
+                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">ADC Raw GPIO34</p>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
                   {t.adc_raw_mv} mV
                 </p>
-                <p className="mt-0.5 gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                <p className="mt-0.5 gcui-mono text-xs text-[var(--gc-ink-muted)]">
                   m={cfg?.cal_slope?.toFixed(6) ?? "0.004704"}
                 </p>
               </div>
               <div className="gcui-card p-3.5">
-                <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">
-                  Suhu RTC DS3231
-                </p>
+                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Suhu RTC DS3231</p>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
                   {t.rtc_temp_c.toFixed(1)} °C
                 </p>
-                <p className="mt-0.5 text-[11px] text-[var(--gc-ink-muted)]">
+                <p className="mt-0.5 text-xs text-[var(--gc-ink-muted)]">
                   Termal {pred.thermalFactor.toFixed(2)}x
                 </p>
               </div>
               <div className="gcui-card p-3.5">
-                <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">Energi Harian</p>
+                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Energi Harian</p>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
                   {t.daily_mah.toFixed(2)} mAh
                 </p>
-                <p className="mt-0.5 gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                <p className="mt-0.5 gcui-mono text-xs text-[var(--gc-ink-muted)]">
                   Sleep {t.shunt_sleep_ua} uA
                 </p>
               </div>
               <div className="gcui-card p-3.5">
-                <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">Siklus Aktif</p>
+                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Siklus Aktif</p>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
                   {t.active_ms} ms
                 </p>
-                <p className="mt-0.5 text-[11px] text-[var(--gc-ink-muted)]">
+                <p className="mt-0.5 text-xs text-[var(--gc-ink-muted)]">
                   Sleep: {formatSleepInterval(t.sleep_cfg)}
                 </p>
               </div>
               <div className="gcui-card p-3.5">
-                <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">Koneksi Wi-Fi</p>
+                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Koneksi Wi-Fi</p>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
-                  {t.rssi} dBm
+                  {rssiInfo.value}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-[var(--gc-ink-muted)]">
-                  {t.sync_ssid || conn.badgeText}
+                <p className="mt-0.5 truncate text-xs text-[var(--gc-ink-muted)]">
+                  {t.sync_ssid && conn.isOnline ? t.sync_ssid : rssiInfo.note}
                 </p>
               </div>
             </div>
@@ -209,19 +288,56 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
               title="Deret Waktu Tegangan Aki (Cloud Monitoring)"
               subtitle={`Ambang kritis ${critV.toFixed(2)} V · Target pengisian alternator ${ALT_VERIFY_V.toFixed(1)} V`}
               actions={
-                <GcuiStatusPill
-                  label={pred.statusText}
-                  tone={
-                    pred.tone === "crimson"
-                      ? "danger"
-                      : pred.tone === "amber"
-                        ? "warning"
-                        : "success"
-                  }
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    role="group"
+                    aria-label="Pilih rentang waktu grafik"
+                    className="inline-flex flex-wrap rounded-[4px] border border-[var(--gc-control-border)] bg-[var(--gc-surface-alt)] p-0.5"
+                  >
+                    {GCUI_TIME_RANGE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setTimeRange(opt.id)}
+                        className={cn(
+                          "gcui-focus min-h-[44px] min-w-[44px] rounded-[3px] px-2.5 text-xs font-medium lg:min-h-[28px] lg:min-w-0 lg:px-2",
+                          timeRange === opt.id
+                            ? "bg-[var(--gc-surface)] text-[var(--gc-primary)] shadow-sm"
+                            : "text-[var(--gc-ink-secondary)] hover:text-[var(--gc-ink)]",
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    aria-pressed={showTempOverlay}
+                    onClick={() => setShowTempOverlay((prev) => !prev)}
+                    className={cn(
+                      "gcui-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] border px-2.5 text-xs font-medium lg:min-h-[34px]",
+                      showTempOverlay
+                        ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+                        : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
+                    )}
+                  >
+                    <Thermometer className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Overlay Suhu RTC</span>
+                  </button>
+                  <GcuiStatusPill
+                    label={formatGcuiPredictionStatus(pred.statusText)}
+                    tone={
+                      pred.tone === "crimson"
+                        ? "danger"
+                        : pred.tone === "amber"
+                          ? "warning"
+                          : "success"
+                    }
+                  />
+                </div>
               }
             >
-              <div className="h-[300px] w-full">
+              <div className="h-[320px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={series} margin={{ top: 12, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid
@@ -231,21 +347,31 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                     />
                     <XAxis
                       dataKey="t"
-                      tick={{ fontSize: 11, fill: "var(--gc-ink-muted)" }}
+                      tick={{ fontSize: 12, fill: "var(--gc-ink-muted)" }}
                       axisLine={{ stroke: "var(--gc-border)" }}
                       tickLine={false}
                     />
                     <YAxis
-                      width={54}
-                      domain={[
-                        (dataMin: number) => Number((dataMin - 0.3).toFixed(1)),
-                        (dataMax: number) => Number((dataMax + 0.3).toFixed(1)),
-                      ]}
+                      yAxisId="volt"
+                      width={58}
+                      domain={yDomain}
                       tickFormatter={(val: number) => `${Number(val).toFixed(1)} V`}
-                      tick={{ fontSize: 11, fill: "var(--gc-ink-muted)" }}
+                      tick={{ fontSize: 12, fill: "var(--gc-ink-muted)" }}
                       axisLine={false}
                       tickLine={false}
                     />
+                    {showTempOverlay && (
+                      <YAxis
+                        yAxisId="temp"
+                        orientation="right"
+                        width={48}
+                        domain={[15, 50]}
+                        tickFormatter={(val: number) => `${val}°C`}
+                        tick={{ fontSize: 12, fill: "var(--gc-warning)" }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                    )}
                     <Tooltip
                       contentStyle={{
                         backgroundColor: "var(--gc-surface)",
@@ -256,6 +382,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                       }}
                     />
                     <ReferenceLine
+                      yAxisId="volt"
                       y={critV}
                       stroke="var(--gc-danger)"
                       strokeDasharray="4 4"
@@ -263,10 +390,11 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                         value: `Kritis ${critV.toFixed(2)} V`,
                         position: "insideBottomRight",
                         fill: "var(--gc-danger)",
-                        fontSize: 11,
+                        fontSize: 12,
                       }}
                     />
                     <ReferenceLine
+                      yAxisId="volt"
                       y={ALT_VERIFY_V}
                       stroke="var(--gc-success)"
                       strokeDasharray="4 4"
@@ -274,10 +402,11 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                         value: `Pengisian ${ALT_VERIFY_V.toFixed(1)} V`,
                         position: "insideTopRight",
                         fill: "var(--gc-success)",
-                        fontSize: 11,
+                        fontSize: 12,
                       }}
                     />
                     <Area
+                      yAxisId="volt"
                       type="monotone"
                       dataKey="v"
                       name="Tegangan Aki (V)"
@@ -287,6 +416,18 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                       fillOpacity={0.12}
                       isAnimationActive={false}
                     />
+                    {showTempOverlay && (
+                      <Line
+                        yAxisId="temp"
+                        type="monotone"
+                        dataKey="rtcTemp"
+                        name="Suhu RTC (°C)"
+                        stroke="var(--gc-warning)"
+                        strokeWidth={2}
+                        dot={false}
+                        isAnimationActive={false}
+                      />
+                    )}
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -298,8 +439,8 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
             <GcuiCard
               title="Skema Jalur Kelistrikan & Node ORION"
-              subtitle="Klik subsistem pada diagram untuk menginspeksi tegangan dan status jalur"
-              className="xl:col-span-8"
+              subtitle="Klik subsistem pada diagram atau daftar samping untuk menginspeksi tegangan dan status jalur"
+              className="xl:col-span-7"
               actions={
                 <span className="inline-flex items-center gap-1.5 text-xs text-[var(--gc-ink-muted)]">
                   <Activity className="h-3.5 w-3.5" aria-hidden="true" />
@@ -317,28 +458,63 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
               />
             </GcuiCard>
 
-            <GcuiCard
-              title="Profil Elektrikal OEM"
-              subtitle={`${selected.model} ${selected.trim}`}
-              className="xl:col-span-4"
-            >
-              <dl className="divide-y divide-[var(--gc-border)] text-xs">
-                {[
-                  { k: "Mesin", v: profile.engineCode },
-                  { k: "Spesifikasi Aki", v: profile.batterySpec },
-                  { k: "Alternator", v: profile.alternatorSpec },
-                  { k: "Kisaran Idle RPM", v: profile.idleRpmRange },
-                  { k: "Cut-In Pengisian", v: profile.cutInRpm },
-                  { k: "Kapasitas Tangki", v: `${profile.fuelTankLiters} L (${profile.fuelType})` },
-                  { k: "Fokus Node Aktif", v: NODE_LABELS[activeNode] },
-                ].map((row) => (
-                  <div key={row.k} className="flex items-start justify-between gap-3 py-2.5">
-                    <dt className="text-[var(--gc-ink-muted)]">{row.k}</dt>
-                    <dd className="text-right font-medium text-[var(--gc-ink)]">{row.v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </GcuiCard>
+            <div className="space-y-5 xl:col-span-5">
+              <GcuiCard
+                title="Status 6 Subsistem Kelistrikan"
+                subtitle="Ringkasan kondisi setiap jalur tanpa harus membaca kode skematik"
+                noPadding
+              >
+                <ul className="divide-y divide-[var(--gc-border)]">
+                  {subsystems.map((sub) => {
+                    const isFocused = activeNode === sub.id;
+                    return (
+                      <li key={sub.id}>
+                        <button
+                          type="button"
+                          onClick={() => setActiveNode(isFocused ? "all" : sub.id)}
+                          className={cn(
+                            "gcui-focus flex min-h-[44px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-xs transition-colors hover:bg-[var(--gc-hover)]",
+                            isFocused && "bg-[var(--gc-active-bg)]",
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium text-[var(--gc-ink)]">{sub.name}</p>
+                            <p className="gcui-mono text-xs text-[var(--gc-ink-muted)] truncate">
+                              {sub.reading}
+                            </p>
+                          </div>
+                          <GcuiStatusPill label={sub.status} tone={sub.tone} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </GcuiCard>
+
+              <GcuiCard
+                title="Profil Elektrikal OEM"
+                subtitle={`${selected.model} ${selected.trim}`}
+              >
+                <dl className="divide-y divide-[var(--gc-border)] text-xs">
+                  {[
+                    { k: "Mesin", v: profile.engineCode },
+                    { k: "Spesifikasi Aki", v: profile.batterySpec },
+                    { k: "Alternator", v: profile.alternatorSpec },
+                    { k: "Kisaran Idle RPM", v: profile.idleRpmRange },
+                    { k: "Cut-In Pengisian", v: profile.cutInRpm },
+                    {
+                      k: "Kapasitas Tangki",
+                      v: `${profile.fuelTankLiters} L (${profile.fuelType})`,
+                    },
+                  ].map((row) => (
+                    <div key={row.k} className="flex items-start justify-between gap-3 py-2">
+                      <dt className="text-[var(--gc-ink-muted)]">{row.k}</dt>
+                      <dd className="text-right font-medium text-[var(--gc-ink)]">{row.v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </GcuiCard>
+            </div>
           </div>
         )}
 
@@ -368,7 +544,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                 { k: "Offset Kalibrasi (c)", v: String(cfg?.cal_offset ?? 0.16), mono: true },
               ].map((item) => (
                 <div key={item.k} className="border-b border-[var(--gc-border)] pb-2">
-                  <dt className="text-[11px] font-medium text-[var(--gc-ink-muted)]">{item.k}</dt>
+                  <dt className="text-xs font-medium text-[var(--gc-ink-muted)]">{item.k}</dt>
                   <dd
                     className={cn(
                       "mt-0.5 text-[13px] font-medium text-[var(--gc-ink)]",

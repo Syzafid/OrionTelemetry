@@ -2,6 +2,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import { TelemetryProvider } from "@/context/TelemetryContext";
+import {
+  computeVoltageChartDomain,
+  filterSeriesByTimeRange,
+  formatGcuiDuration,
+  formatGcuiPredictionStatus,
+  formatGcuiRssi,
+  formatSyncRelativeLabel,
+} from "@/components/gcui/gcui-formatters";
 import { GcuiShell } from "@/components/gcui/GcuiShell";
 import { GCUI_THEME_KEY } from "@/components/gcui/gcui-theme";
 import { buildGcuiDeepLinkUrl, parseGcuiSearchParams } from "@/components/gcui/gcui-types";
@@ -60,6 +68,7 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     const rootEl = container.querySelector(".gcui-root");
     expect(rootEl).toHaveAttribute("data-gcui-theme", "light");
     expect(document.documentElement.dataset["theme"]).toBeUndefined();
+    expect(screen.getByLabelText("Navigasi cepat mobile")).toBeInTheDocument();
 
     const toggleBtn = screen.getByRole("button", { name: /Aktifkan mode gelap/i });
     fireEvent.click(toggleBtn);
@@ -67,19 +76,20 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     expect(rootEl).toHaveAttribute("data-gcui-theme", "dark");
     expect(window.localStorage.getItem(GCUI_THEME_KEY)).toBe("dark");
     expect(document.documentElement.dataset["theme"]).toBeUndefined();
-  });
+  }, 15000);
 
-  it("navigates across all 7 console views and opens the unit inspection drawer", async () => {
-    renderGcuiShell();
+  it("supports Fleet Saved Views, removable Filter Chips, Unit Drawer, and Config SOP C.1 OLS", async () => {
+    renderGcuiShell("?view=fleet");
 
     expect(
-      await screen.findByRole("heading", { name: "Ringkasan Armada" }, { timeout: 8000 }),
+      await screen.findByRole("heading", { name: "Inventaris Armada" }, { timeout: 10000 }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Inventaris Armada/i }));
-    expect(
-      await screen.findByRole("heading", { name: "Inventaris Armada" }, { timeout: 8000 }),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Perlu Tindakan" }));
+    expect(screen.getByText("Filter aktif:")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Tampilan: Perlu Tindakan/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reset semua" }));
+    expect(screen.queryByText("Filter aktif:")).not.toBeInTheDocument();
 
     const filterInput = screen.getByLabelText("Filter inventaris armada");
     fireEvent.change(filterInput, { target: { value: "MIRAGE" } });
@@ -89,46 +99,89 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     expect(
       await screen.findByText("Tautan Langsung Unit", {}, { timeout: 5000 }),
     ).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole("button", { name: /Close/i }));
-
-    fireEvent.click(screen.getByRole("button", { name: /Monitoring & Topologi/i }));
-    expect(
-      await screen.findByRole("heading", { name: "Monitoring & Topologi Unit" }, { timeout: 8000 }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /Antrean Pemanasan/i }));
-    expect(
-      await screen.findByRole("heading", { name: "Antrean Pemanasan Mesin" }, { timeout: 8000 }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /Diagnostik OBD-II/i }));
-    expect(
-      await screen.findByRole("heading", { name: "Diagnostik OBD-II" }, { timeout: 8000 }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /Kehadiran & Log/i }));
-    expect(
-      await screen.findByRole(
-        "heading",
-        { name: "Kehadiran Gerbang & Log Audit" },
-        { timeout: 8000 },
-      ),
-    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Konfigurasi & Kalibrasi/i }));
     expect(
       await screen.findByRole(
         "heading",
         { name: "Konfigurasi & Kalibrasi Node" },
-        { timeout: 8000 },
+        { timeout: 10000 },
       ),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /Kalibrasi ADC \(SOP C\.1\)/i }));
     expect(screen.getByText(/Hasil Regresi Linear OLS/i)).toBeInTheDocument();
     expect(screen.getByText(/0\.00470/)).toBeInTheDocument();
-  }, 20000);
+  }, 35000);
+
+  it("navigates Monitoring 6-subsystems, Warmup, Diagnostics engine-off masking, and Presence", async () => {
+    renderGcuiShell("?view=monitoring");
+
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: "Monitoring & Topologi Unit" },
+        { timeout: 10000 },
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Topologi Kelistrikan" }));
+    expect(screen.getByText("Status 6 Subsistem Kelistrikan")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Antrean Pemanasan/i }));
+    expect(
+      await screen.findByRole("heading", { name: "Antrean Pemanasan Mesin" }, { timeout: 10000 }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Diagnostik OBD-II/i }));
+    expect(
+      await screen.findByRole("heading", { name: "Diagnostik OBD-II" }, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Mesin mati").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "+P0102" }));
+    expect(screen.getByText("Gangguan Terkonfirmasi")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Kehadiran & Log/i }));
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: "Kehadiran Gerbang & Log Audit" },
+        { timeout: 10000 },
+      ),
+    ).toBeInTheDocument();
+  }, 35000);
+
+  it("formats telemetry presenters, sanitizes sentinel RSSI, and keeps critV visible in chart Y domain", () => {
+    expect(formatGcuiPredictionStatus("Critical Now (0.0h)")).toBe("Kritis sekarang (0.0 jam)");
+    expect(formatGcuiPredictionStatus("Stable (> 72h Safe)")).toBe("Stabil (> 72 jam aman)");
+    expect(formatGcuiPredictionStatus("Charging (+420 mV/h)")).toBe("Mengisi (+420 mV/jam)");
+
+    expect(formatGcuiRssi(-127, false)).toEqual({
+      value: "-- dBm",
+      note: "Offline / Deep Sleep",
+    });
+    expect(formatGcuiRssi(-58, true)).toEqual({
+      value: "-58 dBm",
+      note: "Terhubung",
+    });
+
+    expect(formatGcuiDuration("5d")).toBe("5 dtk");
+    expect(formatGcuiDuration("51m 26d")).toBe("51 mnt 26 dtk");
+    expect(formatGcuiDuration("1j 45m")).toBe("1 jam 45 mnt");
+
+    // Critical 11.80 V must remain inside computed bounds even when voltage is 11.30..11.39 V
+    const [yMin, yMax] = computeVoltageChartDomain([{ v: 11.3 }, { v: 11.39 }], 11.8);
+    expect(yMin).toBeLessThanOrEqual(11.1);
+    expect(yMax).toBeGreaterThanOrEqual(12.0);
+
+    const samplePts = Array.from({ length: 24 }, (_, i) => ({ v: 12.1, ts: 1000 + i * 60 }));
+    expect(filterSeriesByTimeRange(samplePts, "15m").length).toBeLessThan(samplePts.length);
+    expect(filterSeriesByTimeRange(samplePts, "all").length).toBe(24);
+
+    expect(formatSyncRelativeLabel("13:14:00", 10000, 12000)).toBe("Baru saja");
+    expect(formatSyncRelativeLabel("13:14:00", 10000, 25000)).toBe("15 dtk lalu");
+  });
 
   it("parses and builds shareable GCUI deep-link query parameters", () => {
     const resolved = parseGcuiSearchParams("?view=diagnostics&unit=MITSUBISHI-STOCK-08");

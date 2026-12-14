@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, ChevronRight, Info, Radio } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 export type GcuiTone = "neutral" | "info" | "success" | "warning" | "danger";
@@ -51,10 +52,12 @@ export function GcuiPageHeader({
         </nav>
         <h1 className="text-xl font-medium tracking-tight text-[var(--gc-ink)]">{title}</h1>
         {subtitle && (
-          <p className="mt-0.5 text-[13px] leading-snug text-[var(--gc-ink-muted)]">{subtitle}</p>
+          <p className="mt-1 text-[13px] leading-snug text-[var(--gc-ink-muted)]">{subtitle}</p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+      {actions && (
+        <div className="gcui-no-print flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+      )}
     </header>
   );
 }
@@ -145,7 +148,7 @@ export function GcuiKpiCard({
         </span>
         {unit && <span className="text-xs font-medium text-[var(--gc-ink-muted)]">{unit}</span>}
       </div>
-      <p className="mt-1.5 text-xs text-[var(--gc-ink-secondary)]">{deltaText}</p>
+      <p className="mt-2 text-xs text-[var(--gc-ink-secondary)]">{deltaText}</p>
     </>
   );
 
@@ -155,7 +158,7 @@ export function GcuiKpiCard({
         type="button"
         onClick={onClick}
         className={cn(
-          "gcui-card gcui-focus w-full min-h-[104px] p-4 text-left transition-colors hover:border-[var(--gc-border-strong)] hover:bg-[var(--gc-hover)]",
+          "gcui-card gcui-focus w-full min-h-[108px] p-4 text-left transition-colors hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
           className,
         )}
       >
@@ -164,7 +167,7 @@ export function GcuiKpiCard({
     );
   }
 
-  return <div className={cn("gcui-card min-h-[104px] p-4", className)}>{inner}</div>;
+  return <div className={cn("gcui-card min-h-[108px] p-4", className)}>{inner}</div>;
 }
 
 export function GcuiCard({
@@ -185,16 +188,18 @@ export function GcuiCard({
   return (
     <section className={cn("gcui-card flex min-w-0 flex-col", className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gc-border)] px-4 py-3 sm:px-5">
-          <div className="min-w-0">
-            {title && (
-              <h2 className="text-sm font-medium text-[var(--gc-ink)] truncate">{title}</h2>
-            )}
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--gc-border)] px-4 py-3 sm:px-5">
+          <div className="min-w-0 flex-1">
+            {title && <h2 className="text-sm font-medium text-[var(--gc-ink)]">{title}</h2>}
             {subtitle && (
-              <p className="mt-0.5 text-xs text-[var(--gc-ink-muted)] truncate">{subtitle}</p>
+              <p className="mt-0.5 text-xs leading-snug text-[var(--gc-ink-muted)]">{subtitle}</p>
             )}
           </div>
-          {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+          {actions && (
+            <div className="gcui-no-print flex flex-wrap items-center gap-2 shrink-0">
+              {actions}
+            </div>
+          )}
         </header>
       )}
       <div className={cn("min-w-0 flex-1", !noPadding && "p-4 sm:p-5")}>{children}</div>
@@ -240,7 +245,7 @@ export function GcuiNoticeBanner({
           <p className="mt-0.5 opacity-95">{message}</p>
         </div>
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && <div className="gcui-no-print shrink-0">{action}</div>}
     </div>
   );
 }
@@ -261,7 +266,55 @@ export function GcuiEmptyState({
       {icon && <div className="mb-3 text-[var(--gc-ink-muted)]">{icon}</div>}
       <p className="text-sm font-medium text-[var(--gc-ink)]">{title}</p>
       <p className="mt-1 max-w-md text-xs text-[var(--gc-ink-muted)]">{description}</p>
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className="gcui-no-print mt-4">{action}</div>}
+    </div>
+  );
+}
+
+export function GcuiSkeletonPage() {
+  return (
+    <div role="status" aria-live="polite" className="space-y-5 p-4 sm:p-6">
+      <span className="sr-only">Memuat halaman konsol...</span>
+      <div className="space-y-2 border-b border-[var(--gc-border)] pb-4">
+        <Skeleton className="h-3.5 w-40 bg-[var(--gc-surface-alt)]" />
+        <Skeleton className="h-6 w-64 bg-[var(--gc-surface-alt)]" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((k) => (
+          <Skeleton key={k} className="h-28 rounded-[8px] bg-[var(--gc-surface-alt)]" />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <Skeleton className="h-72 rounded-[8px] bg-[var(--gc-surface-alt)] xl:col-span-8" />
+        <Skeleton className="h-72 rounded-[8px] bg-[var(--gc-surface-alt)] xl:col-span-4" />
+      </div>
+    </div>
+  );
+}
+
+export function GcuiPrintHeader({ lastSyncTime }: { lastSyncTime: string | null }) {
+  const [printedAt, setPrintedAt] = useState<string>("--");
+
+  useEffect(() => {
+    setPrintedAt(new Date().toLocaleString("id-ID"));
+  }, []);
+
+  return (
+    <div className="hidden print:block border-b border-[#bdc1c6] px-6 py-4 text-xs text-[#202124]">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="text-base font-semibold">
+            ORION Cloud Console - Laporan Kondisi Armada & Aki 12V
+          </p>
+          <p className="text-[#5f6368]">
+            PT Dipo Internasional Pahala Otomotif · Mitsubishi Stock Yard
+          </p>
+        </div>
+        <div className="text-right gcui-mono">
+          <p>Sinkronisasi data: {lastSyncTime ?? "Snapshot lokal"}</p>
+          <p>Dicetak: {printedAt}</p>
+        </div>
+      </div>
     </div>
   );
 }

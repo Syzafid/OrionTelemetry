@@ -22,6 +22,11 @@ import {
 } from "@/components/ui/sheet";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
+import {
+  computeVoltageChartDomain,
+  formatGcuiPredictionStatus,
+  formatGcuiRssi,
+} from "./gcui-formatters";
 import { buildGcuiDeepLinkUrl, type GcuiViewId } from "./gcui-types";
 import type { GcuiTheme } from "./gcui-theme";
 import { GcuiStatusPill, type GcuiTone } from "./GcuiPrimitives";
@@ -54,6 +59,8 @@ export function GcuiUnitDrawer({
     return voltageHistory(unit.telemetry.v_bat, unit.telemetry.engine_on);
   }, [history, unit]);
 
+  const yDomain = useMemo(() => computeVoltageChartDomain(series, critV), [series, critV]);
+
   if (!unit) return null;
 
   const t = unit.telemetry;
@@ -65,6 +72,7 @@ export function GcuiUnitDrawer({
 
   const conn = getUnitConnectionState(unit, dataSource === "LIVE_API");
   const pred = computeBatteryPrediction(series, t.v_bat, critV, t.engine_on, t.rtc_temp_c);
+  const rssiInfo = formatGcuiRssi(t.rssi, conn.isOnline);
   const shareUrl = buildGcuiDeepLinkUrl(unit.unit_id, "monitoring");
 
   const handleCopyLink = async () => {
@@ -112,43 +120,41 @@ export function GcuiUnitDrawer({
           {/* Primary Metric Tiles */}
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3">
-              <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">Tegangan Aki</p>
+              <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Tegangan Aki</p>
               <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
                 {t.v_bat.toFixed(2)} V
               </p>
-              <p className="mt-0.5 gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
-                ADC GPIO34: {t.adc_raw_mv} mV
+              <p className="mt-0.5 gcui-mono text-xs text-[var(--gc-ink-muted)]">
+                ADC: {t.adc_raw_mv} mV
               </p>
             </div>
 
             <div className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3">
-              <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">
-                Prediksi & SOC 25°C
-              </p>
+              <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Prediksi & SOC 25°C</p>
               <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
                 {pred.tempCompensatedSocPct}%
               </p>
-              <p className="mt-0.5 truncate text-[11px] text-[var(--gc-ink-muted)]">
-                {pred.statusText}
+              <p className="mt-0.5 truncate text-xs text-[var(--gc-ink-muted)]">
+                {formatGcuiPredictionStatus(pred.statusText)}
               </p>
             </div>
 
             <div className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3">
-              <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">Suhu RTC & CAN</p>
+              <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Suhu RTC & CAN</p>
               <p className="mt-1 gcui-mono text-base font-medium text-[var(--gc-ink)]">
                 {t.rtc_temp_c.toFixed(1)} °C
               </p>
-              <p className="mt-0.5 text-[11px] text-[var(--gc-ink-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--gc-ink-muted)]">
                 CAN: {t.can_ok ? "Aktif" : "Gangguan"} · DTC: {t.dtc_cnt}
               </p>
             </div>
 
             <div className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3">
-              <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">Sinyal & Buffer</p>
+              <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Sinyal & Buffer</p>
               <p className="mt-1 gcui-mono text-base font-medium text-[var(--gc-ink)]">
-                {t.rssi} dBm
+                {rssiInfo.value}
               </p>
-              <p className="mt-0.5 gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+              <p className="mt-0.5 gcui-mono text-xs text-[var(--gc-ink-muted)]">
                 Buffer: {unit.buffer_used} · Boot #{t.boot}
               </p>
             </div>
@@ -158,27 +164,24 @@ export function GcuiUnitDrawer({
           <div className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface)] p-3">
             <div className="mb-2 flex items-center justify-between text-xs">
               <span className="font-medium text-[var(--gc-ink)]">Tren Tegangan Terkini</span>
-              <span className="gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
-                Batas kritis {critV.toFixed(2)} V
+              <span className="gcui-mono text-xs text-[var(--gc-ink-muted)]">
+                Batas {critV.toFixed(2)} V
               </span>
             </div>
-            <div className="h-[130px] w-full">
+            <div className="h-[140px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={series} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+                <AreaChart data={series} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
                   <XAxis
                     dataKey="t"
-                    tick={{ fontSize: 10, fill: "var(--gc-ink-muted)" }}
+                    tick={{ fontSize: 11, fill: "var(--gc-ink-muted)" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    width={46}
-                    domain={[
-                      (dataMin: number) => Number((dataMin - 0.3).toFixed(1)),
-                      (dataMax: number) => Number((dataMax + 0.3).toFixed(1)),
-                    ]}
+                    width={48}
+                    domain={yDomain}
                     tickFormatter={(val: number) => `${Number(val).toFixed(1)} V`}
-                    tick={{ fontSize: 10, fill: "var(--gc-ink-muted)" }}
+                    tick={{ fontSize: 11, fill: "var(--gc-ink-muted)" }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -209,15 +212,15 @@ export function GcuiUnitDrawer({
           {/* Identification & Deep-Link QR */}
           <div className="flex items-center gap-3.5 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3">
             <UnitQrCode value={shareUrl} size={76} animateBuild={false} />
-            <div className="min-w-0 flex-1 space-y-1">
+            <div className="min-w-0 flex-1 space-y-1.5">
               <p className="text-xs font-medium text-[var(--gc-ink)]">Tautan Langsung Unit</p>
-              <p className="truncate gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+              <p className="truncate gcui-mono text-xs text-[var(--gc-ink-muted)]">
                 VIN: {unit.vin}
               </p>
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="gcui-focus gcui-btn-secondary inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium"
+                className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium"
               >
                 {copied ? (
                   <Check className="h-3.5 w-3.5 text-[var(--gc-success)]" />
@@ -239,7 +242,7 @@ export function GcuiUnitDrawer({
                 onOpenChange(false);
                 onNavigateView("monitoring", unit.unit_id);
               }}
-              className="gcui-focus gcui-btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+              className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[40px]"
             >
               <Activity className="h-4 w-4" aria-hidden="true" />
               <span>Buka Monitoring</span>
@@ -251,7 +254,7 @@ export function GcuiUnitDrawer({
                 dispatchWarmup(unit.unit_id);
                 toast.success(`Instruksi pemanasan dicatat untuk ${unit.unit_id}`);
               }}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[40px]"
             >
               <Flame className="h-4 w-4" aria-hidden="true" />
               <span>Kirim Pemanasan</span>
@@ -263,7 +266,7 @@ export function GcuiUnitDrawer({
               onOpenChange(false);
               onNavigateView("config", unit.unit_id);
             }}
-            className="gcui-focus flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-[4px] text-xs font-medium text-[var(--gc-primary)] hover:bg-[var(--gc-hover)]"
+            className="gcui-focus flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[4px] text-xs font-medium text-[var(--gc-primary)] hover:bg-[var(--gc-hover)]"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Buka Pengaturan & Kalibrasi Node</span>

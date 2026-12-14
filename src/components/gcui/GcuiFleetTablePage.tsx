@@ -19,6 +19,7 @@ import {
   FileSpreadsheet,
   Flame,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   X,
@@ -47,6 +48,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { formatGcuiPredictionStatus, formatGcuiRssi } from "./gcui-formatters";
 import type { GcuiTheme } from "./gcui-theme";
 import { GcuiEmptyState, GcuiPageHeader, GcuiStatusPill, type GcuiTone } from "./GcuiPrimitives";
 import { cn } from "@/lib/utils";
@@ -58,6 +60,7 @@ interface GcuiFleetTablePageProps {
 }
 
 type ZoneFilter = "ALL" | "YARD" | "TECH_HOTSPOT" | "OFFLINE";
+type SavedPresetView = "all" | "action_needed" | "outside" | "offline";
 
 function resolveZoneKey(u: VehicleUnit): Exclude<ZoneFilter, "ALL"> {
   const z = (u.net_zone || u.telemetry.net_zone || (u.in_yard ? "YARD" : "OFFLINE")).toUpperCase();
@@ -74,6 +77,7 @@ export function GcuiFleetTablePage({
   const { units, configs, history, auditLogs, tickets, dataSource, pollNow, dispatchWarmup } =
     useTelemetry();
 
+  const [savedPreset, setSavedPreset] = useState<SavedPresetView>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<FleetStatusFilter>("ALL");
   const [zoneFilter, setZoneFilter] = useState<ZoneFilter>("ALL");
@@ -90,14 +94,64 @@ export function GcuiFleetTablePage({
   const filteredData = useMemo(() => {
     return units.filter((u) => {
       if (!matchesFleetSearch(u, searchQuery)) return false;
-      if (statusFilter !== "ALL") {
-        const critV = configs[u.unit_id]?.crit_v ?? 11.8;
-        if (classifyUnitHealthCategory(u, critV) !== statusFilter) return false;
-      }
-      if (zoneFilter !== "ALL" && resolveZoneKey(u) !== zoneFilter) return false;
+
+      const critV = configs[u.unit_id]?.crit_v ?? 11.8;
+      const healthCat = classifyUnitHealthCategory(u, critV);
+      const zoneKey = resolveZoneKey(u);
+      const conn = getUnitConnectionState(u, dataSource === "LIVE_API");
+
+      if (savedPreset === "action_needed" && healthCat === "HEALTHY") return false;
+      if (savedPreset === "outside" && zoneKey === "YARD") return false;
+      if (savedPreset === "offline" && conn.isOnline) return false;
+
+      if (statusFilter !== "ALL" && healthCat !== statusFilter) return false;
+      if (zoneFilter !== "ALL" && zoneKey !== zoneFilter) return false;
       return true;
     });
-  }, [units, configs, searchQuery, statusFilter, zoneFilter]);
+  }, [units, configs, searchQuery, statusFilter, zoneFilter, savedPreset, dataSource]);
+
+  const activeChips = useMemo(() => {
+    const chips: Array<{ id: string; label: string; onRemove: () => void }> = [];
+    if (searchQuery.trim()) {
+      chips.push({
+        id: "search",
+        label: `Cari: "${searchQuery.trim()}"`,
+        onRemove: () => setSearchQuery(""),
+      });
+    }
+    if (statusFilter !== "ALL") {
+      const labelMap: Record<Exclude<FleetStatusFilter, "ALL">, string> = {
+        CRITICAL: "Status: Kritis",
+        WARNING: "Status: Perhatian",
+        HEALTHY: "Status: Sehat",
+      };
+      chips.push({
+        id: "status",
+        label: labelMap[statusFilter],
+        onRemove: () => setStatusFilter("ALL"),
+      });
+    }
+    if (zoneFilter !== "ALL") {
+      chips.push({
+        id: "zone",
+        label: `Zona: ${zoneFilter}`,
+        onRemove: () => setZoneFilter("ALL"),
+      });
+    }
+    if (savedPreset !== "all") {
+      const presetMap: Record<Exclude<SavedPresetView, "all">, string> = {
+        action_needed: "Tampilan: Perlu Tindakan",
+        outside: "Tampilan: Di Luar Gudang",
+        offline: "Tampilan: Node Offline",
+      };
+      chips.push({
+        id: "preset",
+        label: presetMap[savedPreset],
+        onRemove: () => setSavedPreset("all"),
+      });
+    }
+    return chips;
+  }, [searchQuery, statusFilter, zoneFilter, savedPreset]);
 
   const columns = useMemo<ColumnDef<VehicleUnit>[]>(
     () => [
@@ -109,7 +163,7 @@ export function GcuiFleetTablePage({
             aria-label="Pilih semua unit di halaman ini"
             checked={table.getIsAllPageRowsSelected()}
             onChange={table.getToggleAllPageRowsSelectedHandler()}
-            className="h-4 w-4 rounded-[2px] border-[var(--gc-border-strong)] accent-[var(--gc-primary)]"
+            className="h-4 w-4 rounded-[2px] border border-[var(--gc-control-border)] accent-[var(--gc-primary)]"
           />
         ),
         cell: ({ row }) => (
@@ -119,7 +173,7 @@ export function GcuiFleetTablePage({
             checked={row.getIsSelected()}
             onChange={row.getToggleSelectedHandler()}
             onClick={(e) => e.stopPropagation()}
-            className="h-4 w-4 rounded-[2px] border-[var(--gc-border-strong)] accent-[var(--gc-primary)]"
+            className="h-4 w-4 rounded-[2px] border border-[var(--gc-control-border)] accent-[var(--gc-primary)]"
           />
         ),
         enableSorting: false,
@@ -132,7 +186,7 @@ export function GcuiFleetTablePage({
           <button
             type="button"
             onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-            className="gcui-focus inline-flex items-center gap-1 font-medium text-[var(--gc-ink-secondary)] hover:text-[var(--gc-ink)]"
+            className="gcui-focus inline-flex min-h-[32px] items-center gap-1 font-medium text-[var(--gc-ink-secondary)] hover:text-[var(--gc-ink)]"
           >
             <span>Unit & Model</span>
             <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -152,7 +206,7 @@ export function GcuiFleetTablePage({
               >
                 {u.model} {u.trim}
               </button>
-              <div className="mt-0.5 flex items-center gap-1.5 gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+              <div className="mt-0.5 flex items-center gap-1.5 gcui-mono text-xs text-[var(--gc-ink-muted)]">
                 <span>{u.unit_id}</span>
                 <span>·</span>
                 <span>Bay {u.bay}</span>
@@ -199,7 +253,7 @@ export function GcuiFleetTablePage({
           <button
             type="button"
             onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-            className="gcui-focus inline-flex items-center gap-1 font-medium text-[var(--gc-ink-secondary)] hover:text-[var(--gc-ink)]"
+            className="gcui-focus inline-flex min-h-[32px] items-center gap-1 font-medium text-[var(--gc-ink-secondary)] hover:text-[var(--gc-ink)]"
           >
             <span>Tegangan Aki</span>
             <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -219,7 +273,7 @@ export function GcuiFleetTablePage({
               >
                 {u.telemetry.v_bat.toFixed(2)} V
               </span>
-              <span className="block text-[11px] text-[var(--gc-ink-muted)]">
+              <span className="block text-xs text-[var(--gc-ink-muted)]">
                 Batas {critV.toFixed(2)} V
               </span>
             </div>
@@ -270,8 +324,8 @@ export function GcuiFleetTablePage({
               <span className="gcui-mono text-xs font-medium text-[var(--gc-ink)]">
                 {pred.tempCompensatedSocPct}%
               </span>
-              <span className="block max-w-[160px] truncate text-[11px] text-[var(--gc-ink-muted)]">
-                {pred.statusText}
+              <span className="block max-w-[180px] truncate text-xs text-[var(--gc-ink-muted)]">
+                {formatGcuiPredictionStatus(pred.statusText)}
               </span>
             </div>
           );
@@ -284,6 +338,7 @@ export function GcuiFleetTablePage({
         cell: ({ row }) => {
           const u = row.original;
           const conn = getUnitConnectionState(u, dataSource === "LIVE_API");
+          const rssiInfo = formatGcuiRssi(u.telemetry.rssi, conn.isOnline);
           return (
             <div className="space-y-0.5">
               <GcuiStatusPill
@@ -291,8 +346,8 @@ export function GcuiFleetTablePage({
                 tone={conn.isOnline ? "success" : "neutral"}
                 icon={conn.isOnline ? "radio" : "dot"}
               />
-              <span className="block gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
-                {u.telemetry.rssi} dBm · {resolveZoneKey(u)}
+              <span className="block gcui-mono text-xs text-[var(--gc-ink-muted)]">
+                {rssiInfo.value} · {resolveZoneKey(u)}
               </span>
             </div>
           );
@@ -318,7 +373,7 @@ export function GcuiFleetTablePage({
               e.stopPropagation();
               onInspectUnit(row.original.unit_id);
             }}
-            className="gcui-focus gcui-btn-secondary min-h-[32px] rounded-[4px] px-2.5 text-xs font-medium"
+            className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[32px]"
           >
             Inspeksi
           </button>
@@ -393,6 +448,13 @@ export function GcuiFleetTablePage({
     toast.success(`Berhasil mengekspor ${filteredData.length} unit ke CSV`);
   };
 
+  const resetAllFilters = () => {
+    setSavedPreset("all");
+    setSearchQuery("");
+    setStatusFilter("ALL");
+    setZoneFilter("ALL");
+  };
+
   const pageIndex = table.getState().pagination.pageIndex;
   const pageSize = table.getState().pagination.pageSize;
   const totalRows = table.getFilteredRowModel().rows.length;
@@ -404,14 +466,14 @@ export function GcuiFleetTablePage({
       <GcuiPageHeader
         groupLabel="Pemantauan"
         title="Inventaris Armada"
-        subtitle="Tabel sumber daya kendaraan bergaya konsol enterprise dengan filter status, seleksi massal, dan laci inspeksi."
+        subtitle="Daftar sumber daya kendaraan lengkap dengan filter chip, tampilan tersimpan, dan laci inspeksi"
         actions={
           <>
             {dataSource === "LIVE_API" && (
               <button
                 type="button"
                 onClick={pollNow}
-                className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+                className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Segarkan</span>
@@ -419,8 +481,16 @@ export function GcuiFleetTablePage({
             )}
             <button
               type="button"
+              onClick={() => window.print()}
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Cetak</span>
+            </button>
+            <button
+              type="button"
               onClick={handleExportCsv}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>CSV</span>
@@ -428,7 +498,7 @@ export function GcuiFleetTablePage({
             <button
               type="button"
               onClick={() => handleExportExcel()}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ekspor Excel</span>
@@ -436,7 +506,7 @@ export function GcuiFleetTablePage({
             <button
               type="button"
               onClick={onOpenRegister}
-              className="gcui-focus gcui-btn-primary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium"
+              className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium lg:min-h-[36px]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Daftarkan Unit</span>
@@ -445,30 +515,65 @@ export function GcuiFleetTablePage({
         }
       />
 
+      {/* Saved View Tabs (GCP Compute Engine style) */}
+      <div
+        role="tablist"
+        aria-label="Tampilan preset inventaris armada"
+        className="gcui-no-print flex border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6 overflow-x-auto"
+      >
+        {(
+          [
+            { id: "all", label: "Semua Unit" },
+            { id: "action_needed", label: "Perlu Tindakan" },
+            { id: "outside", label: "Di Luar Gudang" },
+            { id: "offline", label: "Node Offline" },
+          ] as const
+        ).map((tab) => {
+          const isActive = savedPreset === tab.id;
+          return (
+            <button
+              key={tab.id}
+              role="tab"
+              type="button"
+              aria-selected={isActive}
+              onClick={() => setSavedPreset(tab.id)}
+              className={cn(
+                "gcui-focus shrink-0 border-b-2 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
+                isActive
+                  ? "border-[var(--gc-primary)] text-[var(--gc-primary)]"
+                  : "border-transparent text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
+              )}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="p-4 sm:p-6">
         <div className="gcui-card overflow-hidden">
           {/* GCP Filter & Token Bar */}
-          <div className="flex flex-col gap-3 border-b border-[var(--gc-border)] px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="gcui-no-print flex flex-col gap-3 border-b border-[var(--gc-border)] px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-[220px] flex-1 sm:flex-initial">
                 <Search
-                  className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[var(--gc-ink-muted)]"
+                  className="pointer-events-none absolute left-2.5 top-3 h-4 w-4 text-[var(--gc-ink-muted)] lg:top-2.5"
                   aria-hidden="true"
                 />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter model, bay, unit ID, atau VIN..."
+                  placeholder="Filter model, bay, unit ID, atau VIN"
                   aria-label="Filter inventaris armada"
-                  className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] pl-8 pr-8 text-xs text-[var(--gc-ink)] placeholder:text-[var(--gc-ink-muted)] sm:w-[260px]"
+                  className="gcui-focus gcui-control h-11 w-full rounded-[4px] bg-[var(--gc-surface)] pl-8 pr-9 text-xs text-[var(--gc-ink)] placeholder:text-[var(--gc-ink-muted)] sm:w-[260px] lg:h-9"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
                     aria-label="Hapus kata kunci filter"
-                    className="absolute right-2 top-2 text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]"
+                    className="absolute right-2 top-3 text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)] lg:top-2.5"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -476,7 +581,7 @@ export function GcuiFleetTablePage({
               </div>
 
               <div
-                className="flex flex-wrap items-center gap-1.5"
+                className="flex flex-wrap items-center gap-2"
                 role="group"
                 aria-label="Filter status kesehatan aki"
               >
@@ -493,10 +598,10 @@ export function GcuiFleetTablePage({
                     type="button"
                     onClick={() => setStatusFilter(item.key)}
                     className={cn(
-                      "gcui-focus min-h-[32px] rounded-full border px-3 text-xs font-medium transition-colors",
+                      "gcui-focus min-h-[44px] rounded-full border px-3 text-xs font-medium transition-colors lg:min-h-[32px]",
                       statusFilter === item.key
                         ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
-                        : "border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
+                        : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
                     )}
                   >
                     {item.label}
@@ -510,7 +615,7 @@ export function GcuiFleetTablePage({
                 aria-label="Filter zona jaringan"
                 value={zoneFilter}
                 onChange={(e) => setZoneFilter(e.target.value as ZoneFilter)}
-                className="gcui-focus h-9 rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-11 rounded-[4px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
               >
                 <option value="ALL">Semua Zona</option>
                 <option value="YARD">Di Dalam Yard (YARD)</option>
@@ -522,7 +627,7 @@ export function GcuiFleetTablePage({
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+                    className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
                   >
                     <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Kolom</span>
@@ -564,15 +669,40 @@ export function GcuiFleetTablePage({
             </div>
           </div>
 
+          {/* Removable Active Filter Chips Strip */}
+          {activeChips.length > 0 && (
+            <div className="gcui-no-print flex flex-wrap items-center gap-2 border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-4 py-2 text-xs">
+              <span className="font-medium text-[var(--gc-ink-muted)]">Filter aktif:</span>
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={chip.onRemove}
+                  className="gcui-focus inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--gc-info)] hover:opacity-90"
+                >
+                  <span>{chip.label}</span>
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="gcui-focus ml-1 text-xs font-medium text-[var(--gc-primary)] hover:underline"
+              >
+                Reset semua
+              </button>
+            </div>
+          )}
+
           {/* Bulk Selection Toolbar */}
           {selectedIds.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-4 py-2 text-xs text-[var(--gc-info)]">
+            <div className="gcui-no-print flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-4 py-2 text-xs text-[var(--gc-info)]">
               <span className="font-medium">{selectedIds.length} unit dipilih</span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => handleExportExcel(selectedIds)}
-                  className="gcui-focus gcui-btn-secondary inline-flex min-h-[30px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
+                  className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Ekspor Terpilih</span>
@@ -584,7 +714,7 @@ export function GcuiFleetTablePage({
                     toast.success(`Instruksi pemanasan dikirim untuk ${selectedIds.length} unit`);
                     setRowSelection({});
                   }}
-                  className="gcui-focus gcui-btn-primary inline-flex min-h-[30px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
+                  className="gcui-focus gcui-btn-primary inline-flex min-h-[36px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
                 >
                   <Flame className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Pemanasan Massal</span>
@@ -598,16 +728,12 @@ export function GcuiFleetTablePage({
             <div className="p-6">
               <GcuiEmptyState
                 title="Tidak ada unit yang cocok dengan filter"
-                description="Ubah kata kunci pencarian, status kesehatan aki, atau filter zona untuk menampilkan unit lain."
+                description="Ubah kata kunci pencarian, tab tampilan, atau filter zona untuk menampilkan unit lain"
                 action={
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setStatusFilter("ALL");
-                      setZoneFilter("ALL");
-                    }}
-                    className="gcui-focus gcui-btn-secondary min-h-[36px] rounded-[4px] px-3 text-xs font-medium"
+                    onClick={resetAllFilters}
+                    className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
                   >
                     Reset Filter
                   </button>
@@ -617,7 +743,7 @@ export function GcuiFleetTablePage({
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[11px] font-medium text-[var(--gc-ink-secondary)]">
+                <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-secondary)]">
                   {table.getHeaderGroups().map((headerGroup) => (
                     <tr key={headerGroup.id}>
                       {headerGroup.headers.map((header) => (
@@ -653,14 +779,14 @@ export function GcuiFleetTablePage({
           )}
 
           {/* GCP Pagination Footer */}
-          <footer className="flex flex-col gap-3 border-t border-[var(--gc-border)] px-4 py-2.5 text-xs text-[var(--gc-ink-muted)] sm:flex-row sm:items-center sm:justify-between">
+          <footer className="gcui-no-print flex flex-col gap-3 border-t border-[var(--gc-border)] px-4 py-3 text-xs text-[var(--gc-ink-muted)] sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <span>Baris per halaman:</span>
               <select
                 aria-label="Jumlah baris per halaman"
                 value={pageSize}
                 onChange={(e) => table.setPageSize(Number(e.target.value))}
-                className="gcui-focus h-8 rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2 gcui-mono text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-11 rounded-[4px] bg-[var(--gc-surface)] px-2 gcui-mono text-xs text-[var(--gc-ink)] lg:h-8"
               >
                 {[10, 25, 50].map((size) => (
                   <option key={size} value={size}>
@@ -674,13 +800,13 @@ export function GcuiFleetTablePage({
               <span className="gcui-mono">
                 {startRow}-{endRow} dari {totalRows} unit
               </span>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => table.previousPage()}
                   disabled={!table.getCanPreviousPage()}
                   aria-label="Halaman sebelumnya"
-                  className="gcui-focus inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-[var(--gc-border)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] disabled:opacity-40"
+                  className="gcui-focus gcui-btn-secondary inline-flex h-11 w-11 items-center justify-center rounded-[4px] disabled:opacity-40 lg:h-8 lg:w-8"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -689,7 +815,7 @@ export function GcuiFleetTablePage({
                   onClick={() => table.nextPage()}
                   disabled={!table.getCanNextPage()}
                   aria-label="Halaman berikutnya"
-                  className="gcui-focus inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-[var(--gc-border)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] disabled:opacity-40"
+                  className="gcui-focus gcui-btn-secondary inline-flex h-11 w-11 items-center justify-center rounded-[4px] disabled:opacity-40 lg:h-8 lg:w-8"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>

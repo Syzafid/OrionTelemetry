@@ -5,6 +5,7 @@ import { useTelemetry } from "@/context/TelemetryContext";
 import { voltageHistory } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
+import { formatGcuiPredictionStatus } from "./gcui-formatters";
 import {
   GcuiCard,
   GcuiEmptyState,
@@ -85,7 +86,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
       <GcuiPageHeader
         groupLabel="Operasional"
         title="Antrean Pemanasan Mesin"
-        subtitle="Prioritas penjadwalan pemanasan unit untuk menjaga tegangan aki tetap di atas batas starter."
+        subtitle="Prioritas penjadwalan pemanasan unit untuk menjaga tegangan aki tetap di atas batas starter"
       />
 
       <div className="space-y-5 p-4 sm:p-6">
@@ -141,10 +142,10 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                   key={opt.id}
                   type="button"
                   onClick={() => setFilter(opt.id)}
-                  className={`gcui-focus min-h-[32px] rounded-full border px-3 text-xs font-medium transition-colors ${
+                  className={`gcui-focus min-h-[44px] rounded-full border px-3 text-xs font-medium transition-colors lg:min-h-[32px] ${
                     filter === opt.id
                       ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
-                      : "border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"
+                      : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"
                   }`}
                 >
                   {opt.label}
@@ -157,13 +158,13 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
             <div className="p-6">
               <GcuiEmptyState
                 title="Tidak ada unit pada kategori ini"
-                description="Pilih filter Semua Unit untuk melihat seluruh armada di gudang."
+                description="Pilih filter Semua Unit untuk melihat seluruh armada di gudang"
               />
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[11px] font-medium text-[var(--gc-ink-secondary)]">
+                <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-secondary)]">
                   <tr>
                     <th className="px-4 py-2.5">Unit & Bay</th>
                     <th className="px-4 py-2.5">Kondisi</th>
@@ -204,7 +205,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                           <span className="font-medium text-[var(--gc-primary)]">
                             {unit.bay} · {unit.model} {unit.trim}
                           </span>
-                          <span className="block gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                          <span className="block gcui-mono text-xs text-[var(--gc-ink-muted)]">
                             {unit.unit_id}
                           </span>
                         </td>
@@ -216,14 +217,14 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                         </td>
                         <td className="px-4 py-3 text-right gcui-mono text-[var(--gc-ink-secondary)] whitespace-nowrap">
                           {pred.slopeMvPerHour >= 0
-                            ? `+${pred.slopeMvPerHour} mV/j`
-                            : `${pred.slopeMvPerHour} mV/j`}
+                            ? `+${pred.slopeMvPerHour} mV/jam`
+                            : `${pred.slopeMvPerHour} mV/jam`}
                         </td>
                         <td className="px-4 py-3 text-right gcui-mono whitespace-nowrap">
                           {pred.tempCompensatedSocPct}%
                         </td>
                         <td className="px-4 py-3 text-[var(--gc-ink-secondary)] whitespace-nowrap">
-                          {pred.statusText}
+                          {formatGcuiPredictionStatus(pred.statusText)}
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <button
@@ -234,7 +235,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                               toast.success(`Instruksi pemanasan dikirim ke ${unit.unit_id}`);
                             }}
                             disabled={isWarming}
-                            className="gcui-focus gcui-btn-secondary inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium disabled:opacity-50"
+                            className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium disabled:opacity-50 lg:min-h-[34px]"
                           >
                             {isWarming ? (
                               <>

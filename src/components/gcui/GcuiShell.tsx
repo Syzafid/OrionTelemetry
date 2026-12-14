@@ -12,7 +12,8 @@ import {
 } from "./gcui-loaders";
 import { persistGcuiTheme, readInitialGcuiTheme, type GcuiTheme } from "./gcui-theme";
 import { parseGcuiSearchParams, type GcuiViewId } from "./gcui-types";
-import { GcuiNoticeBanner } from "./GcuiPrimitives";
+import { GcuiMobileBottomNav } from "./GcuiMobileBottomNav";
+import { GcuiNoticeBanner, GcuiPrintHeader, GcuiSkeletonPage } from "./GcuiPrimitives";
 import { GcuiRegisterUnitDialog } from "./GcuiRegisterUnitDialog";
 import { GcuiSidebar } from "./GcuiSidebar";
 import { GcuiTopBar } from "./GcuiTopBar";
@@ -25,18 +26,6 @@ const GcuiWarmupPage = lazy(loadGcuiWarmupPage);
 const GcuiDiagnosticsPage = lazy(loadGcuiDiagnosticsPage);
 const GcuiPresencePage = lazy(loadGcuiPresencePage);
 const GcuiConfigPage = lazy(loadGcuiConfigPage);
-
-function GcuiLoadingState() {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex min-h-[280px] items-center justify-center p-8 text-xs font-medium text-[var(--gc-ink-muted)]"
-    >
-      Memuat halaman konsol...
-    </div>
-  );
-}
 
 export function GcuiShell() {
   const {
@@ -59,7 +48,6 @@ export function GcuiShell() {
   const [registerOpen, setRegisterOpen] = useState(false);
   const [drawerUnitId, setDrawerUnitId] = useState<string | null>(null);
 
-  // Sync URL query params (`?view=...&unit=...`) on initial mount
   useEffect(() => {
     if (typeof window === "undefined") return;
     const resolved = parseGcuiSearchParams(window.location.search);
@@ -74,7 +62,6 @@ export function GcuiShell() {
     }
   }, [selectUnit, setFleetScale]);
 
-  // Global "/" and Ctrl/Cmd+K shortcut for Cloud Console Command Search
   useEffect(() => {
     if (typeof window === "undefined") return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -187,9 +174,11 @@ export function GcuiShell() {
           lastSyncTime={lastSyncTime}
         />
 
-        <main className="min-w-0 flex-1 overflow-y-auto gcui-scroll">
+        <main className="min-w-0 flex-1 overflow-y-auto gcui-scroll pb-20 lg:pb-0">
+          <GcuiPrintHeader lastSyncTime={lastSyncTime} />
+
           {dataSource === "LIVE_API" && apiStatus === "FALLBACK_ERROR" && (
-            <div className="px-4 pt-4 sm:px-6">
+            <div className="gcui-no-print px-4 pt-4 sm:px-6">
               <GcuiNoticeBanner
                 tone="warning"
                 title="Koneksi Live API Mengalami Gangguan"
@@ -199,14 +188,14 @@ export function GcuiShell() {
                     <button
                       type="button"
                       onClick={pollNow}
-                      className="gcui-focus gcui-btn-secondary min-h-[32px] rounded-[4px] px-2.5 text-xs font-medium"
+                      className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
                     >
                       Coba Lagi
                     </button>
                     <button
                       type="button"
                       onClick={() => setDataSource("SIMULATOR")}
-                      className="gcui-focus gcui-btn-secondary min-h-[32px] rounded-[4px] px-2.5 text-xs font-medium"
+                      className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
                     >
                       Pakai Simulator
                     </button>
@@ -216,7 +205,7 @@ export function GcuiShell() {
             </div>
           )}
 
-          <Suspense fallback={<GcuiLoadingState />}>
+          <Suspense fallback={<GcuiSkeletonPage />}>
             {activeView === "overview" && (
               <GcuiOverviewPage
                 onNavigateView={handleNavigateView}
@@ -241,6 +230,14 @@ export function GcuiShell() {
           </Suspense>
         </main>
       </div>
+
+      <GcuiMobileBottomNav
+        activeView={activeView}
+        onSelectView={(view) => handleNavigateView(view)}
+        onOpenMenu={() => setMobileNavOpen(true)}
+        criticalCount={statusCounts.CRITICAL}
+        warmupCount={warmupCount}
+      />
 
       <GcuiUnitDrawer
         unit={drawerUnit}

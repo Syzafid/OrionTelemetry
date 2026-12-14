@@ -104,7 +104,7 @@ export function GcuiRegisterUnitDialog({
             Daftarkan Node ORION Baru
           </DialogTitle>
           <DialogDescription className="text-xs text-[var(--gc-ink-muted)]">
-            Pasangkan perangkat ESP32 baru dengan unit kendaraan Mitsubishi di gudang stok.
+            Pasangkan perangkat ESP32 baru dengan unit kendaraan Mitsubishi di gudang stok
           </DialogDescription>
         </DialogHeader>
 
@@ -115,10 +115,10 @@ export function GcuiRegisterUnitDialog({
               <input
                 type="text"
                 {...form.register("unit_id")}
-                className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 gcui-mono text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 gcui-mono text-xs text-[var(--gc-ink)] lg:h-9"
               />
               {form.formState.errors.unit_id && (
-                <span className="text-[11px] text-[var(--gc-danger)]">
+                <span className="text-xs text-[var(--gc-danger)]">
                   {form.formState.errors.unit_id.message}
                 </span>
               )}
@@ -129,7 +129,7 @@ export function GcuiRegisterUnitDialog({
               <input
                 type="text"
                 {...form.register("bay")}
-                className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 gcui-mono text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 gcui-mono text-xs text-[var(--gc-ink)] lg:h-9"
               />
             </label>
 
@@ -139,7 +139,7 @@ export function GcuiRegisterUnitDialog({
                 type="text"
                 {...form.register("model")}
                 placeholder="MIRAGE / XPANDER / XFORCE"
-                className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
               />
             </label>
 
@@ -148,7 +148,7 @@ export function GcuiRegisterUnitDialog({
               <input
                 type="text"
                 {...form.register("trim")}
-                className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
               />
             </label>
 
@@ -157,7 +157,7 @@ export function GcuiRegisterUnitDialog({
               <input
                 type="text"
                 {...form.register("vin")}
-                className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 gcui-mono text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 gcui-mono text-xs text-[var(--gc-ink)] lg:h-9"
               />
             </label>
 
@@ -166,7 +166,7 @@ export function GcuiRegisterUnitDialog({
               <input
                 type="text"
                 {...form.register("color")}
-                className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
               />
             </label>
           </div>
@@ -176,7 +176,7 @@ export function GcuiRegisterUnitDialog({
               <span className="font-medium text-[var(--gc-ink-secondary)]">Versi Hardware PCB</span>
               <select
                 {...form.register("pcb_version")}
-                className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2 text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2 text-xs text-[var(--gc-ink)] lg:h-9"
               >
                 <option value="2">PCB v2.0 (100k/27k)</option>
                 <option value="1">PCB v1.0 (300k/68k)</option>
@@ -189,7 +189,7 @@ export function GcuiRegisterUnitDialog({
                 type="number"
                 step="0.05"
                 {...form.register("crit_v", { valueAsNumber: true })}
-                className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 gcui-mono text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 gcui-mono text-xs text-[var(--gc-ink)] lg:h-9"
               />
             </label>
 
@@ -199,7 +199,7 @@ export function GcuiRegisterUnitDialog({
                 type="number"
                 step="30"
                 {...form.register("sleep_cfg", { valueAsNumber: true })}
-                className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 gcui-mono text-xs text-[var(--gc-ink)]"
+                className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 gcui-mono text-xs text-[var(--gc-ink)] lg:h-9"
               />
             </label>
           </div>
@@ -208,14 +208,14 @@ export function GcuiRegisterUnitDialog({
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="gcui-focus gcui-btn-secondary min-h-[38px] rounded-[4px] px-4 text-xs font-medium"
+              className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-4 text-xs font-medium lg:min-h-[36px]"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="gcui-focus gcui-btn-primary min-h-[38px] rounded-[4px] px-4 text-xs font-medium disabled:opacity-60"
+              className="gcui-focus gcui-btn-primary min-h-[44px] rounded-[4px] px-4 text-xs font-medium disabled:opacity-60 lg:min-h-[36px]"
             >
               {submitting ? "Menyimpan..." : "Simpan & Daftarkan"}
             </button>

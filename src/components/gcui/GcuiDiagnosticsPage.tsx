@@ -17,23 +17,68 @@ export function GcuiDiagnosticsPage() {
 
   const t = selected.telemetry;
   const isMirage = selected.model.toUpperCase().includes("MIRAGE");
+  const engineOff = !t.engine_on;
 
   const metrics = [
-    { label: "Putaran Mesin (RPM)", value: `${t.rpm}`, unit: "rpm" },
-    { label: "Suhu Coolant", value: `${t.temp_c}`, unit: "°C" },
-    { label: "Tekanan Intake (MAP)", value: `${t.map_kpa ?? 0}`, unit: "kPa" },
-    { label: "Suhu Udara Masuk (IAT)", value: `${t.iat_c ?? 0}`, unit: "°C" },
-    { label: "Beban Mesin", value: `${(t.load_pct ?? 0).toFixed(1)}`, unit: "%" },
-    { label: "Posisi Throttle (TPS)", value: `${(t.tps_pct ?? 0).toFixed(1)}`, unit: "%" },
-    { label: "Kecepatan Kendaraan", value: `${t.speed_kmh ?? 0}`, unit: "km/j" },
-    { label: "Laju BBM (Estimasi)", value: `${(t.fuel_rate_lh ?? 0).toFixed(2)}`, unit: "L/j" },
-    { label: "Level Tangki BBM", value: `${(t.fuel_pct ?? 0).toFixed(1)}`, unit: "%" },
-    { label: "Tegangan ECU (PID 42)", value: `${(t.ecu_v ?? 0).toFixed(2)}`, unit: "V" },
-    { label: "Sudut Pengapian", value: `${(t.ign_deg ?? 0).toFixed(1)}`, unit: "°" },
+    {
+      label: "Putaran Mesin (RPM)",
+      value: engineOff ? "--" : `${t.rpm}`,
+      unit: engineOff ? "Mesin mati" : "rpm",
+    },
+    {
+      label: "Suhu Coolant",
+      value: engineOff ? "--" : `${t.temp_c}`,
+      unit: engineOff ? "Mesin mati" : "°C",
+    },
+    {
+      label: "Tekanan Intake (MAP)",
+      value: engineOff ? "--" : `${t.map_kpa ?? 0}`,
+      unit: engineOff ? "Mesin mati" : "kPa",
+    },
+    {
+      label: "Suhu Udara Masuk (IAT)",
+      value: engineOff ? "--" : `${t.iat_c ?? 0}`,
+      unit: engineOff ? "Mesin mati" : "°C",
+    },
+    {
+      label: "Beban Mesin",
+      value: engineOff ? "--" : `${(t.load_pct ?? 0).toFixed(1)}`,
+      unit: engineOff ? "Mesin mati" : "%",
+    },
+    {
+      label: "Posisi Throttle (TPS)",
+      value: engineOff ? "--" : `${(t.tps_pct ?? 0).toFixed(1)}`,
+      unit: engineOff ? "Mesin mati" : "%",
+    },
+    {
+      label: "Kecepatan Kendaraan",
+      value: engineOff ? "--" : `${t.speed_kmh ?? 0}`,
+      unit: engineOff ? "Mesin mati" : "km/jam",
+    },
+    {
+      label: "Laju BBM (Estimasi)",
+      value: engineOff ? "--" : `${(t.fuel_rate_lh ?? 0).toFixed(2)}`,
+      unit: engineOff ? "Mesin mati" : "L/jam",
+    },
+    {
+      label: "Level Tangki BBM",
+      value: engineOff && (t.fuel_pct ?? 0) === 0 ? "--" : `${(t.fuel_pct ?? 0).toFixed(1)}`,
+      unit: engineOff && (t.fuel_pct ?? 0) === 0 ? "Mesin mati" : "%",
+    },
+    {
+      label: "Tegangan ECU (PID 42)",
+      value: engineOff ? "--" : `${(t.ecu_v ?? 0).toFixed(2)}`,
+      unit: engineOff ? "Mesin mati" : "V",
+    },
+    {
+      label: "Sudut Pengapian",
+      value: engineOff ? "--" : `${(t.ign_deg ?? 0).toFixed(1)}`,
+      unit: engineOff ? "Mesin mati" : "°",
+    },
     {
       label: "Durasi Mesin Hidup",
-      value: formatRunTimeCompact(t.run_time_s ?? 0),
-      unit: "",
+      value: engineOff ? "--" : formatRunTimeCompact(t.run_time_s ?? 0),
+      unit: engineOff ? "Mesin mati" : "",
     },
   ];
 
@@ -50,13 +95,13 @@ export function GcuiDiagnosticsPage() {
       <GcuiPageHeader
         groupLabel="Operasional"
         title="Diagnostik OBD-II"
-        subtitle="Pembacaan parameter mesin CAN bus Mode 01 & kode gangguan Mode 03 (Read-Only aman bagi ECU)."
+        subtitle="Pembacaan parameter mesin CAN bus Mode 01 & kode gangguan Mode 03 (Read-Only aman bagi ECU)"
         actions={
           <select
             aria-label="Pilih unit diagnostik OBD-II"
             value={selected.unit_id}
             onChange={(e) => selectUnit(e.target.value)}
-            className="gcui-focus h-9 rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3 text-xs font-medium text-[var(--gc-ink)]"
+            className="gcui-focus gcui-control h-11 rounded-[4px] bg-[var(--gc-surface)] px-3 text-xs font-medium text-[var(--gc-ink)] lg:h-9"
           >
             {units.map((u) => (
               <option key={u.unit_id} value={u.unit_id}>
@@ -87,7 +132,7 @@ export function GcuiDiagnosticsPage() {
         {/* Status Summary Badges */}
         <div className="flex flex-wrap items-center gap-2">
           <GcuiStatusPill
-            label={t.can_ok ? "CAN Transceiver: OK" : "CAN Transceiver: Fault"}
+            label={t.can_ok ? "CAN Transceiver: OK" : "CAN Transceiver: Gangguan"}
             tone={t.can_ok ? "success" : "danger"}
             icon={t.can_ok ? "check" : "danger"}
           />
@@ -118,8 +163,8 @@ export function GcuiDiagnosticsPage() {
                 key={m.label}
                 className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3"
               >
-                <p className="text-[11px] font-medium text-[var(--gc-ink-muted)]">{m.label}</p>
-                <p className="mt-1.5 flex items-baseline gap-1">
+                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">{m.label}</p>
+                <p className="mt-1.5 flex items-baseline gap-1.5">
                   <span className="gcui-mono text-lg font-medium text-[var(--gc-ink)]">
                     {m.value}
                   </span>
@@ -139,12 +184,12 @@ export function GcuiDiagnosticsPage() {
             <GcuiEmptyState
               icon={<ShieldCheck className="h-7 w-7 text-[var(--gc-success)]" />}
               title="Tidak ada kode gangguan DTC aktif"
-              description="ECU melaporkan nol kesalahan mesin pada pembacaan OBD-II terakhir."
+              description="ECU melaporkan nol kesalahan mesin pada pembacaan OBD-II terakhir"
             />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[11px] font-medium text-[var(--gc-ink-muted)]">
+                <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-muted)]">
                   <tr>
                     <th className="px-4 py-2.5">Kode DTC</th>
                     <th className="px-4 py-2.5">Status</th>
@@ -158,10 +203,14 @@ export function GcuiDiagnosticsPage() {
                         {code}
                       </td>
                       <td className="px-4 py-2.5">
-                        <GcuiStatusPill label="Confirmed Fault" tone="danger" icon="danger" />
+                        <GcuiStatusPill
+                          label="Gangguan Terkonfirmasi"
+                          tone="danger"
+                          icon="danger"
+                        />
                       </td>
                       <td className="px-4 py-2.5 text-[var(--gc-ink-secondary)]">
-                        Lakukan pemeriksaan kelistrikan sensor terkait oleh teknisi servis resmi.
+                        Lakukan pemeriksaan kelistrikan sensor terkait oleh teknisi servis resmi
                       </td>
                     </tr>
                   ))}
@@ -188,10 +237,10 @@ export function GcuiDiagnosticsPage() {
                       key={st}
                       type="button"
                       onClick={() => simulate(st)}
-                      className={`gcui-focus min-h-[34px] rounded-[4px] border px-3 text-xs font-medium ${
+                      className={`gcui-focus min-h-[44px] rounded-[4px] border px-3 text-xs font-medium lg:min-h-[34px] ${
                         selected.state === st
                           ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
-                          : "border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"
+                          : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"
                       }`}
                     >
                       {st}
@@ -210,7 +259,7 @@ export function GcuiDiagnosticsPage() {
                       key={code}
                       type="button"
                       onClick={() => injectDtc(selected.unit_id, code)}
-                      className="gcui-focus gcui-btn-secondary min-h-[34px] rounded-[4px] px-2.5 gcui-mono text-xs"
+                      className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-2.5 gcui-mono text-xs lg:min-h-[34px]"
                     >
                       +{code}
                     </button>
@@ -218,7 +267,7 @@ export function GcuiDiagnosticsPage() {
                   <button
                     type="button"
                     onClick={() => injectDtc(selected.unit_id, null)}
-                    className="gcui-focus gcui-btn-secondary inline-flex min-h-[34px] items-center gap-1 rounded-[4px] px-2.5 text-xs"
+                    className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs lg:min-h-[34px]"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 text-[var(--gc-success)]" />
                     <span>Bersihkan</span>
@@ -226,11 +275,9 @@ export function GcuiDiagnosticsPage() {
                 </div>
               </div>
             </div>
-            <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[var(--gc-ink-muted)]">
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-[var(--gc-ink-muted)]">
               <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                Panel simulator ini otomatis tersembunyi saat terhubung ke Live API MySQL.
-              </span>
+              <span>Panel simulator ini otomatis tersembunyi saat terhubung ke Live API MySQL</span>
             </p>
           </GcuiCard>
         )}
@@ -238,7 +285,7 @@ export function GcuiDiagnosticsPage() {
         {dataSource === "LIVE_API" && t.dtc_cnt > 0 && (
           <p className="flex items-center gap-1.5 text-xs text-[var(--gc-danger)]">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Terdapat kode gangguan aktif pada data langsung server.</span>
+            <span>Terdapat kode gangguan aktif pada data langsung server</span>
           </p>
         )}
       </div>

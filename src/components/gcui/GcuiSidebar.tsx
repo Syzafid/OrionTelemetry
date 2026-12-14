@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Stethoscope,
 } from "lucide-react";
+import { useTelemetry } from "@/context/TelemetryContext";
 import {
   Sheet,
   SheetContent,
@@ -67,11 +68,11 @@ function SidebarNavContent({
       {GCUI_NAV_GROUPS.map((group, idx) => (
         <div key={group.id} className={cn(idx > 0 && "mt-5")}>
           {!collapsed && (
-            <p className="mb-1.5 px-3 text-[11px] font-medium text-[var(--gc-ink-muted)]">
+            <p className="mb-1.5 px-3 text-xs font-medium text-[var(--gc-ink-muted)]">
               {group.label}
             </p>
           )}
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {group.items.map((item) => {
               const Icon = NAV_ICON_MAP[item.id];
               const isActive = activeView === item.id;
@@ -89,8 +90,8 @@ function SidebarNavContent({
                     title={collapsed ? item.label : undefined}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "gcui-focus group relative flex min-h-[38px] w-full items-center rounded-[4px] px-2.5 py-2 text-[13px] font-medium transition-colors",
-                      collapsed ? "justify-center" : "justify-between gap-2.5",
+                      "gcui-focus group relative flex min-h-[44px] w-full items-center rounded-[4px] px-3 py-2 text-[13px] font-medium transition-colors lg:min-h-[36px]",
+                      collapsed ? "justify-center px-2" : "justify-between gap-2.5",
                       isActive
                         ? "bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
                         : "text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]",
@@ -113,7 +114,7 @@ function SidebarNavContent({
                     {!collapsed && badgeCount > 0 && (
                       <span
                         className={cn(
-                          "gcui-mono inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-medium",
+                          "gcui-mono inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-medium",
                           item.id === "fleet"
                             ? "bg-[var(--gc-danger-bg)] text-[var(--gc-danger)]"
                             : "bg-[var(--gc-warning-bg)] text-[var(--gc-warning)]",
@@ -145,14 +146,16 @@ export function GcuiSidebar({
   warmupCount,
   lastSyncTime,
 }: GcuiSidebarProps) {
+  const { dataSource, setDataSource, fleetScale, setFleetScale } = useTelemetry();
+
   return (
     <>
-      {/* Desktop Left Navigation Rail */}
+      {/* Desktop Left Navigation Rail (256px expanded, 64px collapsed on strict 4px grid) */}
       <aside
         aria-label="Navigasi samping konsol"
         className={cn(
-          "hidden shrink-0 flex-col border-r border-[var(--gc-border)] bg-[var(--gc-surface)] transition-[width] duration-200 lg:flex",
-          collapsed ? "w-[60px]" : "w-[252px]",
+          "gcui-no-print hidden shrink-0 flex-col border-r border-[var(--gc-border)] bg-[var(--gc-surface)] transition-[width] duration-200 lg:flex",
+          collapsed ? "w-16" : "w-64",
         )}
       >
         <SidebarNavContent
@@ -165,7 +168,7 @@ export function GcuiSidebar({
 
         <div className="border-t border-[var(--gc-border)] p-2">
           {!collapsed && (
-            <div className="mb-2 px-2 text-[11px] text-[var(--gc-ink-muted)]">
+            <div className="mb-2 px-2 text-xs text-[var(--gc-ink-muted)]">
               <p className="truncate font-medium text-[var(--gc-ink-secondary)]">
                 Target: Mitsubishi Mirage
               </p>
@@ -217,10 +220,59 @@ export function GcuiSidebar({
             onCloseMobile={() => onMobileOpenChange(false)}
           />
 
-          <div className="border-t border-[var(--gc-border)] p-3">
+          <div className="space-y-3 border-t border-[var(--gc-border)] p-3">
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Sumber Data</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDataSource("LIVE_API")}
+                  className={cn(
+                    "gcui-focus min-h-[44px] rounded-[4px] border px-2 text-xs font-medium",
+                    dataSource === "LIVE_API"
+                      ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+                      : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)]",
+                  )}
+                >
+                  Live API
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDataSource("SIMULATOR")}
+                  className={cn(
+                    "gcui-focus min-h-[44px] rounded-[4px] border px-2 text-xs font-medium",
+                    dataSource === "SIMULATOR"
+                      ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+                      : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)]",
+                  )}
+                >
+                  Simulator ({fleetScale})
+                </button>
+              </div>
+              {dataSource === "SIMULATOR" && (
+                <div className="grid grid-cols-2 gap-2">
+                  {([3, 12] as const).map((scale) => (
+                    <button
+                      key={scale}
+                      type="button"
+                      onClick={() => setFleetScale(scale)}
+                      className={cn(
+                        "gcui-focus min-h-[44px] rounded-[4px] border px-2 text-xs font-medium",
+                        fleetScale === scale
+                          ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+                          : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)]",
+                      )}
+                    >
+                      {scale} Unit
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <a
               href="/dashboard"
-              className="gcui-focus flex min-h-[44px] w-full items-center justify-between rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-3 text-xs font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"
+              className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center justify-between rounded-[4px] px-3 text-xs font-medium"
             >
               <span>Buka HMI Klasik (/dashboard)</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

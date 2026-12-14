@@ -52,21 +52,18 @@ export function GcuiConfigPage() {
     [configs, selected.unit_id],
   );
 
-  // Parameter NVS draft state
   const [critVInput, setCritVInput] = useState(String(currentCfg.crit_v));
   const [sleepCfgInput, setSleepCfgInput] = useState(String(currentCfg.sleep_cfg));
   const [fastPollInput, setFastPollInput] = useState(String(currentCfg.fast_poll_s));
   const [debounceInput, setDebounceInput] = useState(String(currentCfg.debounce_cnt));
   const [savingParams, setSavingParams] = useState(false);
 
-  // Calibration SOP C.1 state
   const [pcbPreset, setPcbPreset] = useState<PcbVersionKey>("2");
   const [calPoints, setCalPoints] = useState<CalibrationPointInput[]>(() =>
     PCB_ADC_PRESETS["2"].points.map((p) => ({ ...p })),
   );
   const [savingCal, setSavingCal] = useState(false);
 
-  // Endpoint state
   const [endpointDraft, setEndpointDraft] = useState(apiUrl);
 
   useEffect(() => {
@@ -168,13 +165,13 @@ export function GcuiConfigPage() {
       <GcuiPageHeader
         groupLabel="Sistem"
         title="Konfigurasi & Kalibrasi Node"
-        subtitle={`Kelola parameter operasional NVS, kalibrasi SOP C.1, dan sinkronisasi OTA untuk ${selected.unit_id}.`}
+        subtitle={`Kelola parameter operasional NVS, kalibrasi SOP C.1, dan sinkronisasi OTA untuk ${selected.unit_id}`}
         actions={
           <select
             aria-label="Pilih unit untuk konfigurasi"
             value={selected.unit_id}
             onChange={(e) => selectUnit(e.target.value)}
-            className="gcui-focus h-9 rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3 text-xs font-medium text-[var(--gc-ink)]"
+            className="gcui-focus gcui-control h-11 rounded-[4px] bg-[var(--gc-surface)] px-3 text-xs font-medium text-[var(--gc-ink)] lg:h-9"
           >
             {units.map((u) => (
               <option key={u.unit_id} value={u.unit_id}>
@@ -189,7 +186,7 @@ export function GcuiConfigPage() {
       <div
         role="tablist"
         aria-label="Kategori pengaturan konsol"
-        className="flex border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6 overflow-x-auto"
+        className="gcui-no-print flex border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 sm:px-6 overflow-x-auto"
       >
         {(
           [
@@ -238,9 +235,9 @@ export function GcuiConfigPage() {
                       step="0.05"
                       value={critVInput}
                       onChange={(e) => setCritVInput(e.target.value)}
-                      className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3 gcui-mono text-xs text-[var(--gc-ink)]"
+                      className="gcui-focus gcui-control h-11 w-full rounded-[4px] bg-[var(--gc-surface)] px-3 gcui-mono text-xs text-[var(--gc-ink)] lg:h-9"
                     />
-                    <span className="text-[11px] text-[var(--gc-ink-muted)]">
+                    <span className="text-xs text-[var(--gc-ink-muted)]">
                       Rentang aman 5.1 V sampai 15.9 V (standar aki 11.80 V)
                     </span>
                   </label>
@@ -252,7 +249,7 @@ export function GcuiConfigPage() {
                     <select
                       value={sleepCfgInput}
                       onChange={(e) => setSleepCfgInput(e.target.value)}
-                      className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)]"
+                      className="gcui-focus gcui-control h-11 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
                     >
                       {SLEEP_CFG_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -270,7 +267,7 @@ export function GcuiConfigPage() {
                       type="number"
                       value={fastPollInput}
                       onChange={(e) => setFastPollInput(e.target.value)}
-                      className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3 gcui-mono text-xs text-[var(--gc-ink)]"
+                      className="gcui-focus gcui-control h-11 w-full rounded-[4px] bg-[var(--gc-surface)] px-3 gcui-mono text-xs text-[var(--gc-ink)] lg:h-9"
                     />
                   </label>
 
@@ -282,7 +279,7 @@ export function GcuiConfigPage() {
                       type="number"
                       value={debounceInput}
                       onChange={(e) => setDebounceInput(e.target.value)}
-                      className="gcui-focus h-9 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3 gcui-mono text-xs text-[var(--gc-ink)]"
+                      className="gcui-focus gcui-control h-11 w-full rounded-[4px] bg-[var(--gc-surface)] px-3 gcui-mono text-xs text-[var(--gc-ink)] lg:h-9"
                     />
                   </label>
                 </div>
@@ -299,7 +296,7 @@ export function GcuiConfigPage() {
                   <button
                     type="submit"
                     disabled={savingParams || !paramValidation.valid}
-                    className="gcui-focus gcui-btn-primary inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] px-4 text-xs font-medium disabled:opacity-60"
+                    className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-4 text-xs font-medium disabled:opacity-60 lg:min-h-[36px]"
                   >
                     <Save className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{savingParams ? "Menyimpan..." : "Simpan & Antrekan ACK"}</span>
@@ -325,7 +322,7 @@ export function GcuiConfigPage() {
                   {currentCfg.pending_ack ? (
                     <>
                       <Clock className="h-4 w-4 text-[var(--gc-warning)]" aria-hidden="true" />
-                      <span>Menunggu ESP32 mengirim paket telemetry berikutnya.</span>
+                      <span>Menunggu ESP32 mengirim paket telemetry berikutnya</span>
                     </>
                   ) : (
                     <>
@@ -333,11 +330,11 @@ export function GcuiConfigPage() {
                         className="h-4 w-4 text-[var(--gc-success)]"
                         aria-hidden="true"
                       />
-                      <span>Konfigurasi terakhir sudah diterima dan diterapkan di NVS node.</span>
+                      <span>Konfigurasi terakhir sudah diterima dan diterapkan di NVS node</span>
                     </>
                   )}
                 </div>
-                <pre className="overflow-x-auto rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3 gcui-mono text-[11px] leading-relaxed text-[var(--gc-ink)]">
+                <pre className="overflow-x-auto rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3 gcui-mono text-xs leading-relaxed text-[var(--gc-ink)]">
                   {wireAckPreview}
                 </pre>
               </div>
@@ -362,10 +359,10 @@ export function GcuiConfigPage() {
                         setCalPoints(PCB_ADC_PRESETS[ver].points.map((p) => ({ ...p })));
                       }}
                       className={cn(
-                        "gcui-focus h-8 rounded-[4px] border px-2.5 text-xs font-medium",
+                        "gcui-focus min-h-[44px] rounded-[4px] border px-2.5 text-xs font-medium lg:min-h-[32px]",
                         pcbPreset === ver
                           ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
-                          : "border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
+                          : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
                       )}
                     >
                       Preset PCB v{ver}.0
@@ -394,7 +391,7 @@ export function GcuiConfigPage() {
                       );
                       toast.info(`Nilai ${selected.telemetry.adc_raw_mv} mV diisikan ke Baris 1`);
                     }}
-                    className="gcui-focus text-xs font-medium text-[var(--gc-primary)] hover:underline"
+                    className="gcui-focus min-h-[36px] text-xs font-medium text-[var(--gc-primary)] hover:underline"
                   >
                     Salin mV live ke Baris 1
                   </button>
@@ -402,7 +399,7 @@ export function GcuiConfigPage() {
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[11px] font-medium text-[var(--gc-ink-secondary)]">
+                    <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-secondary)]">
                       <tr>
                         <th className="px-3 py-2">Titik</th>
                         <th className="px-3 py-2">Tegangan Multimeter (V)</th>
@@ -427,7 +424,7 @@ export function GcuiConfigPage() {
                                   prev.map((r, i) => (i === idx ? { ...r, dmm: val } : r)),
                                 );
                               }}
-                              className="gcui-focus h-8 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2 gcui-mono text-xs"
+                              className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2 gcui-mono text-xs lg:h-8"
                             />
                           </td>
                           <td className="px-3 py-2">
@@ -442,7 +439,7 @@ export function GcuiConfigPage() {
                                   prev.map((r, i) => (i === idx ? { ...r, mv: val } : r)),
                                 );
                               }}
-                              className="gcui-focus h-8 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-2 gcui-mono text-xs"
+                              className="gcui-focus gcui-control h-10 w-full rounded-[4px] bg-[var(--gc-surface)] px-2 gcui-mono text-xs lg:h-8"
                             />
                           </td>
                         </tr>
@@ -499,7 +496,7 @@ export function GcuiConfigPage() {
                   type="button"
                   onClick={handleApplyCalibration}
                   disabled={savingCal || !calValidation.valid}
-                  className="gcui-focus gcui-btn-primary flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[4px] px-4 text-xs font-medium disabled:opacity-60"
+                  className="gcui-focus gcui-btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] px-4 text-xs font-medium disabled:opacity-60 lg:min-h-[40px]"
                 >
                   <HardDriveUpload className="h-4 w-4" aria-hidden="true" />
                   <span>{savingCal ? "Mengirim..." : "Simpan & Kirim Kalibrasi OTA ke ESP32"}</span>
@@ -532,10 +529,10 @@ export function GcuiConfigPage() {
                       type="button"
                       onClick={() => setDataSource(mode.id)}
                       className={cn(
-                        "gcui-focus min-h-[38px] rounded-[4px] border px-4 text-xs font-medium",
+                        "gcui-focus min-h-[44px] rounded-[4px] border px-4 text-xs font-medium lg:min-h-[36px]",
                         dataSource === mode.id
                           ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
-                          : "border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
+                          : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
                       )}
                     >
                       {mode.label}
@@ -552,7 +549,7 @@ export function GcuiConfigPage() {
                       type="url"
                       value={endpointDraft}
                       onChange={(e) => setEndpointDraft(e.target.value)}
-                      className="gcui-focus h-9 flex-1 rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3 gcui-mono text-xs text-[var(--gc-ink)]"
+                      className="gcui-focus gcui-control h-11 flex-1 rounded-[4px] bg-[var(--gc-surface)] px-3 gcui-mono text-xs text-[var(--gc-ink)] lg:h-9"
                     />
                     <button
                       type="button"
@@ -560,7 +557,7 @@ export function GcuiConfigPage() {
                         setApiUrl(endpointDraft.trim());
                         toast.success("Endpoint API diperbarui");
                       }}
-                      className="gcui-focus gcui-btn-secondary min-h-[36px] rounded-[4px] px-3.5 text-xs font-medium"
+                      className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3.5 text-xs font-medium lg:min-h-[36px]"
                     >
                       Terapkan URL
                     </button>
@@ -570,14 +567,14 @@ export function GcuiConfigPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-3.5 py-2.5">
                   <div>
                     <p className="font-medium text-[var(--gc-ink)]">Status: {apiStatus}</p>
-                    <p className="gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                    <p className="gcui-mono text-xs text-[var(--gc-ink-muted)]">
                       Sinkronisasi terakhir: {lastSyncTime ?? "Belum ada"}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={pollNow}
-                    className="gcui-focus gcui-btn-primary inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+                    className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Tes & Segarkan</span>
@@ -606,7 +603,7 @@ export function GcuiConfigPage() {
                         simulateBurstSync(selected.unit_id);
                         toast.info(`Simulasi antrean burst untuk ${selected.unit_id}`);
                       }}
-                      className="gcui-focus gcui-btn-secondary min-h-[36px] rounded-[4px] px-3 text-xs font-medium"
+                      className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
                     >
                       Tambah Antrean Burst
                     </button>
@@ -616,7 +613,7 @@ export function GcuiConfigPage() {
                         flushBuffer(selected.unit_id);
                         toast.success(`Antrean buffer ${selected.unit_id} dikosongkan`);
                       }}
-                      className="gcui-focus gcui-btn-primary min-h-[36px] rounded-[4px] px-3 text-xs font-medium"
+                      className="gcui-focus gcui-btn-primary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
                     >
                       Flush Buffer Sekarang
                     </button>
