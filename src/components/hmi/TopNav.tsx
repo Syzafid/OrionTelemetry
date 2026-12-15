@@ -861,7 +861,7 @@ export function TopNav() {
           <nav
             data-guide-target="module-tabs"
             aria-label="Navigasi modul dashboard"
-            className="scrollbar-none flex overflow-x-auto border-hairline"
+            className="scrollbar-none flex overflow-x-auto border-hairline [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] lg:[mask-image:none]"
           >
             {MODULES.map((mod) => {
               const on = mod.id === activeModule;
@@ -895,7 +895,6 @@ export function TopNav() {
               );
             })}
           </nav>
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background via-background/70 to-transparent lg:hidden" />
         </div>
         {live && apiStatus === "CONNECTING" && (
           <div

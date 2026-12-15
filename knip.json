@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["src/routes/**/*.{ts,tsx}", "e2e/*.ts", "scripts/*.mjs"],
+  "ignore": ["src/components/ui/**", "src/hooks/use-mobile.tsx", "docs/**"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreIssues": {
+    "src/components/hmi/OrionLogo.tsx": ["types"],
+    "src/components/hmi/VehicleTopologyMap.tsx": ["types"],
+    "src/components/hmi/ClassicDashboardShell.tsx": ["duplicates"],
+    "src/components/gcui/gcui-types.ts": ["exports", "types"],
+    "src/components/gcui/gcui-formatters.ts": ["types"],
+    "src/data/hardwareBlueprint.ts": ["types"],
+    "src/data/mockTelemetry.ts": ["exports"]
+  },
+  "ignoreDependencies": [
+    "axe-core",
+    "@tanstack/router-plugin",
+    "@radix-ui/*",
+    "date-fns",
+    "embla-carousel-react",
+    "input-otp",
+    "react-day-picker",
+    "react-resizable-panels",
+    "vaul"
+  ]
+}

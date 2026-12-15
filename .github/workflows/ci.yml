@@ -38,54 +38,14 @@ jobs:
       - name: TypeScript typecheck
         run: npm run typecheck
 
-      - name: ESLint full src coverage
-        run: npm run lint:ci
+      - name: ESLint full src coverage (including jsx-a11y & E2E)
+        run: npm run lint:ci && npx eslint e2e/ playwright.config.ts
 
-      - name: Anti-Slop Guardrail (dynamic scan across DESIGN.md, styles.css, and src/)
-        run: |
-          node -e '
-            const fs = require("node:fs");
-            const path = require("node:path");
+      - name: Anti-Slop Guardrail (static scan across DESIGN.md, styles, and src/)
+        run: npm run audit:antislop
 
-            function walk(dir) {
-              const out = [];
-              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-                const full = path.join(dir, entry.name);
-                if (entry.isDirectory()) {
-                  out.push(...walk(full));
-                } else {
-                  out.push(full);
-                }
-              }
-              return out;
-            }
-
-            const targets = [
-              "DESIGN.md",
-              "src/styles.css",
-              ...walk("src").filter((f) => {
-                const norm = f.replace(/\\/g, "/");
-                return /\.(ts|tsx)$/.test(norm) && !norm.startsWith("src/components/ui/") && norm !== "src/routeTree.gen.ts";
-              }),
-            ];
-
-            for (const file of targets) {
-              if (!fs.existsSync(file)) continue;
-              const content = fs.readFileSync(file, "utf8");
-              if (content.includes("\u2014")) {
-                throw new Error(`Em-dash (U+2014) violation found in ${file}`);
-              }
-              if (file.replace(/\\/g, "/").startsWith("src/components/hmi/") && file.endsWith(".tsx") && content.includes("Math.sin(")) {
-                throw new Error(`Fake Math.sin oscillation found in ${file}`);
-              }
-            }
-
-            const css = fs.readFileSync("src/styles.css", "utf8");
-            if (!css.includes("Space Grotesk") || !css.includes("JetBrains Mono")) {
-              throw new Error("src/styles.css must configure Space Grotesk and JetBrains Mono fonts");
-            }
-            console.log(`Anti-Slop Guardrail PASSED across ${targets.length} files.`);
-          '
+      - name: Dead-code & dependency hygiene (knip)
+        run: npm run audit:deadcode
 
       - name: Run Vitest unit & integration suites
         run: npm test
@@ -231,3 +191,6 @@ jobs:
 
             console.log("Production bundle verification PASSED:", [...actualFiles].sort().join(", "));
           '
+
+      - name: Headless Chrome UI/UX, WCAG 2.1 AA & Anti-Slop Audit
+        run: npm run audit:ui

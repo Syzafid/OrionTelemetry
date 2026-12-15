@@ -1134,16 +1134,19 @@ export function FleetModule() {
               return (
                 <div
                   key={u.unit_id}
-                  onClick={() => selectUnit(u.unit_id)}
                   className={cn(
-                    "rounded-[4px] border p-2.5 space-y-2 cursor-pointer transition-colors",
+                    "rounded-[4px] border p-2.5 space-y-2 transition-colors",
                     isSelected
                       ? "border-foreground/70 bg-foreground/[0.06]"
                       : "border-hairline bg-card/70",
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => selectUnit(u.unit_id)}
+                      className="min-w-0 flex-1 text-left cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
                       <div className="flex items-center gap-1.5 num text-xs">
                         <span className="rounded-[4px] bg-secondary px-1.5 py-0.5 font-semibold text-foreground">
                           #{String(globalRank).padStart(2, "0")}
@@ -1155,7 +1158,7 @@ export function FleetModule() {
                         {u.model}{" "}
                         <span className="font-normal text-muted-foreground">{u.trim}</span>
                       </div>
-                    </div>
+                    </button>
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <div className={cn("num text-base font-semibold", `text-${tone}`)}>
                         {fmtV(t.v_bat)}V
@@ -1487,6 +1490,8 @@ export function FleetModule() {
 
                 {/* 2. INTERNAL CARD SCROLLABLE BODY (Adaptive 2-Col for Single Card, 1-Col for 2 or 3+ Cards) */}
                 <div
+                  role="region"
+                  aria-label={`Detail kartu ${u.unit_id}`}
                   className={cn(
                     "card-scroll flex-1 min-h-0 overflow-y-auto px-4 pt-3.5 pb-4",
                     isSingleCard

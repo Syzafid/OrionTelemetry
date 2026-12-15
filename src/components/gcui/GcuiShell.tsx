@@ -43,13 +43,21 @@ export function GcuiShell() {
     setDataSource,
   } = useTelemetry();
 
-  const [gcuiTheme, setGcuiTheme] = useState<GcuiTheme>(() => readInitialGcuiTheme());
+  // Match SSR initial render ("light") first to avoid React #418 hydration mismatch, then sync saved preference.
+  const [gcuiTheme, setGcuiTheme] = useState<GcuiTheme>("light");
   const [activeView, setActiveView] = useState<GcuiViewId>("overview");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [drawerUnitId, setDrawerUnitId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const saved = readInitialGcuiTheme();
+    if (saved !== "light") {
+      setGcuiTheme(saved);
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

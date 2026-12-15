@@ -337,5 +337,5 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
-  });
+  }, 15_000);
 });

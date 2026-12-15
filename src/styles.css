@@ -407,7 +407,7 @@ html.is-fullscreen body::-webkit-scrollbar {
     justify-content: center;
     padding: 10px 8px;
     letter-spacing: 0;
-    font-size: 11px;
+    font-size: 12px;
     white-space: normal;
     text-align: left;
   }
@@ -421,7 +421,8 @@ html.is-fullscreen body::-webkit-scrollbar {
     height: 100%;
     min-height: 0;
     display: grid;
-    grid-template-rows: minmax(0, 1.65fr) auto;
+    /* Reserve summary panel height before JetBrains Mono swaps in to keep /classic CLS near zero. */
+    grid-template-rows: minmax(0, 1fr) minmax(276px, auto);
     gap: 12px;
   }
   .unit-list {

@@ -11,13 +11,6 @@ const toneText: Record<Tone, string> = {
   dim: "text-dim",
 };
 
-const pillActiveTone: Record<Tone, string> = {
-  emerald: "border-emerald bg-emerald/10 font-medium text-emerald",
-  crimson: "border-crimson bg-crimson/10 font-medium text-crimson",
-  amber: "border-amber bg-amber/10 font-medium text-amber",
-  dim: "border-foreground/60 bg-foreground/10 font-medium text-foreground",
-};
-
 export function Led({
   tone = "emerald",
   pulse: _pulse = false,
@@ -58,7 +51,12 @@ export function Panel({
         </div>
         {right}
       </header>
-      <div className="panel-body flex-1 p-4" tabIndex={0}>
+      <div
+        role="region"
+        aria-label={code ? `Area gulir modul ${code}` : "Area gulir panel"}
+        className="panel-body flex-1 p-4"
+        tabIndex={0}
+      >
         {children}
       </div>
     </section>
@@ -96,33 +94,6 @@ export function Stat({
         )}
       </span>
     </div>
-  );
-}
-
-export function Pill({
-  active,
-  onClick,
-  children,
-  tone = "dim",
-}: {
-  active?: boolean;
-  onClick?: () => void;
-  children: ReactNode;
-  tone?: Tone;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "num inline-flex min-h-[44px] md:min-h-[34px] cursor-pointer items-center justify-center rounded-[4px] border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        active
-          ? pillActiveTone[tone]
-          : "border-input text-muted-foreground hover:border-foreground/60 hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Cable,
@@ -256,8 +256,16 @@ function Landing() {
     setPrimaryUi,
   } = useDashboardUi();
   const { theme: classicTheme } = useTheme();
-  const [gcuiTheme, setGcuiTheme] = useState<GcuiTheme>(() => readInitialGcuiTheme());
+  // Match SSR initial render ("light") first to avoid React #418 hydration mismatch, then sync saved preference.
+  const [gcuiTheme, setGcuiTheme] = useState<GcuiTheme>("light");
   const [uiSwitchNotice, setUiSwitchNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    const saved = readInitialGcuiTheme();
+    if (saved !== "light") {
+      setGcuiTheme(saved);
+    }
+  }, []);
 
   const isGcuiPrimary = primaryUi === "gcui";
   const isLightHero = isGcuiPrimary ? gcuiTheme === "light" : classicTheme === "light";
@@ -330,7 +338,10 @@ function Landing() {
 
           <nav
             aria-label="Navigasi utama"
-            className="hidden md:flex items-center gap-4 lg:gap-5 text-sm text-muted-foreground"
+            className={cn(
+              "hidden md:flex items-center gap-4 lg:gap-5 text-sm",
+              isGcuiPrimary ? "text-[var(--gc-ink-secondary)]" : "text-muted-foreground",
+            )}
           >
             <a
               href="#alur"

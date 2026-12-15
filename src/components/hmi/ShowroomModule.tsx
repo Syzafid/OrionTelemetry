@@ -359,6 +359,8 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
           </header>
 
           <div
+            role="region"
+            aria-label="Daftar unit stock yard"
             className="unit-list card-scroll flex flex-1 min-h-0 flex-col overflow-y-auto gap-3 p-3"
             tabIndex={0}
           >

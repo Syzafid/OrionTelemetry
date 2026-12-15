@@ -713,77 +713,83 @@ export function ComponentNodeInspector({
       {activeTab === "matrix" && (
         <div role="tabpanel" id="panel-matrix" aria-labelledby="tab-matrix">
           <div className="flex flex-col gap-2 md:hidden">
-            {filteredRows.map((r) => (
-              <div
-                key={r.channelId}
-                role={onSelectNode ? "button" : undefined}
-                tabIndex={onSelectNode ? 0 : undefined}
-                onClick={() => onSelectNode?.(r.nodeKey)}
-                onKeyDown={(e) => {
-                  if (onSelectNode && (e.key === "Enter" || e.key === " ")) {
-                    e.preventDefault();
-                    onSelectNode(r.nodeKey);
-                  }
-                }}
-                className={cn(
-                  "rounded-[4px] border border-hairline bg-background/60 p-3 num transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                  onSelectNode && "cursor-pointer hover:border-foreground/50",
-                  activeNode === r.nodeKey && "border-foreground/60 bg-secondary/70",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-[4px] bg-secondary/80 px-1.5 py-0.5 text-xs font-medium text-foreground">
-                      {r.channelId}
-                    </span>
-                    <span className="text-xs font-medium text-foreground truncate max-w-[180px]">
-                      {r.parameter}
+            {filteredRows.map((r) => {
+              const cardClass = cn(
+                "w-full text-left rounded-[4px] border border-hairline bg-background/60 p-3 num transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                onSelectNode && "cursor-pointer hover:border-foreground/50",
+                activeNode === r.nodeKey && "border-foreground/60 bg-secondary/70",
+              );
+              const cardBody = (
+                <>
+                  <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-[4px] bg-secondary/80 px-1.5 py-0.5 text-xs font-medium text-foreground">
+                        {r.channelId}
+                      </span>
+                      <span className="text-xs font-medium text-foreground truncate max-w-[180px]">
+                        {r.parameter}
+                      </span>
+                    </div>
+                    <span
+                      className={cn(
+                        "rounded-[4px] px-2 py-0.5 text-xs font-medium",
+                        r.tone === "crimson"
+                          ? "bg-crimson/15 text-crimson border border-crimson/30"
+                          : r.tone === "amber"
+                            ? "bg-amber/15 text-amber border border-amber/30"
+                            : r.tone === "emerald"
+                              ? "bg-emerald/15 text-emerald border border-emerald/30"
+                              : "bg-secondary text-muted-foreground border border-hairline",
+                      )}
+                    >
+                      {r.status}
                     </span>
                   </div>
-                  <span
-                    className={cn(
-                      "rounded-[4px] px-2 py-0.5 text-xs font-medium",
-                      r.tone === "crimson"
-                        ? "bg-crimson/15 text-crimson border border-crimson/30"
-                        : r.tone === "amber"
-                          ? "bg-amber/15 text-amber border border-amber/30"
-                          : r.tone === "emerald"
-                            ? "bg-emerald/15 text-emerald border border-emerald/30"
-                            : "bg-secondary text-muted-foreground border border-hairline",
-                    )}
-                  >
-                    {r.status}
-                  </span>
-                </div>
 
-                <div className="mt-2 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-medium text-foreground">{r.readout}</div>
-                    {r.subReadout && (
-                      <div className="text-xs text-muted-foreground">{r.subReadout}</div>
-                    )}
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-medium text-foreground">{r.readout}</div>
+                      {r.subReadout && (
+                        <div className="text-xs text-muted-foreground">{r.subReadout}</div>
+                      )}
+                    </div>
+                    <div className="flex flex-col items-end">
+                      <ChannelTelemetryVisual
+                        type={r.waveformType}
+                        tone={r.tone}
+                        historyPoints={effectiveHistory}
+                        vBat={t.v_bat}
+                        engineOn={t.engine_on}
+                        rpm={t.rpm}
+                        tempC={t.temp_c}
+                        rtcTempC={t.rtc_temp_c}
+                        rssi={t.rssi}
+                        isOnline={conn.isOnline}
+                        canOk={t.can_ok !== false}
+                        dtcCnt={t.dtc_cnt}
+                        shuntUa={t.shunt_sleep_ua}
+                      />
+                      <span className="mt-1 text-xs text-muted-foreground">Ambang: {r.range}</span>
+                    </div>
                   </div>
-                  <div className="flex flex-col items-end">
-                    <ChannelTelemetryVisual
-                      type={r.waveformType}
-                      tone={r.tone}
-                      historyPoints={effectiveHistory}
-                      vBat={t.v_bat}
-                      engineOn={t.engine_on}
-                      rpm={t.rpm}
-                      tempC={t.temp_c}
-                      rtcTempC={t.rtc_temp_c}
-                      rssi={t.rssi}
-                      isOnline={conn.isOnline}
-                      canOk={t.can_ok !== false}
-                      dtcCnt={t.dtc_cnt}
-                      shuntUa={t.shunt_sleep_ua}
-                    />
-                    <span className="mt-1 text-xs text-muted-foreground">Ambang: {r.range}</span>
-                  </div>
+                </>
+              );
+
+              return onSelectNode ? (
+                <button
+                  key={r.channelId}
+                  type="button"
+                  onClick={() => onSelectNode(r.nodeKey)}
+                  className={cardClass}
+                >
+                  {cardBody}
+                </button>
+              ) : (
+                <div key={r.channelId} className={cardClass}>
+                  {cardBody}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="hidden md:block overflow-x-auto">
