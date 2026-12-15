@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Activity, Cpu, Flame, SlidersHorizontal, Thermometer } from "lucide-react";
+import { Activity, Cpu, SlidersHorizontal, Thermometer } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -11,10 +11,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { toast } from "sonner";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { ALT_VERIFY_V, getUnitConnectionState, voltageHistory } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
+import { isUnitWarmingUp } from "@/lib/telemetry-formatters";
 import {
   formatSleepInterval,
   getVehicleElectricalProfile,
@@ -58,8 +58,8 @@ const NODE_LABELS: Record<TopologyNodeId, string> = {
 };
 
 export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) {
-  const { units, selected, selectUnit, configs, history, dataSource, dispatchWarmup } =
-    useTelemetry();
+  const { units, selected, selectUnit, configs, history, dataSource } = useTelemetry();
+  const isWarming = isUnitWarmingUp(selected, ALT_VERIFY_V);
 
   const [activeTab, setActiveTab] = useState<MonitoringTab>("metrics");
   const [activeNode, setActiveNode] = useState<TopologyNodeId>("all");
@@ -176,17 +176,17 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              onClick={() => {
-                dispatchWarmup(selected.unit_id);
-                toast.success(`Instruksi pemanasan dikirim ke ${selected.unit_id}`);
-              }}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
-            >
-              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Pemanasan</span>
-            </button>
+            {isWarming && (
+              <GcuiStatusPill
+                label={
+                  t.v_bat >= ALT_VERIFY_V
+                    ? `Alternator Mengisi (${t.v_bat.toFixed(2)} V)`
+                    : "Mesin Menyala"
+                }
+                tone="info"
+                icon="radio"
+              />
+            )}
             <button
               type="button"
               onClick={() => onNavigateView("config", selected.unit_id)}

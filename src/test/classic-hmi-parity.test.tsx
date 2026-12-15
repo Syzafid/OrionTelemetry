@@ -53,12 +53,10 @@ describe("Classic HMI Parity Upgrades & Shared Telemetry Formatters", () => {
     expect(formatUnitStatusLabel("Standby (Deep Sleep)", 12.6, 11.8, false)).toBe("Siaga Sehat");
     expect(formatUnitStatusLabel("Low Battery Warning", 12.1, 11.8, false)).toBe("Aki Menurun");
     expect(formatUnitStatusLabel("Critical Battery Drain", 11.5, 11.8, false)).toBe("Aki Kritis");
-    expect(formatUnitStatusLabel("Engine Warm-up Active", 14.1, 11.8, true)).toBe(
+    expect(formatUnitStatusLabel("Engine Warm-Up Active", 14.1, 11.8, true)).toBe(
       "Pemanasan Mesin Aktif",
     );
-    expect(formatUnitStatusLabel("Warm-Up Dispatched", 12.1, 11.8, false)).toBe(
-      "Pemanasan Terjadwal",
-    );
+    expect(formatUnitStatusLabel("Alternator Charging", 14.15, 11.8, false)).toBe("Mengisi Daya");
     expect(formatUnitStatusLabel("Out of Yard (Test Drive)", 12.5, 11.8, false)).toBe(
       "Di Luar Gudang",
     );

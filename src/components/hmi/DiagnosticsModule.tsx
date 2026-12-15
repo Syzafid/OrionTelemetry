@@ -28,7 +28,6 @@ import { DTC_LIBRARY, getUnitConnectionState, voltageHistory } from "@/data/mock
 import { GUIDE_SUBTAB_EVENT } from "@/data/webGuideSteps";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
-import { TECHNICIAN_TICKETING_LOCKED } from "@/lib/feature-flags";
 import { SPRING_GAUGE, prefersReducedMotion } from "@/lib/motion-tokens";
 import {
   buildDiagnosticsTrendSeries,
@@ -633,9 +632,7 @@ export function DiagnosticsModule() {
                 className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[4px] border border-crimson/60 bg-crimson/15 px-2.5 py-1 text-xs font-semibold text-crimson hover:bg-crimson/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Wrench size={12} strokeWidth={1.5} aria-hidden="true" />
-                <span>
-                  {TECHNICIAN_TICKETING_LOCKED ? "Monitor Armada (02)" : "Buka Tiket Armada (02)"}
-                </span>
+                <span>Monitor Armada (02)</span>
               </button>
             )}
             {isBatLow && (

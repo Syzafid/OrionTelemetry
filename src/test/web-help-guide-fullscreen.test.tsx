@@ -282,10 +282,10 @@ describe("Landing Welcome Modal & CTA Auto-Fullscreen", () => {
   });
 });
 
-describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () => {
-  it("opens Help on active module, keeps page interactive, supports drag/resize/presets/scrim toggle, and navigates 42 detailed steps", async () => {
+describe("Context-Aware Web Help & 7-Track 40-Step Live-Interactive Guide", () => {
+  it("opens Help on active module, keeps page interactive, supports drag/resize/presets/scrim toggle, and navigates 40 detailed steps", async () => {
     expect(WEB_GUIDE_TRACKS).toHaveLength(7);
-    expect(WEB_GUIDE_STEPS).toHaveLength(42);
+    expect(WEB_GUIDE_STEPS).toHaveLength(40);
 
     Object.defineProperty(window, "innerWidth", {
       configurable: true,
@@ -349,9 +349,10 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
       // Switch to Semua Menu tab: lists all 7 tracks with dynamic step counts
       fireEvent.click(screen.getByRole("tab", { name: /Semua Menu/i }));
       expect(screen.getAllByRole("button", { name: /^Panduan \(\d+\)$/i })).toHaveLength(7);
-      const sevenStepButtons = screen.getAllByRole("button", { name: /^Panduan \(7\)$/i });
-      expect(sevenStepButtons).toHaveLength(2); // Menu 04 & Menu 06
-      fireEvent.click(sevenStepButtons[1]!); // Launch Menu 06 (7 steps)
+      expect(screen.getAllByRole("button", { name: /^Panduan \(7\)$/i })).toHaveLength(1); // Menu 04
+      const sixStepButtons = screen.getAllByRole("button", { name: /^Panduan \(6\)$/i });
+      expect(sixStepButtons).toHaveLength(3); // Menu 01, Menu 05 & Menu 06
+      fireEvent.click(sixStepButtons[2]!); // Launch Menu 06 (6 steps)
 
       // Guide card uses non-modal region semantics at z-[45], starts compact at 360px
       const guideRegion = await screen.findByRole(
@@ -363,7 +364,7 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
       expect(guideRegion).not.toHaveAttribute("aria-modal");
       expect(guideRegion).toHaveAttribute("data-size-preset", "normal");
       expect(parseInt(guideRegion.style.width, 10)).toBeLessThanOrEqual(360);
-      expect(screen.getByText(/Menu 06 · 1\/7/i)).toBeInTheDocument();
+      expect(screen.getByText(/Menu 06 · 1\/6/i)).toBeInTheDocument();
       await waitFor(() => {
         expect(screen.getByTestId("nav-module-state")).toHaveAttribute("data-module", "06");
       });
@@ -380,7 +381,7 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
       // Typing/pressing ArrowRight inside an input must NOT advance the guide step
       const exampleInput = screen.getByLabelText("Kolom ketik contoh");
       fireEvent.keyDown(exampleInput, { key: "ArrowRight" });
-      expect(screen.getByText(/Menu 06 · 1\/7/i)).toBeInTheDocument();
+      expect(screen.getByText(/Menu 06 · 1\/6/i)).toBeInTheDocument();
 
       // Scrim toggle: Bebas removes dark strips while preserving highlight frame
       fireEvent.click(
@@ -399,7 +400,7 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
       fireEvent.click(screen.getByRole("button", { name: /Ringkas kartu panduan/i }));
       expect(guideRegion).toHaveAttribute("data-size-preset", "mini");
       expect(parseInt(guideRegion.style.width, 10)).toBeLessThanOrEqual(300);
-      expect(screen.getByText(/Menu 06 · 1\/7/i)).toBeInTheDocument();
+      expect(screen.getByText(/Menu 06 · 1\/6/i)).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: /Perluas kartu panduan/i }));
       expect(guideRegion).toHaveAttribute("data-size-preset", "slim");
@@ -426,7 +427,7 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
 
       // Advance to step 2 -> custom dragged position persists
       fireEvent.click(screen.getByRole("button", { name: /^Lanjut$/i }));
-      expect(screen.getByText("Menu 06 · 2/7")).toBeInTheDocument();
+      expect(screen.getByText("Menu 06 · 2/6")).toBeInTheDocument();
       expect(guideRegion).toHaveAttribute("data-dock-mode", "custom");
 
       // Free drag-to-resize changes width within [260px, 520px]
@@ -452,10 +453,10 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
       fireEvent.click(screen.getByRole("button", { name: /Pindah posisi kartu panduan/i }));
       expect(guideRegion).toHaveAttribute("data-dock-mode", "bottom-left");
 
-      // Step through remaining steps 3..7 of Menu 06
-      for (let step = 3; step <= 7; step++) {
+      // Step through remaining steps 3..6 of Menu 06
+      for (let step = 3; step <= 6; step++) {
         fireEvent.click(screen.getByRole("button", { name: /^Lanjut$/i }));
-        expect(screen.getByText(`Menu 06 · ${step}/7`)).toBeInTheDocument();
+        expect(screen.getByText(`Menu 06 · ${step}/6`)).toBeInTheDocument();
       }
 
       expect(subTabEvents.some((ev) => ev.moduleId === "06" && ev.subTab === "ONBOARDING")).toBe(
@@ -464,11 +465,11 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
       expect(subTabEvents.some((ev) => ev.moduleId === "06" && ev.subTab === "CALIBRATION")).toBe(
         true,
       );
-      expect(subTabEvents.some((ev) => ev.moduleId === "06" && ev.subTab === "TICKETS")).toBe(true);
+      expect(subTabEvents.some((ev) => ev.moduleId === "06" && ev.subTab === "AUDIT")).toBe(true);
 
       // Step back then Finish Menu 06
       fireEvent.click(screen.getByRole("button", { name: /Sebelumnya/i }));
-      expect(screen.getByText(/Menu 06 · 6\/7/i)).toBeInTheDocument();
+      expect(screen.getByText(/Menu 06 · 5\/6/i)).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /^Lanjut$/i }));
       fireEvent.click(screen.getByRole("button", { name: /^Selesai$/i }));
 
@@ -512,14 +513,14 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
         true,
       );
 
-      // Switch directly to Menu 02 (6 steps) via collapsible track switcher and close with Escape
+      // Switch directly to Menu 02 (5 steps) via collapsible track switcher and close with Escape
       fireEvent.click(screen.getByRole("button", { name: /Pilih menu panduan/i }));
       expect(screen.getByRole("group", { name: /Pilih paket panduan menu/i })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "02" }));
       expect(
         screen.queryByRole("group", { name: /Pilih paket panduan menu/i }),
       ).not.toBeInTheDocument();
-      expect(screen.getByText(/Menu 02 · 1\/6/i)).toBeInTheDocument();
+      expect(screen.getByText(/Menu 02 · 1\/5/i)).toBeInTheDocument();
       await waitFor(() => {
         expect(screen.getByTestId("nav-module-state")).toHaveAttribute("data-module", "02");
       });
@@ -531,15 +532,15 @@ describe("Context-Aware Web Help & 7-Track 42-Step Live-Interactive Guide", () =
         ).not.toBeInTheDocument();
       });
 
-      // Open CommandPaletteModal (Ctrl+K) while on Menu 02 -> displays dynamic 6 Langkah
+      // Open CommandPaletteModal (Ctrl+K) while on Menu 02 -> displays dynamic 5 Langkah
       fireEvent.click(screen.getByTitle(/Buka Pencarian Cepat/i));
       const paletteGuideBtn = await screen.findByText(
-        /Panduan Menu Aktif \(6 Langkah\)/i,
+        /Panduan Menu Aktif \(5 Langkah\)/i,
         {},
         { timeout: 5000 },
       );
       fireEvent.click(paletteGuideBtn);
-      expect(await screen.findByText(/Menu 02 · 1\/6/i, {}, { timeout: 5000 })).toBeInTheDocument();
+      expect(await screen.findByText(/Menu 02 · 1\/5/i, {}, { timeout: 5000 })).toBeInTheDocument();
     } finally {
       window.removeEventListener(GUIDE_SUBTAB_EVENT, subTabListener);
     }

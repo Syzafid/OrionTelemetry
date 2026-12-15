@@ -243,7 +243,7 @@ const UI_HIGHLIGHTS: Record<DashboardUiId, ReadonlyArray<string>> = {
   classic: [
     "Bilah atas instrumen bengkel dengan akses modul 01-06 langsung",
     "Peta topologi kelistrikan CAD 2D interaktif dengan mode cetak",
-    "Kartu armada 3-kolom, pengukur OBD-II, & panduan interaktif 42 langkah",
+    "Kartu armada 3-kolom, pengukur OBD-II, & panduan interaktif 40 langkah",
   ],
 };
 

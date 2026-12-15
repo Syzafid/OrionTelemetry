@@ -216,21 +216,10 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
         targetSelector: '[data-guide-target="m02-cards"]',
       },
       {
-        id: "m02-card-ticket",
-        title: "Panel Status Tiket & Penguncian Sementara",
-        description:
-          "Pada unit dengan status Peringatan, Kritis, atau tiket aktif, panel ini menampilkan informasi tiket sekaligus status kunci sementara karena fokus sistem saat ini adalah pengambilan dan penampilan data kendaraan.",
-        tip: "Gunakan tombol di bawah kartu (Pemanasan, Excel/CSV, atau PDI Cert) untuk tindak lanjut pemantauan data kendaraan.",
-        tryAction:
-          "Perhatikan indikator Dikunci pada kotak tiket dan lanjutkan ke tombol aksi di bagian bawah kartu.",
-        moduleId: "02",
-        targetSelector: '[data-guide-target="m02-card-ticket"]',
-      },
-      {
         id: "m02-card-actions",
-        title: "Tombol Bawah Kartu: Pemanasan, PDI & Pintasan",
+        title: "Tombol Bawah Kartu: Excel/CSV, PDI & Pintasan",
         description:
-          "Bagian kaki kartu berisi tombol Catat Jadwal Pemanasan (untuk unit yang tegangannya rendah), ekspor Excel/CSV satuan, pratinjau Sertifikat PDI yang siap cetak, serta pintasan menuju Menu 04 dan Menu 01.",
+          "Bagian kaki kartu berisi ekspor Excel/CSV satuan, pratinjau Sertifikat PDI yang siap cetak, serta pintasan menuju Menu 04 dan Menu 01.",
         tip: "Klik PDI Cert untuk membuka lembar Sertifikat Inspeksi Pra-Kirim dengan opsi cetak bersih.",
         tryAction:
           "Klik tombol PDI Cert di kaki kartu untuk melihat pratinjau sertifikat unit tersebut.",
@@ -244,7 +233,7 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
     shortLabel: "Menu 03",
     title: "Menu 03: Antrean Pemanasan",
     summary:
-      "Pantau jumlah unit perlu pemanasan, jalankan stopwatch target 10 menit, jadwalkan unit prioritas, dan tinjau grafik serta riwayat sesi.",
+      "Pantau unit perlu pemanasan, jalankan stopwatch target 10 menit otomatis dari telemetri, tinjau prioritas voltase, dan lihat riwayat sesi.",
     moduleId: "03",
     nextTrackId: "04",
     steps: [
@@ -262,7 +251,7 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
         id: "m03-unit-strip",
         title: "Bilah Pemilih Cepat Unit Target",
         description:
-          "Pilih salah satu unit kendaraan di bar horizontal ini untuk mengarahkan konsol stopwatch, grafik kurva, dan pencatatan jadwal pemanasan ke unit tersebut.",
+          "Pilih salah satu unit kendaraan di bar horizontal ini untuk mengarahkan konsol stopwatch dan grafik kurva ke unit tersebut.",
         tip: "Unit berstatus RUN ditandai warna hijau agar mudah dibedakan dari unit yang sedang Standby.",
         tryAction:
           "Klik beberapa tombol bay di bar ini untuk melihat konsol dan grafik berganti unit.",
@@ -273,7 +262,7 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
         id: "m03-console",
         title: "Konsol Timer 10 Menit & Verifikasi Alternator",
         description:
-          "Konsol utama menampilkan stopwatch durasi pemanasan terhadap target 10 menit (600 detik), status pengisian alternator, tombol Catat Jadwal Pemanasan, dan tombol Simulasikan Kontak Nyala (ON).",
+          "Konsol utama menampilkan stopwatch durasi pemanasan otomatis terhadap target 10 menit (600 detik), status pengisian alternator, dan tombol Simulasikan Kontak Nyala (ON) pada mode sandbox.",
         tip: "Saat kontak dinyalakan dalam Mode Simulasi, timer berjalan otomatis dan status pengisian 14.20V ikut terverifikasi.",
         tryAction:
           "Klik Simulasikan Kontak Nyala (ON) lalu hentikan lagi untuk mencatat sesi contoh ke tabel riwayat.",
@@ -284,10 +273,9 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
         id: "m03-queue",
         title: "Daftar Prioritas Pemanasan Armada",
         description:
-          "Mengurutkan otomatis unit dengan tegangan di bawah batas aman dari yang terendah. Setiap baris memiliki tombol Jadwalkan (mencegah pengiriman ganda setelah tercatat) dan tombol Pilih untuk fokus ke konsol atas.",
+          "Mengurutkan otomatis unit dengan tegangan di bawah batas aman dari yang terendah. Setiap baris memiliki tombol Pilih untuk fokus memantau unit ke konsol atas.",
         tip: "Jika semua unit bervoltase aman, panel ini otomatis menampilkan kondisi baterai prima.",
-        tryAction:
-          "Klik Jadwalkan atau Pilih pada salah satu unit bervoltase rendah di daftar ini.",
+        tryAction: "Klik Pilih pada salah satu unit bervoltase rendah di daftar ini.",
         moduleId: "03",
         targetSelector: '[data-guide-target="m03-queue"]',
       },
@@ -295,7 +283,7 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
         id: "m03-history",
         title: "Grafik Kurva Langsung & Riwayat Sesi Pemanasan",
         description:
-          "Panel kanan atas memplot kurva RPM & coolant (saat mesin ON) atau voltase & suhu RTC (saat Standby), sedangkan panel bawah mencatat riwayat sesi selesai beserta durasi dan tegangan puncaknya.",
+          "Panel kanan atas memplot kurva RPM & coolant (saat mesin ON) atau voltase & suhu RTC (saat Standby), sedangkan panel bawah mencatat riwayat sesi otomatis dari server beserta durasi dan tegangan puncaknya.",
         tip: "Pada Mode Live API, tabel riwayat hanya memuat catatan nyata dari server tanpa data dummy simulator.",
         tryAction:
           "Gulir daftar riwayat di panel kanan bawah setelah menguji sesi simulasi pemanasan.",
@@ -416,9 +404,9 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
         id: "m05-filter-row",
         title: "Pencarian & Filter Presensi Lokasi / Buffer",
         description:
-          "Cari unit berdasarkan bay, model, VIN, ID event, atau tag aktivitas. Tombol filter menyaring Semua, Di Dalam Yard, Di Luar Yard, serta unit yang masih memiliki Antrean Buffer > 0.",
+          "Cari unit berdasarkan bay, model, VIN, atau ID event. Tombol filter menyaring Semua, Di Dalam Yard, Di Luar Yard, serta unit yang masih memiliki Antrean Buffer > 0.",
         tip: "Dalam Mode Simulasi juga tersedia tombol simulasi keluar/masuk dan spillover di bar aksi.",
-        tryAction: "Coba klik filter Di Luar Yard atau ketik nama tag seperti Test Drive.",
+        tryAction: "Coba klik filter Di Luar Yard atau ketik nama unit di kotak pencarian.",
         moduleId: "05",
         targetSelector: '[data-guide-target="m05-filter-row"]',
       },
@@ -434,11 +422,11 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
       },
       {
         id: "m05-buffer-actions",
-        title: "Status Sync, Reset Antrean & Riwayat Burst Sync",
+        title: "Status Sync Offline & Riwayat Burst Sync",
         description:
-          "Panel penjelasan status menunjukkan apakah memori perangkat kosong atau sedang menahan rekaman menunggu unggah massal (Burst Sync), diikuti tombol Konfirmasi / Reset Antrean dan log riwayat Burst Sync.",
-        tip: "Pada Mode Simulasi, Anda bisa mencoba tombol Simulasi 28 Data Offline di panel ini lalu me-resetnya.",
-        tryAction: "Coba klik Simulasi 28 Data Offline lalu klik Konfirmasi / Reset Antrean.",
+          "Panel penjelasan status menunjukkan apakah memori perangkat kosong atau sedang menahan rekaman menunggu unggah massal (Burst Sync) otomatis oleh ESP32, diikuti log riwayat Burst Sync.",
+        tip: "Pada Mode Simulasi, Anda dapat menguji tombol Simulasi 28 Data Offline dan mereset antrean simulasi.",
+        tryAction: "Perhatikan ringkasan log BURST_SYNC yang terekam otomatis dari perangkat.",
         moduleId: "05",
         targetSelector: '[data-guide-target="m05-buffer-actions"]',
       },
@@ -455,10 +443,11 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
       },
       {
         id: "m05-log-table",
-        title: "Tabel Riwayat Pergerakan & Pemberian Tag Aktivitas",
+        title: "Tabel Riwayat Pergerakan Otomatis",
         description:
-          "Tabel kanan mencatat waktu keluar/masuk area gudang, zona asal-tujuan, durasi, serta tombol tag aktivitas operasional (seperti Test Drive, Detailing, atau Pengisian BBM) agar riwayat perpindahan tercatat rapi.",
-        tip: "Klik tombol Detailing atau Test Drive di salah satu baris untuk menandai alasan pergerakan unit.",
+          "Tabel kanan mencatat waktu keluar/masuk area gudang, zona asal-tujuan, durasi di luar yard, serta hasil filter debounce langsung dari telemetri ESP32.",
+        tip: "Setiap baris diperbarui otomatis ketika node meninggalkan atau kembali terhubung ke Wi-Fi gudang.",
+        tryAction: "Periksa kolom zona dan durasi keluar-masuk pada tabel riwayat pergerakan.",
         moduleId: "05",
         targetSelector: '[data-guide-target="m05-log-table"]',
       },
@@ -469,7 +458,7 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
     shortLabel: "Menu 06",
     title: "Menu 06: Konfigurasi Node",
     summary:
-      "Kelola tiga sub-tab lengkap: pendaftaran & penautan node baru, batas tegangan & kalibrasi ADC 4-titik, serta tiket dan log audit.",
+      "Kelola tiga sub-tab lengkap: pendaftaran & penautan node baru, batas tegangan & kalibrasi ADC 4-titik, serta log kejadian dan audit sistem.",
     moduleId: "06",
     steps: [
       {
@@ -533,27 +522,15 @@ export const WEB_GUIDE_TRACKS: GuideTrack[] = [
         targetSelector: '[data-guide-target="m06-cal-ols"]',
       },
       {
-        id: "m06-ticket-panel",
-        title: "Sub-Tab 03 (Kiri): Tiket Teknisi (Dikunci Sementara)",
-        description:
-          "Panel penugasan teknisi dan serah terima shift saat ini dikunci sementara agar tim berfokus pada pengambilan serta penampilan data telemetri dari kendaraan.",
-        tip: "Anda masih dapat meninjau riwayat aktivitas sistem pada panel Jejak Audit di sebelah kanan.",
-        tryAction:
-          "Lihat panel Jejak Audit Operasional di sebelah kanan untuk memantau log telemetri.",
-        moduleId: "06",
-        subTab: "TICKETS",
-        targetSelector: '[data-guide-target="m06-ticket-panel"]',
-      },
-      {
         id: "m06-audit-panel",
-        title: "Sub-Tab 03 (Kanan): Jejak Audit Operasional & Filter Log",
+        title: "Sub-Tab 03: Jejak Audit Operasional & Filter Log",
         description:
-          "Menampilkan riwayat kronologis aktivitas sistem (sinkronisasi data, kalibrasi, antrean NVS, jadwal pemanasan, perubahan tiket) yang dapat disaring menurut kata kunci, tingkat keparahan, atau unit.",
+          "Menampilkan riwayat kronologis aktivitas sistem (sinkronisasi data, kalibrasi ADC, antrean NVS, sesi pemanasan otomatis, dan peringatan kritis) yang dapat disaring menurut kata kunci, tingkat keparahan, atau unit.",
         tip: "Jika daftar tampak kosong karena kata kunci/filter masih terisi, klik Reset Filter Audit.",
         tryAction:
-          "Gunakan dropdown tingkat keparahan (INFO/WARN/CRITICAL) atau kotak pencarian untuk memfilter log.",
+          "Gunakan filter tingkat keparahan (INFO/WARN/CRITICAL) atau kotak pencarian untuk menyaring log.",
         moduleId: "06",
-        subTab: "TICKETS",
+        subTab: "AUDIT",
         targetSelector: '[data-guide-target="m06-audit-panel"]',
       },
     ],

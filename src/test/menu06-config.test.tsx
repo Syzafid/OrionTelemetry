@@ -144,13 +144,13 @@ describe("Menu 06 Config Validation & Wire Contract (Pure Helpers)", () => {
   });
 });
 
-describe("Menu 06 ConfigModule (ARIA Tabs, Onboarding, NVS/OLS, Tickets & Navigation)", () => {
+describe("Menu 06 ConfigModule (ARIA Tabs, Onboarding, NVS/OLS, Audit & Navigation)", () => {
   it("supports ARIA tablist keyboard navigation and clean empty onboarding form + Sandbox example + register/unpair/re-pair", async () => {
     renderConfig(false);
 
     const tab1 = screen.getByRole("tab", { name: /01\. Pendaftaran/i });
     const tab2 = screen.getByRole("tab", { name: /02\. Pengaturan & Kalibrasi Tegangan/i });
-    const tab3 = screen.getByRole("tab", { name: /03\. Tiket Penanganan/i });
+    const tab3 = screen.getByRole("tab", { name: /03\. Log Kejadian & Audit Sistem/i });
 
     expect(tab1).toHaveAttribute("aria-selected", "true");
     tab1.focus();
@@ -194,7 +194,7 @@ describe("Menu 06 ConfigModule (ARIA Tabs, Onboarding, NVS/OLS, Tickets & Naviga
     });
   }, 15000);
 
-  it("stages NVS ACK with 1 Hour sleep preset, rejects invalid crit_v, applies PCB v2.0 OLS calibration, and updates tickets + audit", async () => {
+  it("stages NVS ACK with 1 Hour sleep preset, rejects invalid crit_v, applies PCB v2.0 OLS calibration, and filters audit logs", async () => {
     renderConfig(false);
 
     fireEvent.click(screen.getByRole("tab", { name: /02\. Pengaturan & Kalibrasi Tegangan/i }));
@@ -241,17 +241,11 @@ describe("Menu 06 ConfigModule (ARIA Tabs, Onboarding, NVS/OLS, Tickets & Naviga
       expect(screen.getByText(/Kalibrasi ADC \(m=0\.0047/i)).toBeInTheDocument();
     });
 
-    // Sub-Tab 03: Ticket panel is locked while calibration audit visibility + cross-nav remain active
-    fireEvent.click(screen.getByRole("tab", { name: /03\. Tiket Penanganan/i }));
-    expect(screen.getByText(/^Fitur Tiket Teknisi Dikunci Sementara$/)).toBeInTheDocument();
-
-    const assigneeInput = screen.getByLabelText("Nama Teknisi Bertugas") as HTMLInputElement;
-    expect(assigneeInput.value).toBe("");
-    expect(assigneeInput).toBeDisabled();
-    expect(screen.getByLabelText("Catatan Handover Shift")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Buka Tiket" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Klaim Dikerjakan" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Selesaikan Tiket" })).toBeDisabled();
+    // Sub-Tab 03: Clean full-width Audit Log panel without disabled ticket form + cross-nav active
+    fireEvent.click(screen.getByRole("tab", { name: /03\. Log Kejadian & Audit Sistem/i }));
+    expect(screen.queryByText(/Fitur Tiket Teknisi Dikunci Sementara/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Nama Teknisi Bertugas")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buka Tiket" })).not.toBeInTheDocument();
 
     const auditTable = screen.getByRole("table");
     expect(within(auditTable).getByText(/0\.0047/i)).toBeInTheDocument();
@@ -272,7 +266,7 @@ describe("Menu 06 ConfigModule (ARIA Tabs, Onboarding, NVS/OLS, Tickets & Naviga
 });
 
 describe("Menu 06 ConfigModule (LIVE_API Honesty & Persistence Contract)", () => {
-  it("hides Sandbox fill controls, displays real pending_ack=false wire JSON, empty tickets state, BURST_SYNC messages, and posts UPDATE_CONFIG cleanly", async () => {
+  it("hides Sandbox fill controls, displays real pending_ack=false wire JSON, BURST_SYNC messages, and posts UPDATE_CONFIG cleanly", async () => {
     const fetchMock = vi
       .fn()
       .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -364,9 +358,9 @@ describe("Menu 06 ConfigModule (LIVE_API Honesty & Persistence Contract)", () =>
       });
     });
 
-    // Check Sub-Tab 03 honest empty tickets state and full BURST_SYNC audit message
-    fireEvent.click(screen.getByRole("tab", { name: /03\. Tiket Penanganan/i }));
-    expect(screen.getByText(/Belum ada tiket pemeliharaan aktif/i)).toBeInTheDocument();
+    // Check Sub-Tab 03 honest full BURST_SYNC audit message without ticket UI
+    fireEvent.click(screen.getByRole("tab", { name: /03\. Log Kejadian & Audit Sistem/i }));
+    expect(screen.queryByText(/Tiket Pemeliharaan Baterai/i)).not.toBeInTheDocument();
     const auditTable = screen.getByRole("table");
     expect(
       within(auditTable).getByText(/Burst sync ingested 2 offline record\(s\)/i),

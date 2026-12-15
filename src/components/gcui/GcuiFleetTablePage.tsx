@@ -18,7 +18,6 @@ import {
   Columns3,
   Download,
   FileSpreadsheet,
-  Flame,
   Plus,
   Printer,
   RefreshCw,
@@ -88,8 +87,7 @@ export function GcuiFleetTablePage({
   onInspectUnit,
   onOpenRegister,
 }: GcuiFleetTablePageProps) {
-  const { units, configs, history, auditLogs, tickets, dataSource, pollNow, dispatchWarmup } =
-    useTelemetry();
+  const { units, configs, history, auditLogs, tickets, dataSource, pollNow } = useTelemetry();
   const isCompact = useGcuiIsCompact();
 
   const [savedPreset, setSavedPreset] = useState<SavedPresetView>("all");
@@ -765,22 +763,10 @@ export function GcuiFleetTablePage({
                 <button
                   type="button"
                   onClick={() => handleExportExcel(selectedIds)}
-                  className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[36px]"
+                  className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[36px]"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Ekspor Terpilih</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    selectedIds.forEach((id) => dispatchWarmup(id));
-                    toast.success(`Instruksi pemanasan dikirim untuk ${selectedIds.length} unit`);
-                    setRowSelection({});
-                  }}
-                  className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[36px]"
-                >
-                  <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Pemanasan Massal</span>
                 </button>
               </div>
             </div>
@@ -923,24 +909,13 @@ export function GcuiFleetTablePage({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div>
                       <button
                         type="button"
                         onClick={() => onInspectUnit(u.unit_id)}
-                        className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center justify-center rounded-[4px] px-3 text-xs font-medium"
+                        className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] w-full items-center justify-center rounded-[4px] px-3 text-xs font-medium"
                       >
                         Inspeksi
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          dispatchWarmup(u.unit_id);
-                          toast.success(`Instruksi pemanasan dikirim untuk ${u.unit_id}`);
-                        }}
-                        className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
-                      >
-                        <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Pemanasan</span>
                       </button>
                     </div>
                   </li>

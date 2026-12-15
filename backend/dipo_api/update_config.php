@@ -5,10 +5,9 @@
  *
  * Handles mutations from TelemetryContext.tsx when dataSource === "LIVE_API":
  * 1. ACTION: UPDATE_CONFIG   -> Updates node_configs table + logs to system_events
- * 2. ACTION: TAG_MOVEMENT    -> Updates tag on movement_events table + logs to system_events
- * 3. ACTION: PAIR_UNIT       -> Updates vehicle metadata on vehicles table + logs to system_events
- * 4. ACTION: FLUSH_BUFFER    -> Resets buffer_used on vehicles table + logs to system_events
- * 5. ACTION: DISPATCH_WARMUP -> Marks status_label = Warm-Up Dispatched + logs to system_events
+ * 2. ACTION: REGISTER_UNIT   -> Registers / updates unit & NVS calibration + logs to system_events
+ * 3. ACTION: PAIR_UNIT       -> Links OBD-II node to vehicle metadata + logs to system_events
+ * 4. ACTION: UNPAIR_UNIT     -> Detaches node from sold/reassigned unit + logs to system_events
  */
 
 /** @var PDO $pdo */
@@ -179,43 +178,7 @@ try {
             break;
 
         // ----------------------------------------------------------------------
-        // ACTION 2: TAG_MOVEMENT (Modul 05 - Yard Presence Operational Tag)
-        // ----------------------------------------------------------------------
-        case 'TAG_MOVEMENT':
-            $eventId  = $payload['id'] ?? ($payload['evId'] ?? null);
-            $pairedId = $payload['paired_id'] ?? null;
-            $tag = isset($payload['tag']) && $payload['tag'] !== '' ? (string)$payload['tag'] : null;
-
-            if (!$eventId) {
-                sendJson(['error' => 'MISSING_EVENT_ID', 'message' => 'id is required for TAG_MOVEMENT.'], 400);
-            }
-
-            $stmtTag = $pdo->prepare("UPDATE `movement_events` SET `tag` = :tag WHERE `id` = :id");
-            $stmtTag->execute([
-                ':tag' => $tag,
-                ':id'  => $eventId,
-            ]);
-            if ($pairedId && $pairedId !== $eventId) {
-                $stmtTag->execute([
-                    ':tag' => $tag,
-                    ':id'  => $pairedId,
-                ]);
-            }
-
-            recordSystemEvent($pdo, 'YARD-GATEWAY', 'MOVEMENT_TAG', 'INFO', "Movement event {$eventId} tagged as " . ($tag ?? 'UNTAGGED'));
-
-            invalidateOrionDataCache();
-            sendJson([
-                'status'    => 'OK',
-                'action'    => 'TAG_MOVEMENT',
-                'event_id'  => $eventId,
-                'paired_id' => $pairedId,
-                'tag'       => $tag,
-            ]);
-            break;
-
-        // ----------------------------------------------------------------------
-        // ACTION 3: PAIR_UNIT / REGISTER_UNIT (IoT Node Onboarding & ECU Linking)
+        // ACTION 2: REGISTER_UNIT / PAIR_UNIT (IoT Node Onboarding & ECU Linking)
         // ----------------------------------------------------------------------
         case 'REGISTER_UNIT':
         case 'PAIR_UNIT':
@@ -356,137 +319,17 @@ try {
             break;
 
         // ----------------------------------------------------------------------
-        // ACTION 4: FLUSH_BUFFER (Modul 04 - Yard Presence Offline Buffer Flush)
-        // ----------------------------------------------------------------------
-        case 'FLUSH_BUFFER':
-            $unitId = $payload['unit_id'] ?? null;
-            if (!$unitId) {
-                sendJson(['error' => 'MISSING_UNIT_ID', 'message' => 'unit_id is required for FLUSH_BUFFER.'], 400);
-            }
-
-            $stmtFlush = $pdo->prepare("UPDATE `vehicles` SET `buffer_used` = 0, `updated_at` = NOW() WHERE `unit_id` = :uid");
-            $stmtFlush->execute([':uid' => $unitId]);
-
-            recordSystemEvent($pdo, (string)$unitId, 'BUFFER_FLUSH', 'INFO', 'Operator cleared offline sync badge and acknowledged burst buffer');
-
-            invalidateOrionDataCache();
-            sendJson([
-                'status'      => 'OK',
-                'action'      => 'FLUSH_BUFFER',
-                'unit_id'     => $unitId,
-                'buffer_used' => 0,
-            ]);
-            break;
-
-        // ----------------------------------------------------------------------
-        // ACTION 5: DISPATCH_WARMUP (Modul 02 - Warm-Up Queue Staff Dispatch)
+        // DEPRECATED MANUAL OVERRIDES (HTTP 410 - Replaced by 100% Automatic Telemetry)
         // ----------------------------------------------------------------------
         case 'DISPATCH_WARMUP':
-            $unitId = $payload['unit_id'] ?? null;
-            if (!$unitId) {
-                sendJson(['error' => 'MISSING_UNIT_ID', 'message' => 'unit_id is required for DISPATCH_WARMUP.'], 400);
-            }
-
-            $stmtWarmup = $pdo->prepare("UPDATE `vehicles` SET `status_label` = 'Warm-Up Dispatched', `updated_at` = NOW() WHERE `unit_id` = :uid");
-            $stmtWarmup->execute([':uid' => $unitId]);
-
-            recordSystemEvent($pdo, (string)$unitId, 'WARMUP_DISPATCH', 'WARN', 'Operator dispatched staff for 10-min engine alternator warm-up');
-
-            invalidateOrionDataCache();
-            sendJson([
-                'status'       => 'OK',
-                'action'       => 'DISPATCH_WARMUP',
-                'unit_id'      => $unitId,
-                'status_label' => 'Warm-Up Dispatched',
-            ]);
-            break;
-
-        // ----------------------------------------------------------------------
-        // ACTION 6: UPDATE_TICKET (Modul 02 & 05 - Shift Handover & Ticket Workflow)
-        // ----------------------------------------------------------------------
+        case 'TAG_MOVEMENT':
         case 'UPDATE_TICKET':
-            if (orionEnv('TICKETING_LOCKED', '1') !== '0') {
-                sendJson([
-                    'error'   => 'TICKETING_LOCKED',
-                    'message' => 'Fitur tiket teknisi dikunci sementara selama fokus pada pengambilan dan penampilan data kendaraan.',
-                ], 423);
-            }
-            $unitId = $payload['unit_id'] ?? null;
-            if (!$unitId) {
-                sendJson(['error' => 'MISSING_UNIT_ID', 'message' => 'unit_id is required for UPDATE_TICKET.'], 400);
-            }
-
-            if (!isOrionSchemaReady()) {
-                $pdo->exec("
-                    CREATE TABLE IF NOT EXISTS `maintenance_tickets` (
-                      `id` INT AUTO_INCREMENT PRIMARY KEY,
-                      `ticket_code` VARCHAR(16) NOT NULL,
-                      `unit_id` VARCHAR(64) NOT NULL,
-                      `bay` VARCHAR(16) NOT NULL,
-                      `issue_summary` VARCHAR(128) NOT NULL,
-                      `status` ENUM('OPEN', 'IN_PROGRESS', 'RESOLVED') NOT NULL DEFAULT 'OPEN',
-                      `assigned_to` VARCHAR(64) NULL,
-                      `handover_note` VARCHAR(255) NULL,
-                      `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                      UNIQUE KEY `uniq_ticket_unit` (`unit_id`)
-                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-                ");
-            }
-
-            $statusRaw = strtoupper(trim((string)($payload['status'] ?? 'OPEN')));
-            $status = in_array($statusRaw, ['OPEN', 'IN_PROGRESS', 'RESOLVED'], true) ? $statusRaw : 'OPEN';
-            $assignedTo = trim((string)($payload['assigned_to'] ?? 'Field Tech'));
-            $handoverNote = trim((string)($payload['handover_note'] ?? ''));
-
-            // Lookup vehicle bay & fallback issue summary if creating/updating a ticket
-            $stmtVeh = $pdo->prepare("SELECT `bay`, `status_label` FROM `vehicles` WHERE `unit_id` = :uid");
-            $stmtVeh->execute([':uid' => $unitId]);
-            $vehRow = $stmtVeh->fetch();
-            $bay = $vehRow ? (string)$vehRow['bay'] : 'A-01';
-            $explicitIssue = trim((string)($payload['issue_summary'] ?? ''));
-            $issueSummary = $explicitIssue !== ''
-                ? substr($explicitIssue, 0, 128)
-                : ($vehRow ? (string)$vehRow['status_label'] : 'Verifikasi PDI & kesehatan baterai');
-            $ticketCode = 'TKT-' . substr(preg_replace('/[^0-9]/', '', (string)$unitId) ?: '0400', -2) . '99';
-
-            $stmtTicket = $pdo->prepare("
-                INSERT INTO `maintenance_tickets` (`ticket_code`, `unit_id`, `bay`, `issue_summary`, `status`, `assigned_to`, `handover_note`)
-                VALUES (:tcode, :uid, :bay, :issue, :status, :assigned, :note)
-                ON DUPLICATE KEY UPDATE
-                    `issue_summary` = VALUES(`issue_summary`),
-                    `status`        = VALUES(`status`),
-                    `assigned_to`   = VALUES(`assigned_to`),
-                    `handover_note` = VALUES(`handover_note`),
-                    `updated_at`    = NOW()
-            ");
-            $stmtTicket->execute([
-                ':tcode'    => $ticketCode,
-                ':uid'      => $unitId,
-                ':bay'      => $bay,
-                ':issue'    => $issueSummary,
-                ':status'   => $status,
-                ':assigned' => $assignedTo,
-                ':note'     => $handoverNote,
-            ]);
-
-            $auditSeverity = $status === 'RESOLVED' ? 'INFO' : 'WARN';
-            $auditMessage = sprintf('Shift ticket %s (%s): %s', $status, $assignedTo, $handoverNote ?: 'Status updated');
-            recordSystemEvent($pdo, (string)$unitId, 'TICKET_HANDOVER', $auditSeverity, $auditMessage);
-
-            invalidateOrionDataCache();
+        case 'FLUSH_BUFFER':
             sendJson([
-                'status'  => 'OK',
-                'action'  => 'UPDATE_TICKET',
-                'unit_id' => $unitId,
-                'ticket'  => [
-                    'unit_id'       => $unitId,
-                    'issue_summary' => $issueSummary,
-                    'status'        => $status,
-                    'assigned_to'   => $assignedTo,
-                    'handover_note' => $handoverNote,
-                    'updated_at'    => date('Y-m-d H:i:s'),
-                ],
-            ]);
+                'error'   => 'FEATURE_REMOVED',
+                'action'  => $action,
+                'message' => "Aksi '{$action}' telah dinonaktifkan karena ORION mendeteksi pemanasan, pergerakan, dan sinkronisasi antrean secara otomatis dari telemetri ESP32.",
+            ], 410);
             break;
 
         default:

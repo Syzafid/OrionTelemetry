@@ -162,6 +162,10 @@ describe("Menu 02 FleetModule (UI, Workflows & Live API Honesty)", () => {
       within(dialog).getByText(/Jalur Komunikasi TWAI \/ CAN-Bus \(500 kbps\)/i),
     ).toBeInTheDocument();
     expect(within(dialog).getByText(/Waktu Inspeksi & Sinkronisasi/i)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/Arus Kuras Parasitik Deep-Sleep \(Shunt R5 10 Ω\)/i),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/INA219/i)).not.toBeInTheDocument();
     expect(within(dialog).getByText(/Sinkron Terakhir:/i)).toBeInTheDocument();
     expect(within(dialog).getAllByRole("row")).toHaveLength(7);
 
@@ -171,23 +175,21 @@ describe("Menu 02 FleetModule (UI, Workflows & Live API Honesty)", () => {
     });
   }, 15000);
 
-  it("locks technician ticket claim and resolution actions while keeping focus on telemetry view", () => {
+  it("omits manual ticketing and warmup dispatch buttons on critical cards in favor of read-only telemetry", () => {
     renderFleet();
 
     const searchInput = screen.getByPlaceholderText(/Cari Bay, Model, VIN, atau kode DTC/i);
     fireEvent.change(searchInput, { target: { value: "P0133" } });
 
     const card = screen.getAllByRole("article")[0]!;
-    expect(within(card).getByText("Dikunci")).toBeInTheDocument();
-    expect(within(card).getByText(/Fitur tiket teknisi dikunci sementara/i)).toBeInTheDocument();
-
-    const claimBtn = within(card).getByRole("button", { name: /Klaim Tiket/i });
-    const closeBtn = within(card).getByRole("button", { name: /Tutup Tiket/i });
-    expect(claimBtn).toBeDisabled();
-    expect(closeBtn).toBeDisabled();
-
-    fireEvent.click(closeBtn);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(within(card).queryByText("Dikunci")).not.toBeInTheDocument();
+    expect(within(card).queryByText(/Fitur tiket teknisi/i)).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: /Klaim Tiket/i })).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: /Tutup Tiket/i })).not.toBeInTheDocument();
+    expect(
+      within(card).queryByRole("button", { name: /Catat Jadwal Pemanasan/i }),
+    ).not.toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: /PDI Cert/i })).toBeInTheDocument();
   }, 15000);
 
   it("uses real backend empty tickets and 1-point history without fake simulation fallback in LIVE_API mode", async () => {

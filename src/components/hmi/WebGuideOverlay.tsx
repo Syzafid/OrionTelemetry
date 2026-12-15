@@ -88,7 +88,6 @@ const MIN_CARD_MAX_HEIGHT = 180;
 
 const FALLBACK_TARGET_MAP: Record<string, string> = {
   "m02-quickjump": '[data-guide-target="m02-filter-bar"]',
-  "m02-card-ticket": '[data-guide-target="m02-cards"]',
 };
 
 function readSessionSize(): SizePreset {

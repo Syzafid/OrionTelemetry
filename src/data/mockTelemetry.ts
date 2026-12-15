@@ -175,12 +175,6 @@ export interface WarmupPoint {
 }
 
 export type OperationalTag = "Test Drive" | "PDI Workshop" | "Detailing" | "Customer Delivery";
-export const OPERATIONAL_TAGS: OperationalTag[] = [
-  "Test Drive",
-  "PDI Workshop",
-  "Detailing",
-  "Customer Delivery",
-];
 
 export interface MovementEvent {
   id: string;
@@ -951,9 +945,10 @@ export const AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 4,
     unit_id: "MITSUBISHI-STOCK-03",
-    event_type: "WARMUP_DISPATCH",
+    event_type: "WARMUP_COMPLETED",
     severity: "INFO",
-    message: "Jadwal pemanasan mesin 10 menit dicatat",
+    message:
+      "Sesi pemanasan selesai otomatis | Durasi 10:15 (615s) | Puncak 14.24V | SOP Alternator Lolos (SOP_PASS)",
     created_at: "2026-11-04 14:30:00",
   },
   {
@@ -1029,68 +1024,6 @@ export const INITIAL_TICKETS: MaintenanceTicket[] = [
     updated_at: "2026-11-05 07:45:00",
   },
 ];
-
-/**
- * Pure helper to transition or upsert a maintenance ticket for a given vehicle unit.
- */
-export function applyTicketTransition(
-  tickets: MaintenanceTicket[],
-  unit: Pick<VehicleUnit, "unit_id" | "bay" | "status_label">,
-  status: TicketStatus,
-  assignedTo?: string,
-  handoverNote?: string,
-  timestampStr?: string,
-): MaintenanceTicket[] {
-  const nowStr = timestampStr ?? new Date().toISOString().replace("T", " ").slice(0, 19);
-  const existingIdx = tickets.findIndex((t) => t.unit_id === unit.unit_id);
-
-  if (existingIdx >= 0) {
-    const cur = tickets[existingIdx]!;
-    const nextAssignee =
-      assignedTo !== undefined && assignedTo.trim().length > 0
-        ? assignedTo.trim()
-        : status === "IN_PROGRESS" && cur.assigned_to === "Unassigned"
-          ? "Yard Tech (On-Duty)"
-          : cur.assigned_to;
-    const nextNote =
-      handoverNote !== undefined && handoverNote.trim().length > 0
-        ? handoverNote.trim()
-        : cur.handover_note;
-
-    const updated: MaintenanceTicket = {
-      ...cur,
-      status,
-      assigned_to: nextAssignee,
-      handover_note: nextNote,
-      updated_at: nowStr,
-    };
-    return tickets.map((t, i) => (i === existingIdx ? updated : t));
-  }
-
-  const nextId = tickets.reduce((max, t) => Math.max(max, t.id), 0) + 1;
-  const suffix =
-    unit.unit_id.replace(/[^0-9]/g, "").padStart(2, "0") || String(nextId).padStart(2, "0");
-  const newTicket: MaintenanceTicket = {
-    id: nextId,
-    ticket_code: `TKT-04${suffix}`,
-    unit_id: unit.unit_id,
-    bay: unit.bay,
-    issue_summary: unit.status_label || "Preventive Battery & ECU Inspection",
-    status,
-    assigned_to:
-      assignedTo && assignedTo.trim().length > 0
-        ? assignedTo.trim()
-        : status === "OPEN"
-          ? "Unassigned"
-          : "Yard Tech (On-Duty)",
-    handover_note:
-      handoverNote && handoverNote.trim().length > 0
-        ? handoverNote.trim()
-        : "Ticket logged via ORION Control Room.",
-    updated_at: nowStr,
-  };
-  return [newTicket, ...tickets];
-}
 
 export const WIRING: WiringNode[] = [
   {

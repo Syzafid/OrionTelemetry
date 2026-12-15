@@ -2,30 +2,23 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import {
   AlertTriangle,
   CheckCircle2,
-  ClipboardCheck,
   Cpu,
   ExternalLink,
   History,
   Link2,
   Link2Off,
-  Lock,
   Monitor,
   RefreshCw,
   Search,
   Sliders,
   WifiOff,
-  Wrench,
   X,
 } from "lucide-react";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { useSafeNavigate } from "@/hooks/useSafeNavigate";
 import { buildCrossUiSwitchPath, DASHBOARD_UI_OPTIONS } from "@/lib/dashboard-ui-preference";
-import {
-  getUnitConnectionState,
-  type AuditSeverity,
-  type TicketStatus,
-} from "@/data/mockTelemetry";
+import { getUnitConnectionState, type AuditSeverity } from "@/data/mockTelemetry";
 import { GUIDE_SUBTAB_EVENT } from "@/data/webGuideSteps";
 import { olsCalibration } from "@/lib/calibration";
 import {
@@ -39,19 +32,18 @@ import {
   type PcbVersionKey,
 } from "@/lib/config-validation";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
-import { TECHNICIAN_TICKETING_LOCKED, TICKETING_LOCK_REASON } from "@/lib/feature-flags";
 import { MITSUBISHI_MODEL_CATALOG } from "@/lib/vehicle-topology";
 import { paginateSlice } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { PaginationBar } from "./PaginationBar";
 import { Led, Panel, fmtV } from "./primitives";
 
-type ConfigSubTab = "ONBOARDING" | "CALIBRATION" | "TICKETS";
+type ConfigSubTab = "ONBOARDING" | "CALIBRATION" | "AUDIT";
 
 const SUB_TABS: Array<{ id: ConfigSubTab; label: string }> = [
   { id: "ONBOARDING", label: "01. Pendaftaran & Pairing Perangkat" },
   { id: "CALIBRATION", label: "02. Pengaturan & Kalibrasi Tegangan" },
-  { id: "TICKETS", label: "03. Tiket Penanganan & Log Aktivitas" },
+  { id: "AUDIT", label: "03. Log Kejadian & Audit Sistem" },
 ];
 
 const SEVERITY_BADGE: Record<AuditSeverity, string> = {
@@ -64,18 +56,6 @@ const SEVERITY_LABEL: Record<AuditSeverity, string> = {
   INFO: "INFO",
   WARN: "PERINGATAN",
   CRITICAL: "KRITIS",
-};
-
-const TICKET_STATUS_STYLE: Record<TicketStatus, string> = {
-  OPEN: "border-crimson/50 bg-crimson/15 text-crimson",
-  IN_PROGRESS: "border-amber/50 bg-amber/15 text-amber",
-  RESOLVED: "border-emerald/50 bg-emerald/15 text-emerald",
-};
-
-const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
-  OPEN: "TERBUKA",
-  IN_PROGRESS: "DIKERJAKAN",
-  RESOLVED: "SELESAI",
 };
 
 const BAY_OPTIONS = [
@@ -117,8 +97,6 @@ export function ConfigModule() {
     pairUnit,
     registerUnit,
     auditLogs,
-    tickets,
-    updateTicketStatus,
     dataSource,
     apiUrl,
     apiStatus,
@@ -150,13 +128,15 @@ export function ConfigModule() {
   useEffect(() => {
     const onGuideSubTab = (e: Event) => {
       const detail = (e as CustomEvent<{ moduleId?: string; subTab?: string }>).detail;
+      if (detail?.moduleId !== "06") return;
       if (
-        detail?.moduleId === "06" &&
-        (detail.subTab === "ONBOARDING" ||
-          detail.subTab === "CALIBRATION" ||
-          detail.subTab === "TICKETS")
+        detail.subTab === "ONBOARDING" ||
+        detail.subTab === "CALIBRATION" ||
+        detail.subTab === "AUDIT"
       ) {
         setActiveSubTab(detail.subTab);
+      } else if (detail.subTab === "TICKETS") {
+        setActiveSubTab("AUDIT");
       }
     };
     window.addEventListener(GUIDE_SUBTAB_EVENT, onGuideSubTab);
@@ -226,16 +206,7 @@ export function ConfigModule() {
     setFastPollDraft(String(cfg.fast_poll_s));
   }, [selected.unit_id, cfg.crit_v, cfg.sleep_cfg, cfg.debounce_cnt, cfg.fast_poll_s]);
 
-  // Sub-Tab 03 State: Tickets & Audit Log Filtering
-  const selectedTicket = useMemo(
-    () => tickets.find((tk) => tk.unit_id === selected.unit_id) ?? null,
-    [tickets, selected.unit_id],
-  );
-  const [assigneeInput, setAssigneeInput] = useState("");
-  const [noteInput, setNoteInput] = useState("");
-  const [isSavingTicket, setIsSavingTicket] = useState(false);
-  const [ticketFeedback, setTicketFeedback] = useState<{ ok: boolean; text: string } | null>(null);
-
+  // Sub-Tab 03 State: Audit Log Filtering
   const [auditQuery, setAuditQuery] = useState("");
   const [auditSeverity, setAuditSeverity] = useState<AuditSeverity | "ALL">("ALL");
   const [auditSelectedUnitOnly, setAuditSelectedUnitOnly] = useState(false);
@@ -246,19 +217,7 @@ export function ConfigModule() {
     setAuditPage(0);
   }, [auditQuery, auditSeverity, auditSelectedUnitOnly]);
 
-  useEffect(() => {
-    const existingAssignee = selectedTicket?.assigned_to?.trim() ?? "";
-    setAssigneeInput(existingAssignee && existingAssignee !== "Unassigned" ? existingAssignee : "");
-    setNoteInput(selectedTicket?.handover_note ?? "");
-    setTicketFeedback(null);
-  }, [selected.unit_id, selectedTicket]);
-
   // Derived Computations
-  const activeTicketCount = useMemo(
-    () => tickets.filter((tk) => tk.status !== "RESOLVED").length,
-    [tickets],
-  );
-
   const filteredUnits = useMemo(
     () => units.filter((u) => matchesFleetSearch(u, nodeFilter)),
     [units, nodeFilter],
@@ -523,38 +482,11 @@ export function ConfigModule() {
     }
   };
 
-  const handleTicketAction = async (status: TicketStatus) => {
-    if (TECHNICIAN_TICKETING_LOCKED) {
-      setTicketFeedback({ ok: false, text: TICKETING_LOCK_REASON });
-      return;
-    }
-    setIsSavingTicket(true);
-    setTicketFeedback(null);
-    const res = await updateTicketStatus(
-      selected.unit_id,
-      status,
-      assigneeInput.trim() || undefined,
-      noteInput.trim() || undefined,
-    );
-    setIsSavingTicket(false);
-    if (res.ok) {
-      setTicketFeedback({
-        ok: true,
-        text: `Status tiket ${selected.unit_id} diperbarui menjadi ${TICKET_STATUS_LABEL[status]}.`,
-      });
-    } else {
-      setTicketFeedback({
-        ok: false,
-        text: `Gagal memperbarui tiket ${selected.unit_id}: ${res.error ?? "Galat server"}.`,
-      });
-    }
-  };
-
   return (
     <div className="module-config flex h-full min-h-0 flex-1 flex-col gap-3">
       {/* Sticky/Non-shrinking Header Wrapper (:first-child in .module-config) */}
       <div className="flex shrink-0 flex-col gap-2">
-        <h1 className="sr-only">Konfigurasi Node IoT, Kalibrasi OLS &amp; Tiket</h1>
+        <h1 className="sr-only">Konfigurasi Node IoT, Kalibrasi OLS &amp; Audit Sistem</h1>
         {(apiStatus === "FALLBACK_ERROR" || isOfflineSnapshot) && (
           <div
             role="alert"
@@ -589,7 +521,7 @@ export function ConfigModule() {
               {SUB_TABS.map((tab, idx) => {
                 const active = activeSubTab === tab.id;
                 const displayLabel =
-                  tab.id === "TICKETS" ? `${tab.label} (${activeTicketCount})` : tab.label;
+                  tab.id === "AUDIT" ? `${tab.label} (${auditLogs.length})` : tab.label;
                 return (
                   <button
                     key={tab.id}
@@ -625,8 +557,8 @@ export function ConfigModule() {
                         className={active ? "text-emerald" : "text-muted-foreground"}
                       />
                     )}
-                    {tab.id === "TICKETS" && (
-                      <ClipboardCheck
+                    {tab.id === "AUDIT" && (
+                      <History
                         size={14}
                         aria-hidden="true"
                         className={active ? "text-emerald" : "text-muted-foreground"}
@@ -1985,264 +1917,20 @@ export function ConfigModule() {
         </div>
       )}
 
-      {activeSubTab === "TICKETS" && (
+      {activeSubTab === "AUDIT" && (
         <div
-          id="panel-config-TICKETS"
-          data-guide-target="m06-tickets"
+          id="panel-config-AUDIT"
+          data-guide-target="m06-audit"
           role="tabpanel"
-          aria-labelledby="tab-config-TICKETS"
-          className="config-details grid min-h-0 flex-1 gap-3 lg:grid-cols-[1.15fr_1fr]"
+          aria-labelledby="tab-config-AUDIT"
+          className="config-details flex min-h-0 flex-1 flex-col gap-3"
         >
-          {/* Left: Interactive Shift Handover Ticket Editor & List */}
-          <Panel
-            title="Tiket Pemeliharaan Baterai & Shift Handover"
-            code="TICKETS"
-            guideTarget="m06-ticket-panel"
-            right={
-              TECHNICIAN_TICKETING_LOCKED ? (
-                <span
-                  className="num inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-secondary/60 px-2 py-0.5 text-xs font-medium text-muted-foreground"
-                  title={TICKETING_LOCK_REASON}
-                >
-                  <Lock size={11} strokeWidth={1.5} aria-hidden="true" />
-                  <span>Dikunci Sementara</span>
-                </span>
-              ) : (
-                <span className="num text-xs text-muted-foreground">
-                  {activeTicketCount} Tiket Aktif
-                </span>
-              )
-            }
-          >
-            <div className="space-y-3.5 num text-xs">
-              {TECHNICIAN_TICKETING_LOCKED && (
-                <div
-                  role="status"
-                  className="flex items-start gap-2 rounded-[4px] border border-hairline bg-secondary/50 p-2.5 text-xs text-muted-foreground"
-                >
-                  <Lock
-                    size={14}
-                    strokeWidth={1.5}
-                    className="mt-0.5 shrink-0 text-foreground"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <div className="font-sans font-semibold text-foreground">
-                      Fitur Tiket Teknisi Dikunci Sementara
-                    </div>
-                    <div className="mt-0.5 text-xs">{TICKETING_LOCK_REASON}</div>
-                  </div>
-                </div>
-              )}
-
-              {ticketFeedback && (
-                <div
-                  role="status"
-                  className={cn(
-                    "flex items-start gap-2 rounded-[4px] border p-2.5 text-xs",
-                    ticketFeedback.ok
-                      ? "border-emerald/50 bg-emerald/10 text-emerald"
-                      : "border-crimson/50 bg-crimson/10 text-crimson",
-                  )}
-                >
-                  {ticketFeedback.ok ? (
-                    <CheckCircle2 size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{ticketFeedback.text}</span>
-                </div>
-              )}
-
-              {/* Active Selected Unit Ticket Action Card */}
-              <div className="rounded-[4px] border border-hairline bg-background/50 p-3 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/80 pb-2">
-                  <div className="flex items-center gap-2 font-sans text-xs font-semibold text-foreground">
-                    <Wrench size={14} className="text-muted-foreground" aria-hidden="true" />
-                    <span>
-                      Kelola Tiket Unit: {selected.unit_id} (Bay {selected.bay})
-                    </span>
-                  </div>
-                  {selectedTicket && (
-                    <span
-                      className={cn(
-                        "rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
-                        TICKET_STATUS_STYLE[selectedTicket.status],
-                      )}
-                    >
-                      {TICKET_STATUS_LABEL[selectedTicket.status]}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="ticket-assignee"
-                      className="label-hmi mb-1 block text-xs text-muted-foreground"
-                    >
-                      Nama Teknisi Bertugas
-                    </label>
-                    <input
-                      id="ticket-assignee"
-                      type="text"
-                      disabled={TECHNICIAN_TICKETING_LOCKED}
-                      title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
-                      value={assigneeInput}
-                      onChange={(e) => setAssigneeInput(e.target.value)}
-                      placeholder="Masukkan nama teknisi lapangan..."
-                      className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="ticket-note"
-                      className="label-hmi mb-1 block text-xs text-muted-foreground"
-                    >
-                      Catatan Handover Shift
-                    </label>
-                    <input
-                      id="ticket-note"
-                      type="text"
-                      disabled={TECHNICIAN_TICKETING_LOCKED}
-                      title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
-                      value={noteInput}
-                      onChange={(e) => setNoteInput(e.target.value)}
-                      placeholder="Catatan tindak lanjut baterai/CAN..."
-                      className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={TECHNICIAN_TICKETING_LOCKED || isSavingTicket}
-                    title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
-                    onClick={() => void handleTicketAction("OPEN")}
-                    className={cn(
-                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-                      TECHNICIAN_TICKETING_LOCKED
-                        ? "border-hairline bg-secondary/40 text-muted-foreground"
-                        : "cursor-pointer border-crimson/50 bg-crimson/10 text-crimson hover:bg-crimson/20",
-                    )}
-                  >
-                    Buka Tiket
-                  </button>
-                  <button
-                    type="button"
-                    disabled={TECHNICIAN_TICKETING_LOCKED || isSavingTicket}
-                    title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
-                    onClick={() => void handleTicketAction("IN_PROGRESS")}
-                    className={cn(
-                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-                      TECHNICIAN_TICKETING_LOCKED
-                        ? "border-hairline bg-secondary/40 text-muted-foreground"
-                        : "cursor-pointer border-amber/50 bg-amber/10 text-amber hover:bg-amber/20",
-                    )}
-                  >
-                    Klaim Dikerjakan
-                  </button>
-                  <button
-                    type="button"
-                    disabled={TECHNICIAN_TICKETING_LOCKED || isSavingTicket}
-                    title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
-                    onClick={() => void handleTicketAction("RESOLVED")}
-                    className={cn(
-                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-                      TECHNICIAN_TICKETING_LOCKED
-                        ? "border-hairline bg-secondary/40 text-muted-foreground"
-                        : "cursor-pointer border-emerald/50 bg-emerald/10 text-emerald hover:bg-emerald/20",
-                    )}
-                  >
-                    Selesaikan Tiket
-                  </button>
-                </div>
-              </div>
-
-              {/* Ticket List or Honest Empty State */}
-              {tickets.length === 0 ? (
-                <div className="rounded-[4px] border border-dashed border-hairline p-5 text-center text-muted-foreground space-y-1.5">
-                  <div className="font-sans text-xs font-medium text-foreground">
-                    Belum ada tiket pemeliharaan aktif untuk armada saat ini.
-                  </div>
-                  <p className="text-xs">
-                    Gunakan panel di atas jika ingin membuka tiket tindak lanjut untuk unit{" "}
-                    {selected.unit_id}.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {tickets.map((tk) => {
-                    const isCurrent = tk.unit_id === selected.unit_id;
-                    return (
-                      <div
-                        key={tk.id}
-                        className={cn(
-                          "rounded-[4px] border p-3 transition-colors",
-                          isCurrent
-                            ? "border-foreground/60 bg-foreground/5"
-                            : "border-hairline bg-background/40 hover:border-foreground/30",
-                        )}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold text-foreground">
-                                {tk.bay}
-                              </span>
-                              <span className="text-xs font-medium text-foreground/90">
-                                {tk.unit_id}
-                              </span>
-                            </div>
-                            <div className="mt-0.5 text-xs text-muted-foreground">
-                              Masalah:{" "}
-                              <strong className="text-foreground">{tk.issue_summary}</strong>
-                            </div>
-                          </div>
-
-                          <span
-                            className={cn(
-                              "inline-flex items-center rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
-                              TICKET_STATUS_STYLE[tk.status],
-                            )}
-                          >
-                            {TICKET_STATUS_LABEL[tk.status]}
-                          </span>
-                        </div>
-
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/60 pt-2 text-xs text-muted-foreground">
-                          <div>
-                            <div>
-                              Teknisi: <strong className="text-foreground">{tk.assigned_to}</strong>
-                            </div>
-                            {tk.handover_note && (
-                              <div className="mt-0.5 text-foreground/80">
-                                Catatan: {tk.handover_note}
-                              </div>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => selectUnit(tk.unit_id)}
-                            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            Pilih Unit Ini
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </Panel>
-
-          {/* Right: Operational Audit Trail with Search, Severity Filter & Full Message */}
+          {/* Full-Width Operational Audit Trail with Search, Severity Filter & Full Message */}
           <Panel
             title="Jejak Audit Operasional & Log Sistem"
             code="AUDIT"
             guideTarget="m06-audit-panel"
+            className="min-h-0 flex-1"
             right={
               <div className="flex items-center gap-1.5 num text-xs text-muted-foreground">
                 <History size={12} aria-hidden="true" />

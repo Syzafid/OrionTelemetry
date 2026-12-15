@@ -184,22 +184,19 @@ describe("Menu 05 PresenceModule (SIMULATOR Workflows, Queue & Navigation)", () 
     expect(screen.getByText(/^Antrean Kosong \(/i)).toBeInTheDocument();
   }, 15000);
 
-  it("tags operational events, switches Paired vs Raw 4-Zone views and unit scope, and navigates to Menu 01/06", () => {
+  it("tracks automatic yard movements without manual activity tag buttons, switches Paired vs Raw 4-Zone views and unit scope, and navigates to Menu 01/06", () => {
     renderPresence(false);
 
     const table = screen.getByRole("table");
-    const detailingBtns = within(table).getAllByRole("button", { name: "Detailing" });
-    fireEvent.click(detailingBtns[0]!);
-
-    const firstRow = within(table).getAllByRole("row")[1]!;
-    expect(within(firstRow).getByRole("button", { name: "Detailing" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(within(table).queryByRole("button", { name: "Detailing" })).not.toBeInTheDocument();
+    expect(within(table).queryByRole("button", { name: "Test Drive" })).not.toBeInTheDocument();
 
     const rawToggle = screen.getByRole("button", { name: "Transisi 4-Zona" });
     fireEvent.click(rawToggle);
     expect(rawToggle).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(screen.getByRole("table")).queryByRole("button", { name: "Detailing" }),
+    ).not.toBeInTheDocument();
 
     const scopeBtn = screen.getByRole("button", { name: /Unit [A-Z0-9-]+/i });
     fireEvent.click(scopeBtn);
@@ -238,13 +235,13 @@ describe("Menu 05 PresenceModule (LIVE_API Honesty & Pre-NTP Clock Pairing)", ()
             last_seen: "2026-11-18 17:18:41",
             sync_ssid: "POCOF6",
             net_zone: "OFFLINE",
-            buffer_used: 0,
+            buffer_used: 4,
             telemetry: {
               ...UNITS[0]!.telemetry,
               unit_id: "MITSUBISHI-STOCK-01",
               sync_ssid: "POCOF6",
               net_zone: "OFFLINE",
-              buffer_used: 0,
+              buffer_used: 4,
             },
           },
         ],
@@ -329,8 +326,12 @@ describe("Menu 05 PresenceModule (LIVE_API Honesty & Pre-NTP Clock Pairing)", ()
       screen.queryByRole("button", { name: /Simulasikan Keluar Yard/i }),
     ).not.toBeInTheDocument();
 
-    // Queue panel honestly shows OFFLINE / DEEP SLEEP rather than ONLINE streaming
-    expect(screen.getByText(/Antrean Kosong \(OFFLINE \/ DEEP SLEEP\)/i)).toBeInTheDocument();
+    // Queue panel reads real ESP32 buffer_used read-only in LIVE_API and never exposes Konfirmasi / Reset Antrean
+    expect(screen.getByText(/4 rekaman tertahan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Disinkronkan otomatis oleh Burst Sync ESP32/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Konfirmasi \/ Reset Antrean/i }),
+    ).not.toBeInTheDocument();
 
     // Paired movement table shows clock-adjusted duration (~36m 53d)
     const table = screen.getByRole("table");

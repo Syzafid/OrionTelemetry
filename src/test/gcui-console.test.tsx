@@ -143,6 +143,14 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     expect(
       await screen.findByRole("heading", { name: "Antrean Pemanasan Mesin" }, { timeout: 10000 }),
     ).toBeInTheDocument();
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: "Riwayat Sesi Pemanasan Otomatis" },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Kirim Pemanasan/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Diagnostik OBD-II/i }));
     expect(
@@ -167,6 +175,7 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
         { timeout: 10000 },
       ),
     ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Tag operasional untuk perjalanan/i)).not.toBeInTheDocument();
   }, 35000);
 
   it("formats telemetry presenters, sanitizes sentinel RSSI, and keeps critV visible in chart Y domain", () => {

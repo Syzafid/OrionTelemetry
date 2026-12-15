@@ -17,21 +17,17 @@ import {
   DEFAULT_CONFIG,
   LIVE_ONLINE_THRESHOLD_SEC,
   applySimState,
-  applyTicketTransition,
   type VehicleUnit,
   type SimState,
   type PiggybackConfig,
   type MovementEvent,
   type MovementPair,
-  type OperationalTag,
   type AuditLogEntry,
   type AuditSeverity,
   type MaintenanceTicket,
-  type TicketStatus,
   type VoltagePoint,
 } from "@/data/mockTelemetry";
 import { resolveSafeSelectedUnitId } from "@/lib/fleet-filter";
-import { TECHNICIAN_TICKETING_LOCKED, TICKETING_LOCK_REASON } from "@/lib/feature-flags";
 import { applyRemoteUpdate } from "@/lib/telemetry-sync";
 
 export type ModuleId = "01" | "02" | "03" | "04" | "05" | "06";
@@ -149,20 +145,12 @@ interface Ctx {
   injectDtc: (id: string, code: string | null) => void;
   flushBuffer: (id: string) => void;
   simulateBurstSync: (id: string) => void;
-  dispatchWarmup: (id: string) => void;
   history: Record<string, Array<VoltagePoint>>;
   movement: MovementEvent[];
   movementPairs: MovementPair[];
   massDisconnectGuard: boolean;
   auditLogs: AuditLogEntry[];
   tickets: MaintenanceTicket[];
-  updateTicketStatus: (
-    unitId: string,
-    status: TicketStatus,
-    assignedTo?: string,
-    handoverNote?: string,
-  ) => Promise<MutationResult>;
-  tagMovement: (evId: string, tag: OperationalTag, pairedId?: string) => void;
   pairUnit: (
     oldId: string,
     data: { vin: string; model: string; color: string; bay: string },
@@ -456,11 +444,16 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
 
   const flushBuffer = useCallback(
     (id: string) => {
+      if (dataSource !== "SIMULATOR") return;
       patchUnit(id, (u) => ({ ...u, buffer_used: 0 }));
-      appendLocalAudit(id, "BUFFER_FLUSH", "INFO", "Antrean data offline ditandai selesai");
-      void sendMutation("FLUSH_BUFFER", { unit_id: id });
+      appendLocalAudit(
+        id,
+        "BUFFER_FLUSH_SIM",
+        "INFO",
+        "Antrean buffer simulasi direset di mode Sandbox",
+      );
     },
-    [patchUnit, appendLocalAudit, sendMutation],
+    [dataSource, patchUnit, appendLocalAudit],
   );
 
   const simulateBurstSync = useCallback(
@@ -478,79 +471,6 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       );
     },
     [patchUnit, appendLocalAudit],
-  );
-
-  const dispatchWarmup = useCallback(
-    (id: string) => {
-      patchUnit(id, (u) => ({ ...u, status_label: "Warm-Up Dispatched" }));
-      appendLocalAudit(id, "WARMUP_DISPATCH", "WARN", "Jadwal pemanasan mesin 10 menit dicatat");
-      void sendMutation("DISPATCH_WARMUP", { unit_id: id });
-    },
-    [patchUnit, appendLocalAudit, sendMutation],
-  );
-
-  const updateTicketStatus = useCallback(
-    (
-      unitId: string,
-      status: TicketStatus,
-      assignedTo?: string,
-      handoverNote?: string,
-    ): Promise<MutationResult> => {
-      if (TECHNICIAN_TICKETING_LOCKED) {
-        return Promise.resolve({ ok: false, error: TICKETING_LOCK_REASON });
-      }
-      const targetUnit = allUnits.find((u) => u.unit_id === unitId) ?? allUnits[0]!;
-      setTickets((prev) =>
-        applyTicketTransition(prev, targetUnit, status, assignedTo, handoverNote),
-      );
-      const sev: AuditSeverity =
-        status === "RESOLVED" ? "INFO" : status === "IN_PROGRESS" ? "WARN" : "CRITICAL";
-      const assigneeText = assignedTo?.trim() || "Tim Teknisi";
-      appendLocalAudit(
-        unitId,
-        "TICKET_HANDOVER",
-        sev,
-        `Tiket pemeliharaan diubah ke ${status} (PIC: ${assigneeText})${handoverNote ? ` - ${handoverNote}` : ""}`,
-      );
-      return sendMutation("UPDATE_TICKET", {
-        unit_id: unitId,
-        bay: targetUnit.bay,
-        issue_summary: targetUnit.status_label,
-        status,
-        assigned_to: assigneeText,
-        handover_note: handoverNote,
-      });
-    },
-    [allUnits, appendLocalAudit, sendMutation],
-  );
-
-  const tagMovement = useCallback(
-    (evId: string, tag: OperationalTag, pairedId?: string) => {
-      setMovement((m) =>
-        m.map((e) => (e.id === evId || (pairedId && e.id === pairedId) ? { ...e, tag } : e)),
-      );
-      setMovementPairs((pairs) =>
-        pairs.map((p) =>
-          p.exit_id === evId ||
-          p.enter_id === evId ||
-          (pairedId && (p.exit_id === pairedId || p.enter_id === pairedId))
-            ? { ...p, tag }
-            : p,
-        ),
-      );
-      appendLocalAudit(
-        "YARD-GATEWAY",
-        "MOVEMENT_TAG",
-        "INFO",
-        `Movement event ${evId} tagged as ${tag}`,
-      );
-      void sendMutation("TAG_MOVEMENT", {
-        id: evId,
-        tag,
-        ...(pairedId ? { paired_id: pairedId } : {}),
-      });
-    },
-    [appendLocalAudit, sendMutation],
   );
 
   const unpairUnit = useCallback(
@@ -984,15 +904,12 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       injectDtc,
       flushBuffer,
       simulateBurstSync,
-      dispatchWarmup,
       history,
       movement,
       movementPairs,
       massDisconnectGuard,
       auditLogs,
       tickets,
-      updateTicketStatus,
-      tagMovement,
       pairUnit,
       registerUnit,
       unpairUnit,
@@ -1022,15 +939,12 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       injectDtc,
       flushBuffer,
       simulateBurstSync,
-      dispatchWarmup,
       history,
       movement,
       movementPairs,
       massDisconnectGuard,
       auditLogs,
       tickets,
-      updateTicketStatus,
-      tagMovement,
       pairUnit,
       registerUnit,
       unpairUnit,

@@ -94,15 +94,14 @@ describe("Menu 03 WarmupQueueModule (UI, Telemetry Honesty & Workflow)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("dispatches warmup staff memo and disables button to prevent duplicate submissions", () => {
+  it("relies strictly on automatic telemetry detection without manual warmup dispatch buttons", () => {
     renderWarmup();
 
-    const dispatchBtn = screen.getByRole("button", { name: /Catat Jadwal Pemanasan/i });
-    expect(dispatchBtn).not.toBeDisabled();
-    fireEvent.click(dispatchBtn);
-
-    const disabledBtn = screen.getByRole("button", { name: /Jadwal Tercatat/i });
-    expect(disabledBtn).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /Catat Jadwal Pemanasan/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Jadwalkan$/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Deteksi Otomatis: Menunggu Kontak ON/i)).toBeInTheDocument();
   });
 
   it("syncs stopwatch to OBD-II run_time_s (03:00 for 180s) on WARMUP and logs session when turned OFF", () => {
@@ -119,7 +118,7 @@ describe("Menu 03 WarmupQueueModule (UI, Telemetry Honesty & Workflow)", () => {
       fireEvent.click(screen.getByRole("button", { name: /Simulasikan Matikan Kunci \(OFF\)/i }));
 
       const logPanel = screen.getByRole("region", {
-        name: /Riwayat Sesi & Penugasan Pemanasan Mesin/i,
+        name: /Riwayat Sesi Pemanasan Mesin Otomatis/i,
       });
       expect(within(logPanel).getByText("03:00")).toBeInTheDocument();
       expect(within(logPanel).getByText("14.20V")).toBeInTheDocument();
@@ -128,7 +127,7 @@ describe("Menu 03 WarmupQueueModule (UI, Telemetry Honesty & Workflow)", () => {
     }
   });
 
-  it("eliminates simulator dummy logs in LIVE_API mode and renders real audit dispatch logs cleanly", async () => {
+  it("eliminates simulator dummy logs in LIVE_API mode and parses real automatic server warmup logs", async () => {
     const liveUnit = UNITS[0]!;
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -144,6 +143,8 @@ describe("Menu 03 WarmupQueueModule (UI, Telemetry Honesty & Workflow)", () => {
             telemetry: {
               ...liveUnit.telemetry,
               v_bat: 12.18,
+              engine_on: false,
+              rpm: 0,
               run_time_s: 0,
             },
           },
@@ -156,9 +157,10 @@ describe("Menu 03 WarmupQueueModule (UI, Telemetry Honesty & Workflow)", () => {
           {
             id: 77,
             unit_id: "MITSUBISHI-STOCK-01",
-            event_type: "WARMUP_DISPATCH",
-            severity: "WARN",
-            message: "Operator dispatched staff for 10-min engine alternator warm-up",
+            event_type: "WARMUP_COMPLETED",
+            severity: "INFO",
+            message:
+              "Sesi pemanasan selesai otomatis | Durasi 10:15 (615s) | Puncak 14.24V | SOP Alternator Lolos (SOP_PASS)",
             created_at: "2026-11-18 14:18:00",
           },
         ],
@@ -173,10 +175,12 @@ describe("Menu 03 WarmupQueueModule (UI, Telemetry Honesty & Workflow)", () => {
     });
 
     const logPanel = screen.getByRole("region", {
-      name: /Riwayat Sesi & Penugasan Pemanasan Mesin/i,
+      name: /Riwayat Sesi Pemanasan Mesin Otomatis/i,
     });
     expect(within(logPanel).queryByText("XFORCE")).not.toBeInTheDocument();
     expect(within(logPanel).getByText("14:18 WIB")).toBeInTheDocument();
-    expect(within(logPanel).getByText("Terjadwal")).toBeInTheDocument();
+    expect(within(logPanel).getByText("10:15")).toBeInTheDocument();
+    expect(within(logPanel).getByText("14.24V")).toBeInTheDocument();
+    expect(within(logPanel).getByText("SOP Lolos")).toBeInTheDocument();
   });
 });

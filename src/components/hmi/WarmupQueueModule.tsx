@@ -7,7 +7,6 @@ import {
   Power,
   RefreshCw,
   Thermometer,
-  UserCheck,
 } from "lucide-react";
 import {
   CartesianGrid,
@@ -28,7 +27,15 @@ import {
   type VehicleUnit,
 } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
-import { formatPredictionStatusId, formatUnitStatusLabel } from "@/lib/telemetry-formatters";
+import {
+  formatPredictionStatusId,
+  formatUnitStatusLabel,
+  formatWarmupMmSs,
+  isUnitWarmingUp,
+  parseWarmupAuditEvent,
+  type ParsedWarmupSessionRow,
+} from "@/lib/telemetry-formatters";
+import { ResolveCheck } from "./motion-bits";
 import { Led, Panel, fmtV, unitTone } from "./primitives";
 import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
 import { UnitQuickSelector } from "./UnitQuickSelector";
@@ -36,24 +43,7 @@ import { cn } from "@/lib/utils";
 
 const WARMUP_TARGET_SEC = 600; // 10 minutes SOP Mitsubishi alternator charge
 
-function formatMmSs(totalSec: number): string {
-  const safe = Math.max(0, Math.floor(totalSec));
-  const m = Math.floor(safe / 60);
-  const s = safe % 60;
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
-interface CompletedWarmupLog {
-  id: string;
-  unit_id: string;
-  bay: string;
-  model: string;
-  timestamp: string;
-  durationSec: number | null;
-  peakV: number | null;
-  sopStatus: "PASS" | "INCOMPLETE" | "DISPATCHED";
-  note?: string;
-}
+type CompletedWarmupLog = ParsedWarmupSessionRow;
 
 interface LiveWarmupSample {
   t: string;
@@ -99,7 +89,6 @@ export function WarmupQueueModule() {
     selected,
     selectUnit,
     simulate,
-    dispatchWarmup,
     configs,
     dataSource,
     apiStatus,
@@ -117,9 +106,7 @@ export function WarmupQueueModule() {
   const [recordedSessions, setRecordedSessions] = useState<CompletedWarmupLog[]>([]);
   const [, setTick] = useState(0);
 
-  const hasRunningUnit = units.some(
-    (u) => u.in_yard && (u.telemetry.engine_on || u.telemetry.v_bat >= ALT_VERIFY_V),
-  );
+  const hasRunningUnit = units.some((u) => u.in_yard && isUnitWarmingUp(u, ALT_VERIFY_V));
 
   // Run 1-second stopwatch tick only while at least one engine is actively warming up
   useEffect(() => {
@@ -140,7 +127,7 @@ export function WarmupQueueModule() {
     const curveUpdates: Record<string, LiveWarmupSample> = {};
 
     for (const u of units) {
-      const isRunning = u.telemetry.engine_on || u.telemetry.v_bat >= ALT_VERIFY_V;
+      const isRunning = isUnitWarmingUp(u, ALT_VERIFY_V);
       const startedAt = nextStarts[u.unit_id];
 
       if (isRunning) {
@@ -224,10 +211,9 @@ export function WarmupQueueModule() {
 
   const t = selected.telemetry;
   const critV = configs[selected.unit_id]?.crit_v ?? 11.8;
-  const isEngineOn = t.engine_on || t.v_bat >= ALT_VERIFY_V;
+  const isEngineOn = isUnitWarmingUp(selected, ALT_VERIFY_V);
   const isAlternatorVerified = t.v_bat >= ALT_VERIFY_V;
   const conn = getUnitConnectionState(selected, dataSource === "LIVE_API");
-  const isDispatched = selected.status_label === "Warm-Up Dispatched";
 
   // Active stopwatch calculation for selected unit (uses real run_time_s fallback on first paint)
   const recordedStart = warmupStartTimes[selected.unit_id];
@@ -241,12 +227,10 @@ export function WarmupQueueModule() {
   const isSopTargetMet = isEngineOn && elapsedSec >= WARMUP_TARGET_SEC;
 
   // Fleet Warmup Statistics
-  const warmingCount = units.filter(
-    (u) => u.telemetry.engine_on || u.telemetry.v_bat >= ALT_VERIFY_V,
-  ).length;
+  const warmingCount = units.filter((u) => isUnitWarmingUp(u, ALT_VERIFY_V)).length;
   const verifiedCount = units.filter((u) => u.telemetry.v_bat >= ALT_VERIFY_V).length;
   const pendingQueue = units
-    .filter((u) => !u.telemetry.engine_on && u.telemetry.v_bat < 12.3)
+    .filter((u) => !isUnitWarmingUp(u, ALT_VERIFY_V) && u.telemetry.v_bat < 12.3)
     .sort((a, b) => a.telemetry.v_bat - b.telemetry.v_bat);
 
   const selectedHistory = useMemo(() => {
@@ -270,33 +254,21 @@ export function WarmupQueueModule() {
     [selectedHistory, t.v_bat, critV, t.engine_on, t.rtc_temp_c],
   );
 
-  // Honest visible session & audit history
+  // Honest visible session & automatic server audit history
   const visibleCompletedLogs = useMemo(() => {
     const activeUnitMap = new Map(units.map((u) => [u.unit_id, u]));
+    const parsedServerLogs: CompletedWarmupLog[] = [];
+    for (const ev of auditLogs) {
+      const unit = activeUnitMap.get(ev.unit_id);
+      if (!unit) continue;
+      const parsed = parseWarmupAuditEvent(ev, unit);
+      if (parsed) parsedServerLogs.push(parsed);
+    }
     if (dataSource === "SIMULATOR") {
-      return [...recordedSessions, ...SIMULATOR_COMPLETED_LOGS];
+      return [...recordedSessions, ...SIMULATOR_COMPLETED_LOGS, ...parsedServerLogs];
     }
     const filteredRecorded = recordedSessions.filter((r) => activeUnitMap.has(r.unit_id));
-    const dispatchAuditRows: CompletedWarmupLog[] = auditLogs
-      .filter((ev) => /WARMUP/i.test(ev.event_type) && activeUnitMap.has(ev.unit_id))
-      .map((ev) => {
-        const unit = activeUnitMap.get(ev.unit_id)!;
-        const timeText = /^\d{4}-\d{2}-\d{2}/.test(ev.created_at)
-          ? `${ev.created_at.slice(11, 16)} WIB`
-          : ev.created_at;
-        return {
-          id: `AUD-${ev.id}`,
-          unit_id: ev.unit_id,
-          bay: unit.bay,
-          model: unit.model,
-          timestamp: timeText,
-          durationSec: null,
-          peakV: null,
-          sopStatus: "DISPATCHED",
-          note: ev.message,
-        };
-      });
-    return [...filteredRecorded, ...dispatchAuditRows];
+    return [...filteredRecorded, ...parsedServerLogs];
   }, [dataSource, recordedSessions, auditLogs, units]);
 
   const selectedLastSession = visibleCompletedLogs.find((l) => l.unit_id === selected.unit_id);
@@ -345,11 +317,6 @@ export function WarmupQueueModule() {
     t.rtc_temp_c,
     selectedHistory,
   ]);
-
-  const handleDispatchStaff = (unitId: string) => {
-    selectUnit(unitId);
-    dispatchWarmup(unitId);
-  };
 
   const handleToggleSandboxContact = () => {
     if (isEngineOn) {
@@ -430,11 +397,11 @@ export function WarmupQueueModule() {
           label={`Pilih Unit (${units.length}):`}
           ariaLabel="Pilih unit antrean pemanasan"
           getOptionLabel={(u) => {
-            const uWarm = u.telemetry.engine_on || u.telemetry.v_bat >= ALT_VERIFY_V;
+            const uWarm = isUnitWarmingUp(u, ALT_VERIFY_V);
             return `Bay ${u.bay} (${fmtV(u.telemetry.v_bat)}V)${uWarm ? " [RUN]" : ""}`;
           }}
           getPillClassName={(u, isSelected) => {
-            const uWarm = u.telemetry.engine_on || u.telemetry.v_bat >= ALT_VERIFY_V;
+            const uWarm = isUnitWarmingUp(u, ALT_VERIFY_V);
             return isSelected
               ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
               : uWarm
@@ -442,7 +409,7 @@ export function WarmupQueueModule() {
                 : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground";
           }}
           renderPillContent={(u) => {
-            const uWarm = u.telemetry.engine_on || u.telemetry.v_bat >= ALT_VERIFY_V;
+            const uWarm = isUnitWarmingUp(u, ALT_VERIFY_V);
             const uCrit = configs[u.unit_id]?.crit_v ?? 11.8;
             const tn = unitTone(u, uCrit);
             return (
@@ -502,12 +469,12 @@ export function WarmupQueueModule() {
                         : "Durasi Pemanasan (Siap Deteksi Otomatis)"}
                     </div>
                     <div className="mt-0.5 font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
-                      {isEngineOn ? formatMmSs(elapsedSec) : "00:00"}
+                      {isEngineOn ? formatWarmupMmSs(elapsedSec) : "00:00"}
                       <span className="ml-2 text-xs font-normal text-muted-foreground">
                         {isEngineOn
                           ? isSopTargetMet
                             ? "(SOP 10 Menit Tercapai)"
-                            : `(Sisa target: ${formatMmSs(remainingSec)})`
+                            : `(Sisa target: ${formatWarmupMmSs(remainingSec)})`
                           : "(Menunggu Mesin Dinyalakan di Lapangan)"}
                       </span>
                     </div>
@@ -574,7 +541,7 @@ export function WarmupQueueModule() {
                       />
                       <span>
                         <strong>SOP 10 Menit Terpenuhi!</strong> Alternator telah mengisi baterai
-                        optimal selama {formatMmSs(elapsedSec)} pada tegangan {fmtV(t.v_bat)}V.
+                        optimal selama {formatWarmupMmSs(elapsedSec)} pada tegangan {fmtV(t.v_bat)}V.
                         Target tercapai, mesin sudah dapat dimatikan.
                       </span>
                     </div>
@@ -587,7 +554,7 @@ export function WarmupQueueModule() {
                       />
                       <span>
                         <strong>Proses Pemanasan Berlangsung:</strong> Alternator aktif mengisi aki.
-                        Butuh {formatMmSs(remainingSec)} lagi untuk mencapai target 10 menit.
+                        Butuh {formatWarmupMmSs(remainingSec)} lagi untuk mencapai target 10 menit.
                       </span>
                     </div>
                   ) : (
@@ -608,14 +575,14 @@ export function WarmupQueueModule() {
                           <div className="mt-1 text-xs text-foreground/80">
                             Catatan Terakhir: {selectedLastSession.timestamp}
                             {selectedLastSession.durationSec !== null &&
-                            selectedLastSession.peakV !== null
-                              ? ` (${formatMmSs(selectedLastSession.durationSec)}, Puncak ${fmtV(selectedLastSession.peakV)}V)`
+                              selectedLastSession.peakV !== null
+                              ? ` (${formatWarmupMmSs(selectedLastSession.durationSec)}, Puncak ${fmtV(selectedLastSession.peakV)}V)`
                               : ""}
                             {" · "}Status:{" "}
                             {selectedLastSession.sopStatus === "PASS"
                               ? "Lolos 10 Menit"
-                              : selectedLastSession.sopStatus === "DISPATCHED"
-                                ? "Jadwal Pemanasan Tercatat"
+                              : selectedLastSession.sopStatus === "STARTED"
+                                ? "Dimulai (Otomatis)"
                                 : "Belum Tuntas"}
                             .
                           </div>
@@ -703,22 +670,16 @@ export function WarmupQueueModule() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isDispatched || isEngineOn}
-                    onClick={() => handleDispatchStaff(selected.unit_id)}
-                    className="flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-secondary/60 px-3 py-1.5 num text-xs font-semibold text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                    title="Catat jadwal pemanasan mesin 10 menit ke server dan log aktivitas"
-                  >
-                    <UserCheck size={13} className="shrink-0" aria-hidden="true" />
+                  <span className="inline-flex min-h-[44px] md:min-h-[36px] items-center gap-1.5 rounded-[4px] border border-hairline bg-secondary/40 px-3 py-1.5 num text-xs text-muted-foreground">
+                    <Led tone={isEngineOn ? "emerald" : "dim"} />
                     <span>
-                      {isDispatched
-                        ? "Jadwal Tercatat"
-                        : isEngineOn
-                          ? "Sedang Pemanasan"
-                          : "Catat Jadwal Pemanasan"}
+                      {isEngineOn
+                        ? isAlternatorVerified
+                          ? "Deteksi Otomatis: Alternator Mengisi"
+                          : "Deteksi Otomatis: Mesin Menyala"
+                        : "Deteksi Otomatis: Menunggu Kontak ON"}
                     </span>
-                  </button>
+                  </span>
 
                   <button
                     type="button"
@@ -779,7 +740,6 @@ export function WarmupQueueModule() {
             ) : (
               <div className="space-y-2">
                 {pendingQueue.map((u, i) => {
-                  const unitDispatched = u.status_label === "Warm-Up Dispatched";
                   const crit = configs[u.unit_id]?.crit_v ?? 11.8;
                   const pred = computeBatteryPrediction(
                     history[u.unit_id] ?? [],
@@ -854,18 +814,8 @@ export function WarmupQueueModule() {
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          disabled={unitDispatched}
-                          onClick={() => handleDispatchStaff(u.unit_id)}
-                          className="num inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-secondary/60 px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
-                          title="Catat jadwal pemanasan 10 menit untuk unit ini"
-                        >
-                          <UserCheck size={12} aria-hidden="true" />
-                          <span>{unitDispatched ? "Terjadwal" : "Jadwalkan"}</span>
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => selectUnit(u.unit_id)}
-                          className="num inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground"
+                          className="num inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/60 px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span>Pilih</span>
                         </button>
@@ -1007,8 +957,8 @@ export function WarmupQueueModule() {
               {isEngineOn
                 ? dataSource === "LIVE_API"
                   ? "Sampel telemetri live selama sesi pemanasan berjalan. Target pengisian SOP 10 menit terverifikasi pada voltase >=" +
-                    ALT_VERIFY_V.toFixed(2) +
-                    "V."
+                  ALT_VERIFY_V.toFixed(2) +
+                  "V."
                   : "Profil pemanasan mesin standar: idle awal 1.350 RPM turun menuju 850 RPM saat coolant mencapai suhu kerja optimal."
                 : `Unit sedang Standby (mesin mati). Grafik menampilkan ${selectedHistory.length} titik riwayat voltase aki nyata terhadap ambang kritis (${critV.toFixed(2)}V) dan target alternator (${ALT_VERIFY_V.toFixed(2)}V).`}
             </div>
@@ -1016,7 +966,7 @@ export function WarmupQueueModule() {
 
           {/* Automatic Warmup Log History */}
           <Panel
-            title="Riwayat Sesi & Penugasan Pemanasan Mesin"
+            title="Riwayat Sesi Pemanasan Mesin Otomatis"
             code="LOG"
             guideTarget="m03-history"
             right={
@@ -1034,8 +984,8 @@ export function WarmupQueueModule() {
                   Belum ada sesi pemanasan mesin tercatat pada shift ini
                 </span>
                 <span className="text-xs text-muted-foreground mt-0.5">
-                  Sesi otomatis tercatat saat mesin menyala minimal 5 detik atau saat jadwal
-                  pemanasan dicatat.
+                  Sesi otomatis tercatat saat server mendeteksi mesin menyala (RPM &gt; 0 atau
+                  voltase &gt;= 13.50V) hingga selesai.
                 </span>
               </div>
             ) : (
@@ -1067,7 +1017,7 @@ export function WarmupQueueModule() {
                         <td className="md:py-2 md:px-2.5">
                           <span className="text-muted-foreground md:hidden">Durasi: </span>
                           <span className="font-semibold text-foreground">
-                            {log.durationSec !== null ? formatMmSs(log.durationSec) : "-"}
+                            {log.durationSec !== null ? formatWarmupMmSs(log.durationSec) : "-"}
                           </span>
                         </td>
                         <td className="text-right md:py-2 md:px-2.5 md:text-left">
@@ -1083,16 +1033,21 @@ export function WarmupQueueModule() {
                               "inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                               log.sopStatus === "PASS"
                                 ? "border-emerald/40 bg-emerald/10 text-emerald"
-                                : log.sopStatus === "DISPATCHED"
+                                : log.sopStatus === "STARTED"
                                   ? "border-hairline bg-secondary text-foreground"
                                   : "border-amber/50 bg-amber/10 text-amber",
                             )}
                           >
-                            {log.sopStatus === "PASS"
-                              ? "SOP Lolos"
-                              : log.sopStatus === "DISPATCHED"
-                                ? "Terjadwal"
-                                : "Belum Tuntas"}
+                            {log.sopStatus === "PASS" && (
+                              <ResolveCheck animateIn={false} className="h-3 w-3" />
+                            )}
+                            <span>
+                              {log.sopStatus === "PASS"
+                                ? "SOP Lolos"
+                                : log.sopStatus === "STARTED"
+                                  ? "Dimulai"
+                                  : "Belum Tuntas"}
+                            </span>
                           </span>
                         </td>
                       </tr>

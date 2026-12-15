@@ -75,8 +75,9 @@ export function formatUnitStatusLabel(
   const raw = (statusLabel || "").trim();
   if (/critical/i.test(raw)) return "Aki Kritis";
   if (/low\s*bat/i.test(raw)) return "Aki Menurun";
-  if (/dispatched/i.test(raw)) return "Pemanasan Terjadwal";
-  if (/warm-?up.*active/i.test(raw)) return "Pemanasan Mesin Aktif";
+  if (/engine\s*warm-?up/i.test(raw) || /warm-?up.*active/i.test(raw)) {
+    return "Pemanasan Mesin Aktif";
+  }
   if (/charg/i.test(raw)) return "Mengisi Daya";
   if (/out\s*of\s*yard|away/i.test(raw)) return "Di Luar Gudang";
   if (/standby|ok|good|normal/i.test(raw)) return "Siaga Sehat";
@@ -85,6 +86,117 @@ export function formatUnitStatusLabel(
   if (vBat < critV) return "Aki Kritis";
   if (vBat < 12.3) return "Aki Menurun";
   return raw || "Siaga Sehat";
+}
+
+/**
+ * Automatic hardware warmup detection unified across backend state machine,
+ * GCUI, and Classic HMI (triggered by ignition ON, RPM > 0, or alternator >= 13.50V).
+ */
+export function isUnitWarmingUp(
+  unit: {
+    state?: string | null;
+    telemetry: { engine_on: boolean; rpm: number; v_bat: number };
+  },
+  altVerifyV = 13.5,
+): boolean {
+  return Boolean(
+    unit.telemetry.engine_on ||
+    unit.telemetry.rpm > 0 ||
+    unit.telemetry.v_bat >= altVerifyV ||
+    unit.state === "WARMUP",
+  );
+}
+
+/** Formats seconds cleanly as MM:SS for warmup countdown & session duration tables. */
+export function formatWarmupMmSs(totalSec: number): string {
+  const safe = Math.max(0, Math.floor(totalSec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+export interface ParsedWarmupSessionRow {
+  id: string;
+  unit_id: string;
+  bay: string;
+  model: string;
+  timestamp: string;
+  durationSec: number | null;
+  peakV: number | null;
+  sopStatus: "PASS" | "INCOMPLETE" | "STARTED";
+  note?: string;
+}
+
+/**
+ * Parses automatic server `WARMUP_STARTED` and `WARMUP_COMPLETED` events from `system_events`
+ * into structured session rows without fabricated dummy data.
+ */
+export function parseWarmupAuditEvent(
+  ev: {
+    id: number | string;
+    unit_id: string;
+    event_type: string;
+    message: string;
+    created_at: string;
+  },
+  unit?: { bay?: string; model?: string } | null,
+): ParsedWarmupSessionRow | null {
+  const etype = (ev.event_type || "").toUpperCase();
+  if (etype !== "WARMUP_COMPLETED" && etype !== "WARMUP_STARTED") {
+    return null;
+  }
+
+  const timeText = /^\d{4}-\d{2}-\d{2}/.test(ev.created_at)
+    ? `${ev.created_at.slice(11, 16)} WIB`
+    : ev.created_at;
+  const bay = unit?.bay ?? "-";
+  const model = unit?.model ?? ev.unit_id;
+
+  if (etype === "WARMUP_STARTED") {
+    const vMatch = ev.message.match(/(\d+(?:\.\d+)?)\s*V/i);
+    const peakV = vMatch?.[1] ? Number(vMatch[1]) : null;
+    return {
+      id: `AUD-${ev.id}`,
+      unit_id: ev.unit_id,
+      bay,
+      model,
+      timestamp: timeText,
+      durationSec: null,
+      peakV: peakV !== null && Number.isFinite(peakV) ? peakV : null,
+      sopStatus: "STARTED",
+      note: ev.message,
+    };
+  }
+
+  let durationSec: number | null = null;
+  const secMatch = ev.message.match(/\((\d+)s\)/i);
+  if (secMatch?.[1]) {
+    durationSec = Number(secMatch[1]);
+  } else {
+    const mmSsMatch = ev.message.match(/Durasi\s+(\d{1,3}):(\d{2})/i);
+    if (mmSsMatch?.[1] && mmSsMatch?.[2]) {
+      durationSec = Number(mmSsMatch[1]) * 60 + Number(mmSsMatch[2]);
+    }
+  }
+
+  const peakMatch =
+    ev.message.match(/Puncak\s+(\d+(?:\.\d+)?)\s*V/i) ?? ev.message.match(/(\d+(?:\.\d+)?)\s*V/i);
+  const peakV = peakMatch?.[1] ? Number(peakMatch[1]) : null;
+  const isPass =
+    /SOP_PASS|SOP Alternator Lolos/i.test(ev.message) ||
+    (durationSec !== null && durationSec >= 600 && peakV !== null && peakV >= 13.5);
+
+  return {
+    id: `AUD-${ev.id}`,
+    unit_id: ev.unit_id,
+    bay,
+    model,
+    timestamp: timeText,
+    durationSec: durationSec !== null && Number.isFinite(durationSec) ? durationSec : null,
+    peakV: peakV !== null && Number.isFinite(peakV) ? peakV : null,
+    sopStatus: isPass ? "PASS" : "INCOMPLETE",
+    note: ev.message,
+  };
 }
 
 export interface ResolvedVoltagePoint {

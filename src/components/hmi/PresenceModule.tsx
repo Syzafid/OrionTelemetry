@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import * as m from "motion/react-m";
 import { useTelemetry } from "@/context/TelemetryContext";
-import { OPERATIONAL_TAGS, getUnitConnectionState } from "@/data/mockTelemetry";
+import { getUnitConnectionState } from "@/data/mockTelemetry";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
 import { DURATION, EASE_STANDARD } from "@/lib/motion-tokens";
 import {
@@ -48,7 +48,6 @@ export function PresenceModule() {
     movementPairs,
     massDisconnectGuard,
     auditLogs,
-    tagMovement,
     flushBuffer,
     simulateBurstSync,
     simulate,
@@ -242,7 +241,7 @@ export function PresenceModule() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari Bay, Model, VIN, ID Event, Tag..."
+              placeholder="Cari Bay, Model, VIN, ID Event, Zona..."
               aria-label="Cari unit presensi dan log pergerakan"
               className="min-h-[44px] w-full rounded-[4px] border border-input bg-background pl-8 pr-11 py-1.5 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
@@ -531,7 +530,7 @@ export function PresenceModule() {
               )}
             </div>
             <div className="flex items-center gap-2">
-              {used > 0 && (
+              {!isLiveApi && used > 0 && (
                 <button
                   type="button"
                   onClick={() => flushBuffer(selected.unit_id)}
@@ -540,6 +539,11 @@ export function PresenceModule() {
                   <CheckCircle2 size={13} strokeWidth={1.5} aria-hidden="true" />
                   <span>Konfirmasi / Reset Antrean</span>
                 </button>
+              )}
+              {isLiveApi && used > 0 && (
+                <span className="num text-xs text-muted-foreground">
+                  Disinkronkan otomatis oleh Burst Sync ESP32
+                </span>
               )}
               <span className="num text-xs text-muted-foreground">
                 Boot #{selected.telemetry.boot}
@@ -828,27 +832,6 @@ export function PresenceModule() {
                         <span>{row.zoneRoute}</span>
                         <span>{row.debounceText}</span>
                       </div>
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {OPERATIONAL_TAGS.map((tg) => {
-                          const on = row.tag === tg;
-                          return (
-                            <button
-                              key={tg}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => tagMovement(row.id, tg, row.pairedId ?? undefined)}
-                              className={cn(
-                                "num min-h-[44px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs transition-colors",
-                                on
-                                  ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                                  : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground",
-                              )}
-                            >
-                              {tg}
-                            </button>
-                          );
-                        })}
-                      </div>
                     </div>
                   );
                 })}
@@ -865,7 +848,6 @@ export function PresenceModule() {
                         "Waktu Kembali",
                         "Durasi",
                         "Debounce",
-                        "Tag Operasional",
                       ].map((h) => (
                         <th key={h} className="label-hmi py-2 pr-3 font-normal whitespace-nowrap">
                           {h}
@@ -928,31 +910,6 @@ export function PresenceModule() {
                           <td className="num py-2.5 pr-3 text-xs text-emerald whitespace-nowrap">
                             {row.debounceText}
                           </td>
-                          <td className="py-2 pr-2">
-                            <div className="grid grid-cols-[minmax(88px,auto)_minmax(136px,1fr)] gap-1">
-                              {OPERATIONAL_TAGS.map((tg) => {
-                                const on = row.tag === tg;
-                                return (
-                                  <button
-                                    key={tg}
-                                    type="button"
-                                    aria-pressed={on}
-                                    onClick={() =>
-                                      tagMovement(row.id, tg, row.pairedId ?? undefined)
-                                    }
-                                    className={cn(
-                                      "num min-h-[44px] md:min-h-[28px] cursor-pointer rounded-[4px] border px-2 py-0.5 text-xs whitespace-nowrap transition-colors",
-                                      on
-                                        ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                                        : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground",
-                                    )}
-                                  >
-                                    {tg}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </td>
                         </m.tr>
                       );
                     })}
@@ -1001,24 +958,6 @@ export function PresenceModule() {
                           {rawStatus.label}
                         </strong>
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {OPERATIONAL_TAGS.map((tg) => (
-                          <button
-                            key={tg}
-                            type="button"
-                            aria-pressed={e.tag === tg}
-                            onClick={() => tagMovement(e.id, tg)}
-                            className={cn(
-                              "num min-h-[44px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs transition-colors",
-                              e.tag === tg
-                                ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                                : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground",
-                            )}
-                          >
-                            {tg}
-                          </button>
-                        ))}
-                      </div>
                     </div>
                   );
                 })}
@@ -1036,7 +975,6 @@ export function PresenceModule() {
                         "Kembali / Status",
                         "Durasi",
                         "Debounce",
-                        "Tag",
                       ].map((h) => (
                         <th key={h} className="label-hmi py-2 pr-3 font-normal whitespace-nowrap">
                           {h}
@@ -1095,26 +1033,6 @@ export function PresenceModule() {
                           <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">{durLabel}</td>
                           <td className="num py-2.5 pr-3 text-xs text-emerald whitespace-nowrap">
                             {resolveRawDebounceLabel(e)}
-                          </td>
-                          <td className="py-2.5">
-                            <div className="flex flex-wrap gap-1">
-                              {OPERATIONAL_TAGS.map((tg) => (
-                                <button
-                                  key={tg}
-                                  type="button"
-                                  aria-pressed={e.tag === tg}
-                                  onClick={() => tagMovement(e.id, tg)}
-                                  className={cn(
-                                    "num min-h-[44px] md:min-h-[34px] cursor-pointer rounded-[4px] border px-2 py-1 text-xs transition-colors",
-                                    e.tag === tg
-                                      ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                                      : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground",
-                                  )}
-                                >
-                                  {tg}
-                                </button>
-                              ))}
-                            </div>
                           </td>
                         </tr>
                       );

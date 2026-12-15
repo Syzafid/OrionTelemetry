@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
 import { MapPin, Radio, Search, ShieldAlert, ShieldCheck, WifiOff } from "lucide-react";
-import { toast } from "sonner";
 import { useTelemetry } from "@/context/TelemetryContext";
-import { OPERATIONAL_TAGS, type AuditSeverity, type OperationalTag } from "@/data/mockTelemetry";
+import type { AuditSeverity } from "@/data/mockTelemetry";
 import { filterAuditLogs } from "@/lib/config-validation";
 import { buildMovementTripRows, evaluateMassDisconnectGuard } from "@/lib/presence-analytics";
 import { formatGcuiDuration } from "./gcui-formatters";
@@ -20,15 +19,8 @@ import { cn } from "@/lib/utils";
 type PresenceTab = "trips" | "logs";
 
 export function GcuiPresencePage() {
-  const {
-    units,
-    movement,
-    movementPairs,
-    massDisconnectGuard,
-    auditLogs,
-    dataSource,
-    tagMovement,
-  } = useTelemetry();
+  const { units, movement, movementPairs, massDisconnectGuard, auditLogs, dataSource } =
+    useTelemetry();
 
   const [activeTab, setActiveTab] = useState<PresenceTab>("trips");
   const [logQuery, setLogQuery] = useState("");
@@ -142,7 +134,7 @@ export function GcuiPresencePage() {
         {activeTab === "trips" && (
           <GcuiCard
             title="Riwayat Keluar-Masuk Area Gudang"
-            subtitle="Setiap perpindahan zona telah melewati filter debounce agar tahan fluktuasi sinyal Wi-Fi"
+            subtitle="Setiap perpindahan zona terdeteksi otomatis oleh firmware ESP32 dengan filter debounce tahan fluktuasi Wi-Fi"
             noPadding
           >
             {tripRows.length === 0 ? (
@@ -189,24 +181,6 @@ export function GcuiPresencePage() {
                         </p>
                       </div>
                     </div>
-                    <select
-                      aria-label={`Tag operasional untuk perjalanan ${row.id}`}
-                      value={row.tag ?? ""}
-                      onChange={(e) => {
-                        const next = e.target.value as OperationalTag;
-                        if (!next) return;
-                        tagMovement(row.id, next, row.pairedId ?? undefined);
-                        toast.success(`Tag "${next}" disimpan untuk ${row.unit_id}`);
-                      }}
-                      className="gcui-focus gcui-control h-11 w-full rounded-[4px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)]"
-                    >
-                      <option value="">Pilih kategori aktivitas...</option>
-                      {OPERATIONAL_TAGS.map((tag) => (
-                        <option key={tag} value={tag}>
-                          {tag}
-                        </option>
-                      ))}
-                    </select>
                   </li>
                 ))}
               </ul>
@@ -225,7 +199,7 @@ export function GcuiPresencePage() {
                       <th className="px-4 py-2.5">Waktu Keluar</th>
                       <th className="px-4 py-2.5">Waktu Kembali</th>
                       <th className="px-4 py-2.5 text-right">Durasi</th>
-                      <th className="px-4 py-2.5">Klasifikasi Aktivitas</th>
+                      <th className="px-4 py-2.5">Status Deteksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--gc-border)]">
@@ -256,24 +230,10 @@ export function GcuiPresencePage() {
                           {formatGcuiDuration(row.durationLabel)}
                         </td>
                         <td className="px-4 py-2.5 whitespace-nowrap">
-                          <select
-                            aria-label={`Tag operasional untuk perjalanan ${row.id}`}
-                            value={row.tag ?? ""}
-                            onChange={(e) => {
-                              const next = e.target.value as OperationalTag;
-                              if (!next) return;
-                              tagMovement(row.id, next, row.pairedId ?? undefined);
-                              toast.success(`Tag "${next}" disimpan untuk ${row.unit_id}`);
-                            }}
-                            className="gcui-focus gcui-control h-11 rounded-[4px] bg-[var(--gc-surface)] px-2 text-xs text-[var(--gc-ink)] lg:h-8"
-                          >
-                            <option value="">Pilih kategori...</option>
-                            {OPERATIONAL_TAGS.map((tag) => (
-                              <option key={tag} value={tag}>
-                                {tag}
-                              </option>
-                            ))}
-                          </select>
+                          <GcuiStatusPill
+                            label={row.isStillAway ? "Di Luar Yard" : "Tercatat Otomatis"}
+                            tone={row.isStillAway ? "warning" : "success"}
+                          />
                         </td>
                       </tr>
                     ))}

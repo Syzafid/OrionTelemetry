@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowRight,
   FileSpreadsheet,
-  Flame,
   Plus,
   Printer,
   RefreshCw,
@@ -66,7 +65,6 @@ export function GcuiOverviewPage({
     dataSource,
     selectedId,
     selectUnit,
-    dispatchWarmup,
     pollNow,
   } = useTelemetry();
 
@@ -518,15 +516,11 @@ export function GcuiOverviewPage({
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            dispatchWarmup(u.unit_id);
-                            toast.success(`Pemanasan dijadwalkan untuk ${u.unit_id}`);
-                          }}
-                          title="Jadwalkan pemanasan mesin"
-                          aria-label={`Jadwalkan pemanasan untuk ${u.unit_id}`}
-                          className="gcui-focus gcui-btn-secondary inline-flex h-11 w-11 items-center justify-center rounded-[4px] lg:h-9 lg:w-9"
+                          onClick={() => onInspectUnit(u.unit_id)}
+                          aria-label={`Inspeksi ${u.unit_id}`}
+                          className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[34px]"
                         >
-                          <Flame className="h-4 w-4" aria-hidden="true" />
+                          <span>Inspeksi</span>
                         </button>
                       </div>
                     </li>

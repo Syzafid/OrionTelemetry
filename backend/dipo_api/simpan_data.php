@@ -326,9 +326,8 @@ $pdo->beginTransaction();
 try {
     // Kunci baris kendaraan sebelum evaluasi state machine agar transisi atomik & bebas race-condition
     $stmtVeh = $pdo->prepare("
-        SELECT `bay`, `state`, `status_label`, `buffer_used`, `last_boot`, `last_seq`, `last_ts_epoch`,
-               `net_zone`, `sync_ssid`, `net_zone_boot`, `net_zone_seq`, `net_zone_ts`,
-               TIMESTAMPDIFF(MINUTE, `updated_at`, NOW()) AS `status_age_min`
+        SELECT `bay`, `vin`, `state`, `status_label`, `v_bat`, `buffer_used`, `last_boot`, `last_seq`, `last_ts_epoch`,
+               `net_zone`, `sync_ssid`, `net_zone_boot`, `net_zone_seq`, `net_zone_ts`
         FROM `vehicles`
         WHERE `unit_id` = :uid
         FOR UPDATE
@@ -537,7 +536,7 @@ try {
                         ':returned'      => null,
                         ':away_min'      => null,
                         ':debounce_hits' => 3,
-                        ':tag'           => 'Test Drive',
+                        ':tag'           => null,
                     ]);
                 } elseif (($fromZone === 'TECH_HOTSPOT' || $fromZone === 'OFFLINE') && $toZone === 'YARD') {
                     $enterEpoch = (int)$rec['ts_epoch'];
@@ -558,7 +557,7 @@ try {
                         ':returned'      => date('Y-m-d H:i:s', max(1, $enterEpoch)),
                         ':away_min'      => null,
                         ':debounce_hits' => 2,
-                        ':tag'           => 'Test Drive',
+                        ':tag'           => null,
                     ]);
                 }
             }
@@ -622,7 +621,7 @@ try {
                             ':returned'      => null,
                             ':away_min'      => null,
                             ':debounce_hits' => 3,
-                            ':tag'           => 'Test Drive',
+                            ':tag'           => null,
                         ]);
                         $stmtDelMoveType->execute([
                             ':uid'   => $succRow['unit_id'],
@@ -649,7 +648,7 @@ try {
                             ':returned'      => date('Y-m-d H:i:s', max(1, $sEnterEpoch)),
                             ':away_min'      => null,
                             ':debounce_hits' => 2,
-                            ':tag'           => 'Test Drive',
+                            ':tag'           => null,
                         ]);
                         $stmtDelMoveType->execute([
                             ':uid'   => $succRow['unit_id'],
@@ -718,8 +717,12 @@ try {
         }
 
         if ($isNewerTelemetry) {
+            $prevState = $vehRow ? strtoupper((string)($vehRow['state'] ?? 'STANDBY')) : 'STANDBY';
             $vBat = (float)$newestBatchRec['v_bat'];
-            $engineOn = $newestBatchRec['engine_on'] === 1;
+            $rpm = (int)$newestBatchRec['rpm'];
+            $engineOn = ($newestBatchRec['engine_on'] === 1) || ($rpm > 0);
+            $altCharging = ($vBat >= 13.50);
+            $isWarmupActive = $engineOn || $altCharging;
             $critAlert = $newestBatchRec['crit_alert'] === 1;
             $canOk = $newestBatchRec['can_ok'] === 1;
 
@@ -729,18 +732,13 @@ try {
             $cfgRow = $stmtCfg->fetch();
             $critV = $cfgRow ? (float)$cfgRow['crit_v'] : 11.80;
 
-            // State Machine evaluasi
-            $prevStatusLabel = $vehRow ? (string)($vehRow['status_label'] ?? '') : '';
-            $statusAgeMin = ($vehRow && isset($vehRow['status_age_min']) && $vehRow['status_age_min'] !== null)
-                ? (int)$vehRow['status_age_min']
-                : 9999;
-
+            // State Machine evaluasi otomatis dari sinyal telemetri
             if ($critAlert || $vBat < $critV) {
                 $newState = 'CRITICAL';
                 $newStatusLabel = 'Critical Battery Drain';
-            } elseif ($engineOn) {
+            } elseif ($isWarmupActive) {
                 $newState = 'WARMUP';
-                $newStatusLabel = 'Alternator Charging';
+                $newStatusLabel = $altCharging ? 'Alternator Charging' : 'Engine Warm-Up Active';
             } elseif (!$canOk) {
                 $newState = 'STANDBY';
                 $newStatusLabel = 'CAN Loopback Fault';
@@ -750,11 +748,6 @@ try {
             } else {
                 $newState = 'STANDBY';
                 $newStatusLabel = 'Standby (Deep Sleep)';
-            }
-
-            // Pertahankan penugasan pemanasan mesin (< 45 menit) agar paket standby 5 detik tidak langsung menimpanya
-            if ($newState === 'STANDBY' && $prevStatusLabel === 'Warm-Up Dispatched' && $statusAgeMin < 45) {
-                $newStatusLabel = 'Warm-Up Dispatched';
             }
 
             // Kelola Burst Sync Badge (`buffer_used`) langsung dari nilai aktual firmware
@@ -839,6 +832,115 @@ try {
 
             $statusUpdated = true;
 
+            // Catat sesi pemanasan mesin secara otomatis ke system_events saat transisi state
+            try {
+                if ($prevState !== 'WARMUP' && $newState === 'WARMUP') {
+                    $stmtDupStart = $pdo->prepare("
+                        SELECT 1 FROM `system_events`
+                        WHERE `unit_id` = :uid AND `event_type` = 'WARMUP_STARTED'
+                          AND `created_at` >= DATE_SUB(NOW(), INTERVAL 3 MINUTE)
+                        LIMIT 1
+                    ");
+                    $stmtDupStart->execute([':uid' => $primaryUnitId]);
+                    if (!$stmtDupStart->fetch()) {
+                        $stmtStartEv = $pdo->prepare("
+                            INSERT INTO `system_events` (`unit_id`, `event_type`, `severity`, `message`, `created_at`)
+                            VALUES (:uid, 'WARMUP_STARTED', 'INFO', :msg, NOW())
+                        ");
+                        $stmtStartEv->execute([
+                            ':uid' => $primaryUnitId,
+                            ':msg' => sprintf('Pemanasan mesin terdeteksi otomatis (%.2fV, %d RPM)', $vBat, max(0, $rpm)),
+                        ]);
+                    }
+                } elseif ($prevState === 'WARMUP' && $newState !== 'WARMUP') {
+                    $stmtLastStart = $pdo->prepare("
+                        SELECT `created_at`, UNIX_TIMESTAMP(`created_at`) AS `started_ts`
+                        FROM `system_events`
+                        WHERE `unit_id` = :uid AND `event_type` = 'WARMUP_STARTED'
+                          AND `created_at` >= DATE_SUB(NOW(), INTERVAL 4 HOUR)
+                        ORDER BY `id` DESC
+                        LIMIT 1
+                    ");
+                    $stmtLastStart->execute([':uid' => $primaryUnitId]);
+                    $startRow = $stmtLastStart->fetch();
+
+                    $sinceDt = ($startRow && !empty($startRow['created_at']))
+                        ? (string)$startRow['created_at']
+                        : date('Y-m-d H:i:s', time() - 3600);
+                    $startedTs = ($startRow && isset($startRow['started_ts']))
+                        ? (int)$startRow['started_ts']
+                        : 0;
+
+                    $stmtWarmStats = $pdo->prepare("
+                        SELECT
+                            MAX(`v_bat`) AS `peak_v`,
+                            MAX(`run_time_s`) AS `max_run_s`,
+                            MIN(`ts_epoch`) AS `min_ts`,
+                            MAX(`ts_epoch`) AS `max_ts`,
+                            TIMESTAMPDIFF(SECOND, MIN(`created_at`), NOW()) AS `wall_sec`,
+                            COUNT(*) AS `sample_cnt`
+                        FROM `telemetry_logs`
+                        WHERE `unit_id` = :uid
+                          AND `created_at` >= :since_dt
+                          AND (`engine_on` = 1 OR `rpm` > 0 OR `v_bat` >= 13.50)
+                    ");
+                    $stmtWarmStats->execute([':uid' => $primaryUnitId, ':since_dt' => $sinceDt]);
+                    $stats = $stmtWarmStats->fetch();
+
+                    $minTs = ($stats && $stats['min_ts'] !== null) ? (int)$stats['min_ts'] : 0;
+                    $maxTs = ($stats && $stats['max_ts'] !== null) ? (int)$stats['max_ts'] : 0;
+                    $maxRunS = ($stats && $stats['max_run_s'] !== null) ? (int)$stats['max_run_s'] : 0;
+                    $wallSec = ($stats && $stats['wall_sec'] !== null) ? (int)$stats['wall_sec'] : 0;
+                    $sampleCnt = ($stats && $stats['sample_cnt'] !== null) ? (int)$stats['sample_cnt'] : 0;
+
+                    $epochDur = ($minTs > 1700000000 && $maxTs > $minTs) ? ($maxTs - $minTs) : 0;
+                    $startDur = ($startedTs > 0 && time() >= $startedTs) ? (time() - $startedTs) : 0;
+                    $durationSec = max(0, $epochDur > 0 ? $epochDur : max($maxRunS, $wallSec, $startDur));
+                    $peakV = ($stats && $stats['peak_v'] !== null)
+                        ? (float)$stats['peak_v']
+                        : max($vBat, (float)($vehRow['v_bat'] ?? 0));
+
+                    if ($durationSec >= 5 || ($sampleCnt >= 1 && $peakV >= 13.50)) {
+                        $stmtDupDone = $pdo->prepare("
+                            SELECT 1 FROM `system_events`
+                            WHERE `unit_id` = :uid AND `event_type` = 'WARMUP_COMPLETED'
+                              AND `created_at` >= DATE_SUB(NOW(), INTERVAL 60 SECOND)
+                            LIMIT 1
+                        ");
+                        $stmtDupDone->execute([':uid' => $primaryUnitId]);
+                        if (!$stmtDupDone->fetch()) {
+                            $durFmt = sprintf('%02d:%02d', intdiv($durationSec, 60), $durationSec % 60);
+                            $sopPass = ($durationSec >= 600 && $peakV >= 13.50);
+                            $sopTag = $sopPass ? 'SOP_PASS' : 'SOP_INCOMPLETE';
+                            $sopHuman = $sopPass
+                                ? 'SOP Alternator Lolos'
+                                : ($peakV >= 13.50 ? 'Durasi < 10 mnt' : 'Alternator < 13.50V');
+                            $sev = $sopPass ? 'INFO' : 'WARN';
+                            $msg = sprintf(
+                                'Sesi pemanasan selesai otomatis | Durasi %s (%ds) | Puncak %.2fV | %s (%s)',
+                                $durFmt,
+                                $durationSec,
+                                $peakV,
+                                $sopHuman,
+                                $sopTag
+                            );
+
+                            $stmtDoneEv = $pdo->prepare("
+                                INSERT INTO `system_events` (`unit_id`, `event_type`, `severity`, `message`, `created_at`)
+                                VALUES (:uid, 'WARMUP_COMPLETED', :sev, :msg, NOW())
+                            ");
+                            $stmtDoneEv->execute([
+                                ':uid' => $primaryUnitId,
+                                ':sev' => $sev,
+                                ':msg' => $msg,
+                            ]);
+                        }
+                    }
+                }
+            } catch (Exception $ignored) {
+                // Non-blocking automatic warmup audit logging
+            }
+
             // Auto-update VIN kendaraan jika ECU mengirimkan VIN 17-karakter valid (Mode 0x09 PID 0x02)
             // dan VIN di database masih kosong, UNREGISTERED, atau placeholder default Mirage
             $incomingEcuVin = (string)($newestBatchRec['ecu_vin'] ?? '');
@@ -866,7 +968,6 @@ try {
 
             $dtcCode = strtoupper(trim((string)$newestBatchRec['dtc']));
             $hasActiveDtc = ((int)$newestBatchRec['dtc_cnt'] > 0 && $dtcCode !== '' && $dtcCode !== 'NONE');
-            $ticketingLocked = orionEnv('TICKETING_LOCKED', '1') !== '0';
 
             if ($newState === 'CRITICAL' || $hasActiveDtc) {
                 try {
@@ -882,35 +983,6 @@ try {
                     }
                     $issueSummary = substr(implode(' & ', $issueParts), 0, 128);
                     $evType = $hasActiveDtc ? 'DTC_ALERT' : 'CRITICAL_BATTERY';
-
-                    if (!$ticketingLocked) {
-                        $stmtChkTk = $pdo->prepare("SELECT `status` FROM `maintenance_tickets` WHERE `unit_id` = :uid LIMIT 1");
-                        $stmtChkTk->execute([':uid' => $primaryUnitId]);
-                        $tkRow = $stmtChkTk->fetch();
-
-                        if (!$tkRow || strtoupper((string)$tkRow['status']) === 'RESOLVED') {
-                            $tkBay = ($vehRow && !empty($vehRow['bay'])) ? (string)$vehRow['bay'] : 'A-01';
-                            $ticketCode = 'TKT-' . substr(preg_replace('/[^0-9]/', '', (string)$primaryUnitId) ?: '0400', -2) . '99';
-
-                            $stmtOpenTk = $pdo->prepare("
-                                INSERT INTO `maintenance_tickets` (`ticket_code`, `unit_id`, `bay`, `issue_summary`, `status`, `assigned_to`, `handover_note`)
-                                VALUES (:tcode, :uid, :bay, :issue, 'OPEN', 'Unassigned', 'Dibuka otomatis oleh telemetri ESP32')
-                                ON DUPLICATE KEY UPDATE
-                                    `bay`           = VALUES(`bay`),
-                                    `issue_summary` = VALUES(`issue_summary`),
-                                    `status`        = 'OPEN',
-                                    `assigned_to`   = 'Unassigned',
-                                    `handover_note` = VALUES(`handover_note`),
-                                    `updated_at`    = NOW()
-                            ");
-                            $stmtOpenTk->execute([
-                                ':tcode' => $ticketCode,
-                                ':uid'   => $primaryUnitId,
-                                ':bay'   => $tkBay,
-                                ':issue' => $issueSummary,
-                            ]);
-                        }
-                    }
 
                     // Deduplikasi audit log kritis maks 1 entri tiap 15 menit per unit/event_type agar polling 5s tidak memenuhi system_events
                     $stmtRecentEv = $pdo->prepare("

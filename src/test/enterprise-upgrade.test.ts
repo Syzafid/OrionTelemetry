@@ -1,13 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { computeBatteryPrediction } from "../lib/battery-analytics";
-import {
-  INITIAL_TICKETS,
-  applyTicketTransition,
-  EXPANDED_YARD_UNITS,
-  voltageHistory,
-} from "../data/mockTelemetry";
+import { EXPANDED_YARD_UNITS, voltageHistory } from "../data/mockTelemetry";
 import { buildUnitDeepLinkUrl, generateDeterministicQrMatrix } from "../components/hmi/UnitQrCode";
 import { parseDeepLinkParams } from "../context/TelemetryContext";
+import { isUnitWarmingUp, parseWarmupAuditEvent } from "../lib/telemetry-formatters";
 
 describe("Enterprise Upgrade #1: Battery Thermal Compensation & Arrhenius Penalty", () => {
   const sampleHistory = [
@@ -118,50 +114,81 @@ describe("Enterprise Upgrade #2: QR Code Matrix & URL Deep-Linking", () => {
   });
 });
 
-describe("Enterprise Upgrade #3: Shift Handover & Maintenance Ticket State Machine", () => {
-  it("transitions an existing ticket from OPEN -> IN_PROGRESS -> RESOLVED", () => {
-    const initial = INITIAL_TICKETS;
-    const stock04Unit = EXPANDED_YARD_UNITS.find((u) => u.unit_id === "MITSUBISHI-STOCK-04")!;
-    const stock04Open = initial.find((t) => t.unit_id === "MITSUBISHI-STOCK-04");
-    expect(stock04Open?.status).toBe("OPEN");
+describe("Automatic Telemetry Detection & Server Warmup Audit Parser", () => {
+  it("detects active warmup automatically via engine_on, rpm > 0, or v_bat >= 13.50V", () => {
+    const base = EXPANDED_YARD_UNITS[0]!;
+    expect(
+      isUnitWarmingUp({
+        state: "STANDBY",
+        telemetry: { ...base.telemetry, engine_on: false, rpm: 0, v_bat: 12.6 },
+      }),
+    ).toBe(false);
 
-    const claimed = applyTicketTransition(
-      initial,
-      stock04Unit,
-      "IN_PROGRESS",
-      "B. Santoso (Shift B)",
-      "Portable charger connected at Bay A-02",
-    );
-    const stock04InProg = claimed.find((t) => t.unit_id === "MITSUBISHI-STOCK-04");
-    expect(stock04InProg?.status).toBe("IN_PROGRESS");
-    expect(stock04InProg?.assigned_to).toBe("B. Santoso (Shift B)");
-    expect(stock04InProg?.handover_note).toBe("Portable charger connected at Bay A-02");
+    expect(
+      isUnitWarmingUp({
+        state: "STANDBY",
+        telemetry: { ...base.telemetry, engine_on: false, rpm: 780, v_bat: 12.8 },
+      }),
+    ).toBe(true);
 
-    const resolved = applyTicketTransition(
-      claimed,
-      stock04Unit,
-      "RESOLVED",
-      "B. Santoso (Shift B)",
-      "Alternator warm-up completed, resting voltage 12.62V",
-    );
-    const stock04Resolved = resolved.find((t) => t.unit_id === "MITSUBISHI-STOCK-04");
-    expect(stock04Resolved?.status).toBe("RESOLVED");
-    expect(stock04Resolved?.handover_note).toContain("12.62V");
+    expect(
+      isUnitWarmingUp({
+        state: "STANDBY",
+        telemetry: { ...base.telemetry, engine_on: false, rpm: 0, v_bat: 13.55 },
+      }),
+    ).toBe(true);
   });
 
-  it("creates a new ticket when transitioning a unit without an existing ticket", () => {
-    const stock07Unit = EXPANDED_YARD_UNITS.find((u) => u.unit_id === "MITSUBISHI-STOCK-07")!;
-    const updated = applyTicketTransition(
-      INITIAL_TICKETS,
-      stock07Unit,
-      "IN_PROGRESS",
-      "H. Wijaya (PDI)",
-      "Preventive top-up charge initiated",
+  it("parses WARMUP_COMPLETED and WARMUP_STARTED events into structured session rows", () => {
+    const passRow = parseWarmupAuditEvent(
+      {
+        id: 101,
+        unit_id: "MITSUBISHI-STOCK-01",
+        event_type: "WARMUP_COMPLETED",
+        message:
+          "Sesi pemanasan selesai otomatis | Durasi 10:15 (615s) | Puncak 14.22V | SOP Alternator Lolos (SOP_PASS)",
+        created_at: "2026-12-15 09:42:00",
+      },
+      { bay: "A-01", model: "MIRAGE" },
     );
-    const created = updated.find((t) => t.unit_id === "MITSUBISHI-STOCK-07");
-    expect(created).toBeDefined();
-    expect(created?.status).toBe("IN_PROGRESS");
-    expect(created?.bay).toBe("B-03");
-    expect(created?.assigned_to).toBe("H. Wijaya (PDI)");
+    expect(passRow).toMatchObject({
+      unit_id: "MITSUBISHI-STOCK-01",
+      bay: "A-01",
+      model: "MIRAGE",
+      timestamp: "09:42 WIB",
+      durationSec: 615,
+      peakV: 14.22,
+      sopStatus: "PASS",
+    });
+
+    const incompleteRow = parseWarmupAuditEvent(
+      {
+        id: 102,
+        unit_id: "MITSUBISHI-STOCK-01",
+        event_type: "WARMUP_COMPLETED",
+        message:
+          "Sesi pemanasan selesai otomatis | Durasi 02:10 (130s) | Puncak 13.95V | Durasi < 10 mnt (SOP_INCOMPLETE)",
+        created_at: "2026-12-15 10:05:00",
+      },
+      { bay: "A-01", model: "MIRAGE" },
+    );
+    expect(incompleteRow?.sopStatus).toBe("INCOMPLETE");
+    expect(incompleteRow?.durationSec).toBe(130);
+
+    const startRow = parseWarmupAuditEvent(
+      {
+        id: 103,
+        unit_id: "MITSUBISHI-STOCK-01",
+        event_type: "WARMUP_STARTED",
+        message: "Pemanasan mesin terdeteksi otomatis (14.10V, 820 RPM)",
+        created_at: "2026-12-15 10:12:00",
+      },
+      { bay: "A-01", model: "MIRAGE" },
+    );
+    expect(startRow).toMatchObject({
+      sopStatus: "STARTED",
+      peakV: 14.1,
+      durationSec: null,
+    });
   });
 });

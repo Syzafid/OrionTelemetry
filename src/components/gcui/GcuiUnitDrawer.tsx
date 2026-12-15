@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Activity, Check, Copy, Flame, SlidersHorizontal } from "lucide-react";
+import { Activity, Check, Copy, SlidersHorizontal } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/sheet";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
+import { isUnitWarmingUp } from "@/lib/telemetry-formatters";
 import {
   computeVoltageChartDomain,
   formatGcuiPredictionStatus,
@@ -55,7 +56,7 @@ export function GcuiUnitDrawer({
   onOpenChange,
   onNavigateView,
 }: GcuiUnitDrawerProps) {
-  const { configs, history, auditLogs, dataSource, dispatchWarmup } = useTelemetry();
+  const { configs, history, auditLogs, dataSource } = useTelemetry();
   const [copied, setCopied] = useState(false);
   const isCompact = useGcuiIsCompact();
 
@@ -86,6 +87,7 @@ export function GcuiUnitDrawer({
     health === "CRITICAL" ? "Kritis Aki" : health === "WARNING" ? "Perhatian" : "Sehat";
 
   const conn = getUnitConnectionState(unit, dataSource === "LIVE_API");
+  const isWarming = isUnitWarmingUp(unit, ALT_VERIFY_V);
   const pred = computeBatteryPrediction(series, t.v_bat, critV, t.engine_on, t.rtc_temp_c);
   const rssiInfo = formatGcuiRssi(t.rssi, conn.isOnline);
   const shareUrl = buildGcuiDeepLinkUrl(unit.unit_id, "monitoring");
@@ -130,6 +132,9 @@ export function GcuiUnitDrawer({
               tone={conn.isOnline ? "success" : "neutral"}
               icon={conn.isOnline ? "radio" : "dot"}
             />
+            {isWarming && (
+              <GcuiStatusPill label="Sedang Pemanasan (Otomatis)" tone="info" icon="radio" />
+            )}
           </div>
           <SheetTitle className="mt-1.5 text-base font-medium text-[var(--gc-ink)]">
             {unit.model} {unit.trim}
@@ -294,7 +299,7 @@ export function GcuiUnitDrawer({
         </div>
 
         {/* Sticky Footer Actions */}
-        <footer className="flex flex-col gap-2 border-t border-[var(--gc-border)] bg-[var(--gc-surface)] px-5 py-3.5">
+        <footer className="border-t border-[var(--gc-border)] bg-[var(--gc-surface)] px-5 py-3.5">
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -311,26 +316,15 @@ export function GcuiUnitDrawer({
             <button
               type="button"
               onClick={() => {
-                dispatchWarmup(unit.unit_id);
-                toast.success(`Instruksi pemanasan dicatat untuk ${unit.unit_id}`);
+                onOpenChange(false);
+                onNavigateView("config", unit.unit_id);
               }}
               className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[40px]"
             >
-              <Flame className="h-4 w-4" aria-hidden="true" />
-              <span>Kirim Pemanasan</span>
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              <span>Kalibrasi Node</span>
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              onOpenChange(false);
-              onNavigateView("config", unit.unit_id);
-            }}
-            className="gcui-focus flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[4px] text-xs font-medium text-[var(--gc-primary)] hover:bg-[var(--gc-hover)]"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Buka Pengaturan & Kalibrasi Node</span>
-          </button>
         </footer>
       </SheetContent>
     </Sheet>

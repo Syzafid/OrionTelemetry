@@ -15,14 +15,12 @@ import {
   Calendar,
   Check,
   CheckCircle2,
-  ClipboardCheck,
   Copy,
   Download,
   FileCheck2,
   FileSpreadsheet,
   Layers,
   LayoutGrid,
-  Lock,
   Printer,
   QrCode,
   RefreshCw,
@@ -32,7 +30,6 @@ import {
   Thermometer,
   Timer,
   TrendingDown,
-  Wrench,
   X,
   XCircle,
 } from "lucide-react";
@@ -41,7 +38,6 @@ import {
   ALT_VERIFY_V,
   getUnitConnectionState,
   voltageHistory,
-  type TicketStatus,
   type VehicleUnit,
 } from "@/data/mockTelemetry";
 import { OrionLogo } from "./OrionLogo";
@@ -63,7 +59,6 @@ import {
   type PredictionTone,
 } from "@/lib/battery-analytics";
 import { buildFormattedExcelPrettier } from "@/lib/excel-export";
-import { TECHNICIAN_TICKETING_LOCKED, TICKETING_LOCK_REASON } from "@/lib/feature-flags";
 import {
   computeFleetStatusCounts,
   filterAndSortFleetUnits,
@@ -81,7 +76,7 @@ import { cn } from "@/lib/utils";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { DURATION, EASE_EXIT, EASE_STANDARD, SPRING_LAYOUT } from "@/lib/motion-tokens";
-import { CriticalFlash, ResolveCheck, useChartIntroOnly, useCriticalEdges } from "./motion-bits";
+import { CriticalFlash, useChartIntroOnly, useCriticalEdges } from "./motion-bits";
 
 const HEX = {
   emerald: "var(--emerald)",
@@ -95,12 +90,6 @@ const PREDICTION_BADGE_STYLE: Record<PredictionTone, string> = {
   emerald: "border-emerald/40 bg-emerald/10 text-emerald",
   amber: "border-amber/40 bg-amber/10 text-amber",
   crimson: "border-crimson/50 bg-crimson/15 text-crimson",
-};
-
-const TICKET_BADGE_STYLE: Record<TicketStatus, string> = {
-  OPEN: "border-crimson/50 bg-crimson/15 text-crimson",
-  IN_PROGRESS: "border-amber/50 bg-amber/15 text-amber",
-  RESOLVED: "border-emerald/50 bg-emerald/15 text-emerald",
 };
 
 function formatMmSs(totalSec: number): string {
@@ -248,10 +237,8 @@ export function FleetModule() {
     isOfflineSnapshot,
     pollNow,
     history,
-    dispatchWarmup,
     auditLogs,
     tickets,
-    updateTicketStatus,
     setActiveModule,
   } = useTelemetry();
 
@@ -284,10 +271,6 @@ export function FleetModule() {
   const [pdiUnitId, setPdiUnitId] = useState<string | null>(null);
   const [pdiTimestamp, setPdiTimestamp] = useState<string>("");
   const [copiedUnitId, setCopiedUnitId] = useState<string | null>(null);
-  const [resolvingTicketUnitId, setResolvingTicketUnitId] = useState<string | null>(null);
-  const [techAction, setTechAction] = useState("Pengisian Daya Baterai (Charger 2 Jam)");
-  const [techName, setTechName] = useState("");
-  const [techNotes, setTechNotes] = useState("");
 
   // Reset page to first slice whenever search, status, zone, savedView, sort, or view changes
   useEffect(() => {
@@ -605,13 +588,6 @@ export function FleetModule() {
   useEffect(() => {
     cardsMountedRef.current = true;
   }, []);
-  // Tickets already RESOLVED when the module opened render a static check; new resolutions draw it.
-  const initialResolvedRef = useRef<Set<string> | null>(null);
-  if (initialResolvedRef.current === null) {
-    initialResolvedRef.current = new Set(
-      tickets.filter((tk) => tk.status === "RESOLVED").map((tk) => tk.unit_id),
-    );
-  }
 
   // Sync active page only when selectedId or fleetScale genuinely changes
   const prevSyncTriggerRef = useRef({ selectedId, fleetScale });
@@ -1398,7 +1374,6 @@ export function FleetModule() {
             const isWarning = tone === "amber";
             const isSelected = u.unit_id === selectedId;
             const verified = t.v_bat >= ALT_VERIFY_V;
-            const unitTicket = tickets.find((tk) => tk.unit_id === u.unit_id) ?? null;
             const conn = getUnitConnectionState(u, dataSource === "LIVE_API");
             const resolvedSsid = (t.sync_ssid || u.sync_ssid || "").trim();
             const zoneOrSsid = resolvedSsid || u.net_zone || (u.in_yard ? "YARD" : "OFFLINE");
@@ -1802,135 +1777,6 @@ export function FleetModule() {
                         )}
                       </div>
                     </div>
-
-                    {/* Shift Handover & Maintenance Ticket Workflow (Shown for units with active ticket or Critical/Warning state) */}
-                    {(unitTicket || isCritical || isWarning) && (
-                      <div
-                        data-guide-target={idx === 0 ? "m02-card-ticket" : undefined}
-                        className="rounded-[4px] border border-hairline bg-background/70 p-2.5 space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="label-hmi flex items-center gap-1.5 text-xs text-foreground">
-                            <Wrench
-                              size={12}
-                              strokeWidth={1.5}
-                              className="text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                            <span>
-                              {unitTicket
-                                ? `Tiket ${unitTicket.ticket_code}`
-                                : "Triage Pemeliharaan"}
-                            </span>
-                          </span>
-                          {TECHNICIAN_TICKETING_LOCKED ? (
-                            <span
-                              className="num inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-secondary/60 px-2 py-0.5 text-xs font-medium text-muted-foreground"
-                              title={TICKETING_LOCK_REASON}
-                            >
-                              <Lock size={11} strokeWidth={1.5} aria-hidden="true" />
-                              <span>Dikunci</span>
-                            </span>
-                          ) : (
-                            <span
-                              className={cn(
-                                "num inline-flex items-center gap-1 overflow-hidden rounded-[4px] border px-2 py-0.5 text-xs font-semibold transition-colors duration-200",
-                                TICKET_BADGE_STYLE[unitTicket?.status ?? "OPEN"],
-                              )}
-                            >
-                              {unitTicket?.status === "RESOLVED" && (
-                                <ResolveCheck
-                                  animateIn={!initialResolvedRef.current?.has(u.unit_id)}
-                                  className="h-3 w-3"
-                                />
-                              )}
-                              <m.span
-                                key={unitTicket?.status ?? "OPEN"}
-                                initial={cardsMountedRef.current ? { opacity: 0, y: -4 } : false}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: DURATION.quick, ease: EASE_STANDARD }}
-                              >
-                                {(unitTicket?.status ?? "OPEN").replace("_", " ")}
-                              </m.span>
-                            </span>
-                          )}
-                        </div>
-                        {TECHNICIAN_TICKETING_LOCKED ? (
-                          <div className="num rounded-[4px] border border-hairline bg-secondary/40 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground">
-                            {TICKETING_LOCK_REASON}
-                          </div>
-                        ) : (
-                          <div className="num text-xs leading-relaxed text-muted-foreground">
-                            <div>
-                              PIC:{" "}
-                              <span className="font-medium text-foreground">
-                                {unitTicket?.assigned_to ?? "Belum Diisi"}
-                              </span>
-                            </div>
-                            <div
-                              className="truncate"
-                              title={unitTicket?.handover_note ?? u.status_label}
-                            >
-                              Catatan:{" "}
-                              <span className="text-foreground/85">
-                                {unitTicket?.handover_note ?? u.status_label}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <button
-                            type="button"
-                            disabled={
-                              TECHNICIAN_TICKETING_LOCKED || unitTicket?.status === "IN_PROGRESS"
-                            }
-                            title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (TECHNICIAN_TICKETING_LOCKED) return;
-                              updateTicketStatus(
-                                u.unit_id,
-                                "IN_PROGRESS",
-                                unitTicket?.assigned_to && unitTicket.assigned_to !== "Unassigned"
-                                  ? unitTicket.assigned_to
-                                  : "Tim Teknisi",
-                                "Sedang diperiksa di area gudang.",
-                              );
-                            }}
-                            className={cn(
-                              "num inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45",
-                              TECHNICIAN_TICKETING_LOCKED
-                                ? "border-hairline bg-secondary/40 text-muted-foreground"
-                                : "cursor-pointer border-amber/50 bg-amber/10 text-amber hover:bg-amber/20",
-                            )}
-                          >
-                            <Wrench size={12} strokeWidth={1.5} aria-hidden="true" />
-                            <span>Klaim Tiket</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={
-                              TECHNICIAN_TICKETING_LOCKED || unitTicket?.status === "RESOLVED"
-                            }
-                            title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (TECHNICIAN_TICKETING_LOCKED) return;
-                              setResolvingTicketUnitId(u.unit_id);
-                            }}
-                            className={cn(
-                              "num inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45",
-                              TECHNICIAN_TICKETING_LOCKED
-                                ? "border-hairline bg-secondary/40 text-muted-foreground"
-                                : "cursor-pointer border-emerald/50 bg-emerald/10 text-emerald hover:bg-emerald/20",
-                            )}
-                          >
-                            <ClipboardCheck size={12} strokeWidth={1.5} aria-hidden="true" />
-                            <span>Tutup Tiket</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -1938,31 +1784,6 @@ export function FleetModule() {
                   data-guide-target={idx === 0 ? "m02-card-actions" : undefined}
                   className="shrink-0 border-t border-hairline bg-card/95 p-3 space-y-2"
                 >
-                  {!t.engine_on && u.in_yard && t.v_bat < 12.4 && (
-                    <button
-                      type="button"
-                      disabled={u.status_label === "Warm-Up Dispatched"}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        selectUnit(u.unit_id);
-                        dispatchWarmup(u.unit_id);
-                      }}
-                      className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-amber/60 bg-amber/10 py-2 num text-xs font-semibold text-amber transition-colors hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Thermometer
-                        size={14}
-                        strokeWidth={1.5}
-                        className="shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {u.status_label === "Warm-Up Dispatched"
-                          ? "Jadwal Tercatat"
-                          : "Catat Jadwal Pemanasan"}
-                      </span>
-                    </button>
-                  )}
-
                   <div className="grid grid-cols-2 xl:grid-cols-4 gap-1.5">
                     <button
                       type="button"
@@ -2128,32 +1949,6 @@ export function FleetModule() {
             onClose={() => setExportModalOpen(false)}
           />
         )}
-        {!TECHNICIAN_TICKETING_LOCKED && resolvingTicketUnitId && (
-          <TicketResolutionModal
-            unitId={resolvingTicketUnitId}
-            bay={units.find((u) => u.unit_id === resolvingTicketUnitId)?.bay ?? ""}
-            model={units.find((u) => u.unit_id === resolvingTicketUnitId)?.model ?? ""}
-            techAction={techAction}
-            setTechAction={setTechAction}
-            techName={techName}
-            setTechName={setTechName}
-            techNotes={techNotes}
-            setTechNotes={setTechNotes}
-            onConfirm={() => {
-              const noteBody = techNotes.trim()
-                ? `[TINDAKAN: ${techAction}] ${techNotes.trim()}`
-                : `[TINDAKAN: ${techAction}]`;
-              updateTicketStatus(
-                resolvingTicketUnitId,
-                "RESOLVED",
-                techName.trim() || undefined,
-                noteBody,
-              );
-              setResolvingTicketUnitId(null);
-            }}
-            onClose={() => setResolvingTicketUnitId(null)}
-          />
-        )}
       </AnimatePresence>
     </div>
   );
@@ -2212,7 +2007,7 @@ function PdiCertificateModal({
       passed: t.adc_raw_mv >= 1800 && t.adc_raw_mv <= 2800,
     },
     {
-      parameter: "Arus Kuras Parasitik Deep-Sleep (INA219)",
+      parameter: "Arus Kuras Parasitik Deep-Sleep (Shunt R5 10 Ω)",
       reading: `${t.shunt_sleep_ua} µA`,
       target: "<= 500 µA",
       passed: t.shunt_sleep_ua <= 500,
@@ -2470,189 +2265,6 @@ function PdiCertificateModal({
           >
             <Printer size={15} strokeWidth={1.5} aria-hidden="true" />
             <span>Cetak / Simpan PDF</span>
-          </button>
-        </div>
-      </m.div>
-    </m.div>
-  );
-}
-
-interface TicketModalProps {
-  unitId: string;
-  bay: string;
-  model: string;
-  techAction: string;
-  setTechAction: (v: string) => void;
-  techName: string;
-  setTechName: (v: string) => void;
-  techNotes: string;
-  setTechNotes: (v: string) => void;
-  onConfirm: () => void;
-  onClose: () => void;
-}
-
-function TicketResolutionModal({
-  unitId,
-  bay,
-  model,
-  techAction,
-  setTechAction,
-  techName,
-  setTechName,
-  techNotes,
-  setTechNotes,
-  onConfirm,
-  onClose,
-}: TicketModalProps) {
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
-
-  return (
-    <m.div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim-backdrop)] p-3 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="ticket-resolve-title"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1, transition: { duration: DURATION.quick, ease: EASE_STANDARD } }}
-      exit={{ opacity: 0, transition: { duration: DURATION.instant, ease: EASE_EXIT } }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <m.div
-        className="panel rounded-[6px] relative w-full max-w-lg border border-hairline bg-card p-4 sm:p-6 shadow-[var(--panel-overlay-shadow)]"
-        initial={{ opacity: 0, scale: 0.98, y: -8 }}
-        animate={{
-          opacity: 1,
-          scale: 1,
-          y: 0,
-          transition: { duration: DURATION.quick, ease: EASE_STANDARD },
-        }}
-        exit={{
-          opacity: 0,
-          scale: 0.98,
-          y: -4,
-          transition: { duration: DURATION.instant, ease: EASE_EXIT },
-        }}
-      >
-        <div className="flex items-center justify-between border-b border-hairline pb-3">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck size={18} className="text-emerald" />
-            <h2
-              id="ticket-resolve-title"
-              className="font-display text-sm font-semibold text-foreground"
-            >
-              Form Penanganan &amp; Penutupan Tiket Pemeliharaan
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup formulir"
-            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] cursor-pointer items-center justify-center rounded-[4px] border border-input text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="mt-4 space-y-3.5 num text-xs">
-          <div className="rounded-[4px] border border-hairline bg-background/50 p-3 flex items-center justify-between">
-            <div>
-              <div className="label-hmi text-xs">Target Unit &amp; Lokasi</div>
-              <div className="font-medium text-foreground mt-0.5">
-                {bay} · {model}
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="label-hmi text-xs">Unit ID</div>
-              <div className="text-muted-foreground mt-0.5">{unitId}</div>
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="ticket-tech-name"
-              className="label-hmi block text-xs text-muted-foreground mb-1"
-            >
-              Nama Teknisi Penanggung Jawab
-            </label>
-            <input
-              id="ticket-tech-name"
-              type="text"
-              value={techName}
-              onChange={(e) => setTechName(e.target.value)}
-              className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              placeholder="Contoh: Teknisi Shift Pagi"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="ticket-tech-action"
-              className="label-hmi block text-xs text-muted-foreground mb-1"
-            >
-              Tindakan Perbaikan yang Dilakukan
-            </label>
-            <select
-              id="ticket-tech-action"
-              value={techAction}
-              onChange={(e) => setTechAction(e.target.value)}
-              className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="Pengisian Daya Baterai (Charger 2 Jam)">
-                Pengisian Daya Baterai (Charger 2 Jam)
-              </option>
-              <option value="Jumper Starter &amp; Pemanasan 10 Menit">
-                Jumper Starter &amp; Pemanasan 10 Menit
-              </option>
-              <option value="Penggantian Unit Baterai Baru (GS Astra 55D23L)">
-                Penggantian Unit Baterai Baru (GS Astra 55D23L)
-              </option>
-              <option value="Pembersihan Sulfasi &amp; Pengencangan Terminal">
-                Pembersihan Sulfasi &amp; Pengencangan Terminal
-              </option>
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="ticket-tech-notes"
-              className="label-hmi block text-xs text-muted-foreground mb-1"
-            >
-              Catatan Handover &amp; Verifikasi Hasil
-            </label>
-            <textarea
-              id="ticket-tech-notes"
-              value={techNotes}
-              onChange={(e) => setTechNotes(e.target.value)}
-              rows={3}
-              className="w-full rounded-[4px] border border-input bg-background px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              placeholder="Deskripsi hasil penanganan..."
-            />
-          </div>
-        </div>
-
-        <div className="mt-5 flex items-center justify-end gap-2.5 border-t border-hairline pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex min-h-[44px] md:min-h-[38px] cursor-pointer items-center justify-center rounded-[4px] border border-input bg-secondary/50 px-4 py-2 num text-xs font-medium text-foreground hover:bg-secondary"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="inline-flex min-h-[44px] md:min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-emerald/60 bg-emerald/15 px-4 py-2 num text-xs font-semibold text-emerald hover:bg-emerald/25"
-          >
-            <ClipboardCheck size={14} />
-            <span>Sahkan &amp; Tutup Tiket</span>
           </button>
         </div>
       </m.div>

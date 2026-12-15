@@ -1,10 +1,15 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, Flame } from "lucide-react";
-import { toast } from "sonner";
+import { Activity, CheckCircle2, Clock } from "lucide-react";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { ALT_VERIFY_V, voltageHistory } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
+import {
+  formatWarmupMmSs,
+  isUnitWarmingUp,
+  parseWarmupAuditEvent,
+  type ParsedWarmupSessionRow,
+} from "@/lib/telemetry-formatters";
 import { formatGcuiPredictionStatus, resolveUnitVoltageSeries } from "./gcui-formatters";
 import {
   GcuiCard,
@@ -15,7 +20,6 @@ import {
   GcuiStatusPill,
 } from "./GcuiPrimitives";
 import { useGcuiIsCompact } from "./use-gcui-media";
-import { cn } from "@/lib/utils";
 
 interface GcuiWarmupPageProps {
   onInspectUnit: (unitId: string) => void;
@@ -24,9 +28,11 @@ interface GcuiWarmupPageProps {
 type WarmupFilter = "ALL" | "URGENT" | "ACTIVE";
 
 export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
-  const { units, configs, history, dataSource, dispatchWarmup } = useTelemetry();
+  const { units, configs, history, auditLogs, dataSource } = useTelemetry();
   const [filter, setFilter] = useState<WarmupFilter>("ALL");
   const isCompact = useGcuiIsCompact();
+
+  const unitMap = useMemo(() => new Map(units.map((u) => [u.unit_id, u])), [units]);
 
   const rows = useMemo(() => {
     return units
@@ -46,16 +52,11 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
           u.telemetry.rtc_temp_c,
         );
         const category = classifyUnitHealthCategory(u, critV);
+        const isWarming = isUnitWarmingUp(u, ALT_VERIFY_V);
         const priorityScore =
-          category === "CRITICAL"
-            ? 0
-            : category === "WARNING"
-              ? 1
-              : u.telemetry.engine_on || u.state === "WARMUP"
-                ? 2
-                : 3;
+          category === "CRITICAL" ? 0 : category === "WARNING" ? 1 : isWarming ? 2 : 3;
 
-        return { unit: u, critV, pred, category, priorityScore };
+        return { unit: u, critV, pred, category, isWarming, priorityScore };
       })
       .sort(
         (a, b) =>
@@ -71,7 +72,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
     for (const r of rows) {
       if (r.category === "CRITICAL") urgent++;
       else if (r.category === "WARNING") standbyWarn++;
-      else if (r.unit.telemetry.engine_on || r.unit.state === "WARMUP") warming++;
+      else if (r.isWarming) warming++;
       else healthy++;
     }
     return { urgent, standbyWarn, warming, healthy };
@@ -82,17 +83,29 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
       return rows.filter((r) => r.category !== "HEALTHY");
     }
     if (filter === "ACTIVE") {
-      return rows.filter((r) => r.unit.telemetry.engine_on || r.unit.state === "WARMUP");
+      return rows.filter((r) => r.isWarming);
     }
     return rows;
   }, [rows, filter]);
+
+  const warmupHistoryRows = useMemo<ParsedWarmupSessionRow[]>(() => {
+    const out: ParsedWarmupSessionRow[] = [];
+    for (const ev of auditLogs) {
+      const unit = unitMap.get(ev.unit_id);
+      const parsed = parseWarmupAuditEvent(ev, unit);
+      if (parsed) {
+        out.push(parsed);
+      }
+    }
+    return out;
+  }, [auditLogs, unitMap]);
 
   return (
     <div className="flex flex-col">
       <GcuiPageHeader
         groupLabel="Operasional"
         title="Antrean Pemanasan Mesin"
-        subtitle="Prioritas penjadwalan pemanasan unit untuk menjaga tegangan aki tetap di atas batas starter"
+        subtitle="Deteksi otomatis pemanasan mesin & pengisian alternator (>= 13.50 V) dari telemetri ESP32"
       />
 
       <div className="space-y-5 p-4 sm:p-6">
@@ -173,8 +186,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
               aria-label="Daftar antrean pemanasan"
               className="divide-y divide-[var(--gc-border)]"
             >
-              {visibleRows.map(({ unit, pred, category }) => {
-                const isWarming = unit.telemetry.engine_on || unit.state === "WARMUP";
+              {visibleRows.map(({ unit, pred, category, isWarming }) => {
                 const pillTone =
                   category === "CRITICAL"
                     ? "danger"
@@ -189,7 +201,9 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                     : category === "WARNING"
                       ? "Perlu Pantau"
                       : isWarming
-                        ? "Mengisi"
+                        ? unit.telemetry.v_bat >= ALT_VERIFY_V
+                          ? "Alternator OK"
+                          : "Mesin Aktif"
                         : "Stabil";
                 const altPct = Math.min(
                   100,
@@ -255,29 +269,33 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        dispatchWarmup(unit.unit_id);
-                        toast.success(`Instruksi pemanasan dikirim ke ${unit.unit_id}`);
-                      }}
-                      disabled={isWarming}
-                      className={cn(
-                        "gcui-focus gcui-btn-secondary inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium disabled:opacity-50",
-                      )}
-                    >
-                      {isWarming ? (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5 text-[var(--gc-success)]" />
-                          <span>Sedang Pemanasan (Target {ALT_VERIFY_V.toFixed(1)} V)</span>
-                        </>
-                      ) : (
-                        <>
-                          <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Kirim Pemanasan</span>
-                        </>
-                      )}
-                    </button>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="inline-flex items-center gap-1.5 text-xs text-[var(--gc-ink-secondary)]">
+                        {isWarming ? (
+                          <>
+                            <CheckCircle2
+                              className="h-3.5 w-3.5 text-[var(--gc-success)]"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {unit.telemetry.v_bat >= ALT_VERIFY_V
+                                ? `Mengisi (Target >= ${ALT_VERIFY_V.toFixed(1)} V)`
+                                : `Mesin ON (${unit.telemetry.rpm} RPM)`}
+                            </span>
+                          </>
+                        ) : (
+                          <span>Deteksi otomatis ESP32</span>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onInspectUnit(unit.unit_id)}
+                        className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
+                      >
+                        <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Pantau Unit</span>
+                      </button>
+                    </div>
                   </li>
                 );
               })}
@@ -298,12 +316,11 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                     <th className="px-3 py-2.5 text-right">Laju Kuras</th>
                     <th className="px-3 py-2.5">SOC 25°C</th>
                     <th className="px-3 py-2.5">Estimasi / TTC</th>
-                    <th className="py-2.5 pl-3 pr-4 text-right">Tindakan</th>
+                    <th className="py-2.5 pl-3 pr-4 text-right">Status & Pantau</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--gc-border)]">
-                  {visibleRows.map(({ unit, pred, category }) => {
-                    const isWarming = unit.telemetry.engine_on || unit.state === "WARMUP";
+                  {visibleRows.map(({ unit, pred, category, isWarming }) => {
                     const pillTone =
                       category === "CRITICAL"
                         ? "danger"
@@ -318,7 +335,9 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                         : category === "WARNING"
                           ? "Perlu Pantau"
                           : isWarming
-                            ? "Mengisi"
+                            ? unit.telemetry.v_bat >= ALT_VERIFY_V
+                              ? "Alternator OK"
+                              : "Mesin Aktif"
                             : "Stabil";
                     const altPct = Math.min(
                       100,
@@ -378,32 +397,147 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                           {formatGcuiPredictionStatus(pred.statusText)}
                         </td>
                         <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              dispatchWarmup(unit.unit_id);
-                              toast.success(`Instruksi pemanasan dikirim ke ${unit.unit_id}`);
-                            }}
-                            disabled={isWarming}
-                            className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium disabled:opacity-50 lg:min-h-[34px]"
-                          >
-                            {isWarming ? (
-                              <>
-                                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--gc-success)]" />
-                                <span>Aktif</span>
-                              </>
-                            ) : (
-                              <>
-                                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Kirim Pemanasan</span>
-                              </>
+                          <div className="inline-flex items-center justify-end gap-2">
+                            {isWarming && (
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--gc-success)]">
+                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>
+                                  {unit.telemetry.v_bat >= ALT_VERIFY_V ? "Mengisi" : "Aktif"}
+                                </span>
+                              </span>
                             )}
-                          </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onInspectUnit(unit.unit_id);
+                              }}
+                              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[34px]"
+                            >
+                              <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Pantau Unit</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </GcuiCard>
+
+        <GcuiCard
+          title="Riwayat Sesi Pemanasan Otomatis"
+          subtitle="Tercatat otomatis oleh server saat mesin menyala (RPM > 0 atau voltase >= 13.50 V) hingga sesi selesai"
+          noPadding
+          actions={
+            <span className="gcui-mono text-xs text-[var(--gc-ink-muted)]">
+              {warmupHistoryRows.length} sesi tercatat
+            </span>
+          }
+        >
+          {warmupHistoryRows.length === 0 ? (
+            <div className="p-6">
+              <GcuiEmptyState
+                icon={<Clock className="h-7 w-7 text-[var(--gc-ink-muted)]" />}
+                title="Belum ada sesi pemanasan otomatis tercatat"
+                description="Sesi akan tercatat otomatis ketika server mendeteksi lonjakan alternator >= 13.50 V atau putaran mesin RPM > 0"
+              />
+            </div>
+          ) : isCompact ? (
+            <ul
+              aria-label="Daftar riwayat sesi pemanasan otomatis"
+              className="divide-y divide-[var(--gc-border)]"
+            >
+              {warmupHistoryRows.map((log) => (
+                <li key={log.id} className="space-y-2 p-4 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium text-[var(--gc-ink)]">
+                        {log.bay} · {log.model}
+                      </p>
+                      <p className="gcui-mono text-[var(--gc-ink-muted)]">{log.timestamp}</p>
+                    </div>
+                    <GcuiStatusPill
+                      label={
+                        log.sopStatus === "PASS"
+                          ? "SOP Lolos"
+                          : log.sopStatus === "STARTED"
+                            ? "Dimulai"
+                            : "Belum Tuntas"
+                      }
+                      tone={
+                        log.sopStatus === "PASS"
+                          ? "success"
+                          : log.sopStatus === "STARTED"
+                            ? "info"
+                            : "warning"
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gcui-mono text-[var(--gc-ink-secondary)]">
+                    <span>
+                      Durasi: {log.durationSec !== null ? formatWarmupMmSs(log.durationSec) : "--"}
+                    </span>
+                    <span>Puncak: {log.peakV !== null ? `${log.peakV.toFixed(2)} V` : "--"}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Tabel riwayat sesi pemanasan otomatis"
+              className="gcui-table-region overflow-x-auto"
+            >
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-secondary)]">
+                  <tr>
+                    <th className="py-2.5 pl-4 pr-3">Unit & Bay</th>
+                    <th className="px-3 py-2.5">Waktu</th>
+                    <th className="px-3 py-2.5 text-right">Durasi</th>
+                    <th className="px-3 py-2.5 text-right">Puncak Volt</th>
+                    <th className="py-2.5 pl-3 pr-4 text-right">Status SOP</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--gc-border)]">
+                  {warmupHistoryRows.map((log) => (
+                    <tr key={log.id} className="hover:bg-[var(--gc-hover)]" title={log.note}>
+                      <td className="py-2.5 pl-4 pr-3 whitespace-nowrap font-medium text-[var(--gc-ink)]">
+                        {log.bay} · {log.model}
+                      </td>
+                      <td className="px-3 py-2.5 gcui-mono text-[var(--gc-ink-secondary)] whitespace-nowrap">
+                        {log.timestamp}
+                      </td>
+                      <td className="px-3 py-2.5 text-right gcui-mono whitespace-nowrap">
+                        {log.durationSec !== null ? formatWarmupMmSs(log.durationSec) : "--"}
+                      </td>
+                      <td className="px-3 py-2.5 text-right gcui-mono whitespace-nowrap">
+                        {log.peakV !== null ? `${log.peakV.toFixed(2)} V` : "--"}
+                      </td>
+                      <td className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+                        <GcuiStatusPill
+                          label={
+                            log.sopStatus === "PASS"
+                              ? "SOP Lolos"
+                              : log.sopStatus === "STARTED"
+                                ? "Dimulai"
+                                : "Belum Tuntas"
+                          }
+                          tone={
+                            log.sopStatus === "PASS"
+                              ? "success"
+                              : log.sopStatus === "STARTED"
+                                ? "info"
+                                : "warning"
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
