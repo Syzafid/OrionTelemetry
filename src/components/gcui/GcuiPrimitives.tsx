@@ -31,14 +31,6 @@ const TONE_DOT: Record<GcuiTone, string> = {
   danger: "bg-[var(--gc-danger)]",
 };
 
-const TONE_SOFT_ICON: Record<GcuiTone, string> = {
-  neutral: "bg-[var(--gc-surface-alt)] text-[var(--gc-ink-secondary)]",
-  info: "bg-[var(--gc-info-bg)] text-[var(--gc-info)]",
-  success: "bg-[var(--gc-success-bg)] text-[var(--gc-success)]",
-  warning: "bg-[var(--gc-warning-bg)] text-[var(--gc-warning)]",
-  danger: "bg-[var(--gc-danger-bg)] text-[var(--gc-danger)]",
-};
-
 export function GcuiPageHeader({
   groupLabel,
   title,
@@ -143,7 +135,7 @@ export function GcuiKpiCard({
   unit,
   deltaText,
   tone = "neutral",
-  icon,
+  emphasis = "default",
   onClick,
   className,
 }: {
@@ -152,32 +144,32 @@ export function GcuiKpiCard({
   unit?: string;
   deltaText: string;
   tone?: GcuiTone;
+  emphasis?: "primary" | "default";
   icon?: ReactNode;
   onClick?: () => void;
   className?: string;
 }) {
+  const accentTopClass =
+    emphasis === "primary"
+      ? tone === "danger"
+        ? "border-t-2 border-t-[var(--gc-danger)]"
+        : tone === "warning"
+          ? "border-t-2 border-t-[var(--gc-warning)]"
+          : "border-t-2 border-t-[var(--gc-primary)]"
+      : "";
+
   const inner = (
     <>
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-[var(--gc-ink-muted)]">{label}</span>
-        {icon ? (
-          <span
-            aria-hidden="true"
-            className={cn(
-              "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px]",
-              TONE_SOFT_ICON[tone],
-            )}
-          >
-            {icon}
-          </span>
-        ) : (
+        {tone !== "neutral" && (
           <span
             aria-hidden="true"
             className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", TONE_DOT[tone])}
           />
         )}
       </div>
-      <div className="mt-1.5 flex items-baseline gap-1.5">
+      <div className="mt-2 flex items-baseline gap-1.5">
         <span className="gcui-mono text-2xl font-medium tracking-tight text-[var(--gc-ink)]">
           {value}
         </span>
@@ -201,7 +193,8 @@ export function GcuiKpiCard({
         type="button"
         onClick={onClick}
         className={cn(
-          "gcui-card gcui-focus group w-full min-h-[112px] p-4 text-left transition-colors hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
+          "gcui-card gcui-focus group w-full min-h-[108px] p-4 text-left transition-colors hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
+          accentTopClass,
           className,
         )}
       >
@@ -210,7 +203,9 @@ export function GcuiKpiCard({
     );
   }
 
-  return <div className={cn("gcui-card min-h-[112px] p-4", className)}>{inner}</div>;
+  return (
+    <div className={cn("gcui-card min-h-[108px] p-4", accentTopClass, className)}>{inner}</div>
+  );
 }
 
 export function GcuiCard({
@@ -285,7 +280,7 @@ export function GcuiNoticeBanner({
         <Icon className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <div className="min-w-0 text-xs">
           <p className="font-medium">{title}</p>
-          <p className="mt-0.5 opacity-95">{message}</p>
+          <p className="mt-0.5">{message}</p>
         </div>
       </div>
       {action && <div className="gcui-no-print shrink-0">{action}</div>}
@@ -321,7 +316,7 @@ export function GcuiSkeletonPage({
 }) {
   return (
     <div role="status" aria-live="polite" className="space-y-5 p-4 sm:p-6">
-      <span className="sr-only">Memuat halaman konsol...</span>
+      <span className="sr-only">Memuat halaman konsol</span>
       <div className="space-y-2 border-b border-[var(--gc-border)] pb-4">
         <div className="gcui-shimmer h-3.5 w-40 rounded-[4px]" />
         <div className="gcui-shimmer h-6 w-64 rounded-[4px]" />

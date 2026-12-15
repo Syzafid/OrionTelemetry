@@ -287,7 +287,7 @@ export function GcuiTopBar({
             <PopoverContent
               data-gcui-theme={gcuiTheme}
               align="start"
-              className="gcui-portal w-72 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-[var(--gc-ink)] shadow-lg"
+              className="gcui-portal w-72 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-[var(--gc-ink)] shadow-[var(--gc-shadow-md)]"
             >
               {renderDataSourceMenu(() => setProjectMenuOpen(false))}
             </PopoverContent>
@@ -332,7 +332,7 @@ export function GcuiTopBar({
             <PopoverContent
               data-gcui-theme={gcuiTheme}
               align="end"
-              className="gcui-portal w-72 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-[var(--gc-ink)] shadow-lg"
+              className="gcui-portal w-72 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-[var(--gc-ink)] shadow-[var(--gc-shadow-md)]"
             >
               {renderDataSourceMenu(() => setSyncMenuOpen(false))}
             </PopoverContent>
@@ -396,19 +396,19 @@ export function GcuiTopBar({
               <PopoverContent
                 data-gcui-theme={gcuiTheme}
                 align="end"
-                className="gcui-portal w-80 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-[var(--gc-ink)] shadow-lg"
+                className="gcui-portal w-80 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-[var(--gc-ink)] shadow-[var(--gc-shadow-md)]"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 border-b border-[var(--gc-border)] pb-2">
                     <span className="text-xs font-semibold text-[var(--gc-ink)]">
                       Antarmuka Dashboard
                     </span>
-                    <span className="rounded-[4px] bg-[var(--gc-active-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--gc-active-fg)]">
+                    <span className="rounded-[4px] bg-[var(--gc-active-bg)] px-2 py-0.5 text-xs font-medium text-[var(--gc-active-fg)]">
                       UI Utama: {primaryMeta.shortLabel}
                     </span>
                   </div>
 
-                  <p className="text-[11px] leading-relaxed text-[var(--gc-ink-muted)]">
+                  <p className="text-xs leading-relaxed text-[var(--gc-ink-muted)]">
                     Membawa unit <strong className="text-[var(--gc-ink)]">{selected.bay}</strong> (
                     {selected.unit_id}) ke{" "}
                     <strong className="text-[var(--gc-ink)]">{targetClassicLabel}</strong>.
@@ -430,7 +430,7 @@ export function GcuiTopBar({
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-medium text-[var(--gc-ink)]">{opt.label}</span>
                             {isPrimary && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--gc-success)]">
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--gc-success)]">
                                 <Check className="h-3 w-3" aria-hidden="true" />
                                 Utama
                               </span>
@@ -452,9 +452,9 @@ export function GcuiTopBar({
                                 }
                               }}
                               className={cn(
-                                "min-h-[32px] rounded-[4px] px-2.5 text-[11px] font-medium",
+                                "min-h-[32px] rounded-[4px] px-2.5 text-xs font-medium",
                                 isPrimary
-                                  ? "gcui-btn-secondary opacity-70"
+                                  ? "gcui-btn-secondary text-[var(--gc-ink-secondary)]"
                                   : "gcui-focus gcui-btn-primary",
                               )}
                             >
@@ -466,7 +466,7 @@ export function GcuiTopBar({
                                 onClick={createLinkClickHandler(classicSwitchHref, () =>
                                   setUiMenuOpen(false),
                                 )}
-                                className="gcui-focus gcui-btn-secondary inline-flex min-h-[32px] items-center gap-1 rounded-[4px] px-2.5 text-[11px] font-medium"
+                                className="gcui-focus gcui-btn-secondary inline-flex min-h-[32px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
                               >
                                 <span>Buka sekarang</span>
                                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -478,7 +478,7 @@ export function GcuiTopBar({
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-[var(--gc-border)] pt-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--gc-border)] pt-2 text-xs">
                     <a
                       href="/"
                       onClick={createLinkClickHandler("/", () => setUiMenuOpen(false))}
@@ -515,7 +515,7 @@ export function GcuiTopBar({
       <Dialog open={searchOpen} onOpenChange={onSearchOpenChange}>
         <DialogContent
           data-gcui-theme={gcuiTheme}
-          className="gcui-portal overflow-hidden border-[var(--gc-border)] bg-[var(--gc-surface)] p-0 text-[var(--gc-ink)] shadow-xl sm:max-w-[560px]"
+          className="gcui-portal overflow-hidden border-[var(--gc-border)] bg-[var(--gc-surface)] p-0 text-[var(--gc-ink)] shadow-[var(--gc-shadow-md)] sm:max-w-[560px]"
         >
           <DialogHeader className="sr-only">
             <DialogTitle>Pencarian Global ORION Console</DialogTitle>
@@ -621,7 +621,7 @@ export function GcuiTopBar({
                     <ExternalLink className="h-4 w-4 text-[var(--gc-primary)]" aria-hidden="true" />
                     <span>Beralih ke HMI Klasik ({targetClassicLabel})</span>
                   </span>
-                  <span className="gcui-mono text-[11px] text-[var(--gc-ink-muted)]">/classic</span>
+                  <span className="gcui-mono text-xs text-[var(--gc-ink-muted)]">/classic</span>
                 </CommandItem>
                 <CommandItem
                   value="Kembali ke Beranda Utama Landing Page"
@@ -635,7 +635,7 @@ export function GcuiTopBar({
                     <Home className="h-4 w-4 text-[var(--gc-ink-muted)]" aria-hidden="true" />
                     <span>Kembali ke Beranda Utama (/)</span>
                   </span>
-                  <span className="gcui-mono text-[11px] text-[var(--gc-ink-muted)]">/</span>
+                  <span className="gcui-mono text-xs text-[var(--gc-ink-muted)]">/</span>
                 </CommandItem>
                 <CommandItem
                   value="Pengaturan UI Utama Google Cloud Console atau HMI Klasik"

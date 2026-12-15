@@ -638,7 +638,7 @@ export function ConfigModule() {
               })}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 num text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 num text-xs">
               <label htmlFor="config-unit-selector" className="text-muted-foreground shrink-0">
                 Target Node:
               </label>
@@ -658,7 +658,7 @@ export function ConfigModule() {
 
               <span
                 className={cn(
-                  "inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] border px-2 py-1 text-[11px] font-semibold",
+                  "inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] border px-2 py-1 text-xs font-semibold",
                   conn.isOnline
                     ? "border-emerald/50 bg-emerald/10 text-emerald"
                     : "border-hairline bg-secondary/70 text-foreground",
@@ -670,7 +670,7 @@ export function ConfigModule() {
 
               <span
                 className={cn(
-                  "inline-flex min-h-[32px] items-center rounded-[4px] border px-2 py-1 text-[11px] font-semibold",
+                  "inline-flex min-h-[32px] items-center rounded-[4px] border px-2 py-1 text-xs font-semibold",
                   cfg.pending_ack
                     ? "border-amber/60 bg-amber/15 text-amber"
                     : "border-emerald/40 bg-emerald/10 text-emerald",
@@ -681,7 +681,7 @@ export function ConfigModule() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2 num text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2 num text-xs">
             <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
               <span>
                 V_bat: <strong className="text-foreground">{fmtV(t.v_bat)}V</strong>
@@ -706,7 +706,7 @@ export function ConfigModule() {
                 <button
                   type="button"
                   onClick={pollNow}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-background px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <RefreshCw size={13} strokeWidth={1.5} aria-hidden="true" />
                   <span>Segarkan Data ({lastSyncTime ?? "--"})</span>
@@ -715,14 +715,14 @@ export function ConfigModule() {
               <button
                 type="button"
                 onClick={() => setActiveModule("04")}
-                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 Diagnostik OBD (04)
               </button>
               <button
                 type="button"
                 onClick={() => setActiveModule("05")}
-                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 Presensi &amp; Debounce (05)
               </button>
@@ -748,12 +748,12 @@ export function ConfigModule() {
                 <button
                   type="button"
                   onClick={handleLoadSandboxExample}
-                  className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1 num text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1 num text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Isi Contoh Data
                 </button>
               ) : (
-                <span className="num text-[11px] font-semibold text-emerald">
+                <span className="num text-xs font-semibold text-emerald">
                   MySQL Two-Way Persist
                 </span>
               )
@@ -780,7 +780,7 @@ export function ConfigModule() {
               )}
 
               {isLiveApi && (
-                <div className="rounded-[4px] border border-hairline bg-background/50 p-2.5 num text-[11px] leading-relaxed text-muted-foreground">
+                <div className="rounded-[4px] border border-hairline bg-background/50 p-2.5 num text-xs leading-relaxed text-muted-foreground">
                   Pendaftaran menyimpan identitas node ke tabel `vehicles` dan profil kalibrasi ke
                   `node_configs` (`pending_ack=1`). Status koneksi awal node dicatat sebagai{" "}
                   <strong className="text-foreground">OFFLINE / Menunggu Paket Pertama</strong>{" "}
@@ -792,14 +792,14 @@ export function ConfigModule() {
               <div className="rounded-[4px] border border-hairline bg-background/50 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/80 pb-2">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-[11px] font-semibold text-background">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background">
                       1
                     </span>
                     <span className="text-xs font-semibold text-foreground">
                       Identitas Hardware Node ESP32 &amp; Revisi PCB
                     </span>
                   </div>
-                  <span className="num text-[11px] text-muted-foreground">
+                  <span className="num text-xs text-muted-foreground">
                     Default ADC: m={activePreset.slope.toFixed(7)}, c=
                     {activePreset.offset.toFixed(4)}V
                   </span>
@@ -809,7 +809,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="onboard-node-id"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Unit Node ID
                     </label>
@@ -827,7 +827,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="onboard-pcb-ver"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Versi Hardware PCB Divider
                     </label>
@@ -847,7 +847,7 @@ export function ConfigModule() {
               {/* Step 2: Vehicle Identity */}
               <div className="rounded-[4px] border border-hairline bg-background/50 p-3.5">
                 <div className="flex items-center gap-2 border-b border-hairline/80 pb-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-[11px] font-semibold text-background">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background">
                     2
                   </span>
                   <span className="text-xs font-semibold text-foreground">
@@ -859,7 +859,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="onboard-vin"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Nomor Rangka (VIN 17-Karakter)
                     </label>
@@ -878,7 +878,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="onboard-model"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Model Kendaraan
                     </label>
@@ -897,7 +897,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="onboard-trim"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Varian / Trim
                     </label>
@@ -916,7 +916,7 @@ export function ConfigModule() {
               {/* Step 3: Yard Placement & Initial NVS Profile */}
               <div className="rounded-[4px] border border-hairline bg-background/50 p-3.5">
                 <div className="flex items-center gap-2 border-b border-hairline/80 pb-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-[11px] font-semibold text-background">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background">
                     3
                   </span>
                   <span className="text-xs font-semibold text-foreground">
@@ -928,7 +928,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="onboard-bay"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Lokasi Parkir (Bay)
                     </label>
@@ -949,7 +949,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="onboard-color"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Warna Bodi
                     </label>
@@ -970,7 +970,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="onboard-critv"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Ambang Volt Kritis (V)
                     </label>
@@ -989,7 +989,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="onboard-sleepcfg"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Interval Deep Sleep
                     </label>
@@ -1030,7 +1030,7 @@ export function ConfigModule() {
             code="DIRECTORY"
             guideTarget="m06-onboard-dir"
             right={
-              <span className="num text-[11px] text-muted-foreground">
+              <span className="num text-xs text-muted-foreground">
                 {filteredUnits.length}/{units.length} Unit
               </span>
             }
@@ -1084,7 +1084,7 @@ export function ConfigModule() {
                   <button
                     type="button"
                     onClick={() => setNodeFilter("")}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     Reset Pencarian
                   </button>
@@ -1116,12 +1116,12 @@ export function ConfigModule() {
                                 {u.model} {u.trim}
                               </span>
                               {isUnitUnpaired && (
-                                <span className="num rounded-[4px] border border-amber/50 bg-amber/10 px-1.5 py-0.5 text-[11px] font-semibold text-amber">
+                                <span className="num rounded-[4px] border border-amber/50 bg-amber/10 px-1.5 py-0.5 text-xs font-semibold text-amber">
                                   Terlepas
                                 </span>
                               )}
                             </div>
-                            <div className="num mt-0.5 text-[11px] text-muted-foreground">
+                            <div className="num mt-0.5 text-xs text-muted-foreground">
                               ID: <strong className="text-foreground">{u.unit_id}</strong> | VIN:{" "}
                               {u.vin}
                             </div>
@@ -1130,7 +1130,7 @@ export function ConfigModule() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={cn(
-                                "num inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                                "num inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                                 uConn.isOnline
                                   ? "border-emerald/40 bg-emerald/10 text-emerald"
                                   : "border-hairline bg-secondary/50 text-muted-foreground",
@@ -1142,7 +1142,7 @@ export function ConfigModule() {
 
                             <span
                               className={cn(
-                                "num inline-flex items-center rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
+                                "num inline-flex items-center rounded-[4px] border px-1.5 py-0.5 text-xs font-semibold",
                                 uCfg?.pending_ack
                                   ? "border-amber/50 bg-amber/10 text-amber"
                                   : "border-hairline bg-secondary/40 text-muted-foreground",
@@ -1153,7 +1153,7 @@ export function ConfigModule() {
                           </div>
                         </div>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline/60 pt-2 num text-[11px] text-muted-foreground">
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline/60 pt-2 num text-xs text-muted-foreground">
                           <span>
                             Baterai:{" "}
                             <strong className="text-foreground">
@@ -1181,7 +1181,7 @@ export function ConfigModule() {
                             aria-pressed={isSelected}
                             onClick={() => selectUnit(u.unit_id)}
                             className={cn(
-                              "min-h-[44px] cursor-pointer rounded-[4px] border px-3 py-1.5 num text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                              "min-h-[44px] cursor-pointer rounded-[4px] border px-3 py-1.5 num text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                               isSelected
                                 ? "border-foreground bg-foreground/10 text-foreground"
                                 : "border-input bg-secondary/40 text-foreground hover:border-foreground/60",
@@ -1202,7 +1202,7 @@ export function ConfigModule() {
                                 setRepairColor(u.color);
                                 setDirectoryFeedback(null);
                               }}
-                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-amber/50 bg-amber/10 px-3 py-1.5 num text-[11px] font-semibold text-amber hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-amber/50 bg-amber/10 px-3 py-1.5 num text-xs font-semibold text-amber hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                             >
                               <Link2Off size={13} aria-hidden="true" />
                               <span>Lepas Node</span>
@@ -1221,7 +1221,7 @@ export function ConfigModule() {
                                   setRepairColor(u.color);
                                 }
                               }}
-                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-emerald/50 bg-emerald/10 px-3 py-1.5 num text-[11px] font-semibold text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-emerald/50 bg-emerald/10 px-3 py-1.5 num text-xs font-semibold text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                             >
                               <Link2 size={13} aria-hidden="true" />
                               <span>
@@ -1236,14 +1236,14 @@ export function ConfigModule() {
                             onSubmit={(e) => void handleConfirmRepair(e, u.unit_id)}
                             className="mt-3 space-y-2.5 rounded-[4px] border border-amber/40 bg-background/70 p-3 num text-xs"
                           >
-                            <div className="text-[11px] font-semibold text-amber">
+                            <div className="text-xs font-semibold text-amber">
                               Tautkan Ulang {u.unit_id} ke Kendaraan Baru
                             </div>
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                               <div>
                                 <label
                                   htmlFor={`repair-vin-${u.unit_id}`}
-                                  className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                                  className="label-hmi mb-1 block text-xs text-muted-foreground"
                                 >
                                   VIN Baru
                                 </label>
@@ -1261,7 +1261,7 @@ export function ConfigModule() {
                               <div>
                                 <label
                                   htmlFor={`repair-model-${u.unit_id}`}
-                                  className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                                  className="label-hmi mb-1 block text-xs text-muted-foreground"
                                 >
                                   Model Baru
                                 </label>
@@ -1279,7 +1279,7 @@ export function ConfigModule() {
                               <div>
                                 <label
                                   htmlFor={`repair-bay-${u.unit_id}`}
-                                  className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                                  className="label-hmi mb-1 block text-xs text-muted-foreground"
                                 >
                                   Bay Parkir
                                 </label>
@@ -1299,7 +1299,7 @@ export function ConfigModule() {
                               <div>
                                 <label
                                   htmlFor={`repair-color-${u.unit_id}`}
-                                  className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                                  className="label-hmi mb-1 block text-xs text-muted-foreground"
                                 >
                                   Warna
                                 </label>
@@ -1320,7 +1320,7 @@ export function ConfigModule() {
                             <div className="flex justify-end">
                               <button
                                 type="submit"
-                                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] bg-foreground px-4 py-1.5 text-[11px] font-semibold text-background hover:bg-foreground/90"
+                                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] bg-foreground px-4 py-1.5 text-xs font-semibold text-background hover:bg-foreground/90"
                               >
                                 <CheckCircle2 size={13} aria-hidden="true" />
                                 <span>Simpan Penautan Ulang</span>
@@ -1357,7 +1357,7 @@ export function ConfigModule() {
             code="NVS"
             guideTarget="m06-cal-nvs"
             right={
-              <span className="num text-[11px] text-muted-foreground">
+              <span className="num text-xs text-muted-foreground">
                 Target: {selected.unit_id} ({selected.bay})
               </span>
             }
@@ -1388,7 +1388,7 @@ export function ConfigModule() {
                   <span className="font-sans text-xs font-semibold text-foreground">
                     1. Parameter NVS Firmware (Dikirim via HTTP 200 ACK)
                   </span>
-                  <span className="rounded-[4px] border border-emerald/40 bg-emerald/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald">
+                  <span className="rounded-[4px] border border-emerald/40 bg-emerald/10 px-1.5 py-0.5 text-xs font-semibold text-emerald">
                     Terapkan di Siklus Wake
                   </span>
                 </div>
@@ -1397,7 +1397,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="cfg-crit-v"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Ambang Voltase Kritis (crit_v)
                     </label>
@@ -1413,9 +1413,9 @@ export function ConfigModule() {
                         }}
                         className="min-h-[44px] w-full rounded-[4px] border border-input bg-background px-2.5 py-1.5 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       />
-                      <span className="text-[11px] text-muted-foreground shrink-0">V</span>
+                      <span className="text-xs text-muted-foreground shrink-0">V</span>
                     </div>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Batas aman firmware: &gt; 5.0V dan &lt; 16.0V.
                     </p>
                   </div>
@@ -1423,7 +1423,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="cfg-sleep-cfg"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Interval Deep Sleep (sleep_cfg)
                     </label>
@@ -1452,18 +1452,18 @@ export function ConfigModule() {
                   <span className="font-sans text-xs font-semibold text-foreground">
                     2. Profil Evaluasi Server (`node_configs`)
                   </span>
-                  <span className="rounded-[4px] border border-hairline bg-secondary/60 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  <span className="rounded-[4px] border border-hairline bg-secondary/60 px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                     Disimpan di Backend
                   </span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   Nilai debounce server dan interval fast poll disimpan pada profil tabel
                   `node_configs` dan tidak dikirim di JSON Piggyback ACK firmware.
                 </p>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <span className="label-hmi mb-1 block text-[11px] text-muted-foreground">
+                    <span className="label-hmi mb-1 block text-xs text-muted-foreground">
                       Debounce Miss Keberadaan
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1492,7 +1492,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="cfg-fast-poll"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Interval Fast Poll (detik)
                     </label>
@@ -1516,7 +1516,7 @@ export function ConfigModule() {
               {!nvsValidation.valid && (
                 <div
                   role="alert"
-                  className="rounded-[4px] border border-crimson/50 bg-crimson/10 p-2.5 text-[11px] text-crimson space-y-1"
+                  className="rounded-[4px] border border-crimson/50 bg-crimson/10 p-2.5 text-xs text-crimson space-y-1"
                 >
                   {nvsValidation.errors.map((errMsg) => (
                     <div key={errMsg} className="flex items-start gap-1.5">
@@ -1539,12 +1539,12 @@ export function ConfigModule() {
               {/* Honest Wire Contract JSON Preview (Exact match with simpan_data.php) */}
               <div className="rounded-[4px] border border-hairline bg-background/40 p-3">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <span className="label-hmi text-[11px] text-muted-foreground">
+                  <span className="label-hmi text-xs text-muted-foreground">
                     Kontrak HTTP 200 JSON (simpan_data.php)
                   </span>
                   <span
                     className={cn(
-                      "rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
+                      "rounded-[4px] border px-1.5 py-0.5 text-xs font-semibold",
                       cfg.pending_ack
                         ? "border-amber/50 bg-amber/10 text-amber"
                         : "border-emerald/40 bg-emerald/10 text-emerald",
@@ -1555,7 +1555,7 @@ export function ConfigModule() {
                       : "Sinkron (pending_ack: false)"}
                   </span>
                 </div>
-                <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-foreground/90">
+                <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-foreground/90">
                   {JSON.stringify(wireAckPreview, null, 2)}
                 </pre>
               </div>
@@ -1568,7 +1568,7 @@ export function ConfigModule() {
             code="OLS"
             guideTarget="m06-cal-ols"
             right={
-              <span className="num text-[11px] text-muted-foreground">
+              <span className="num text-xs text-muted-foreground">
                 R² = {fit.rSquared.toFixed(4)}
               </span>
             }
@@ -1593,7 +1593,7 @@ export function ConfigModule() {
                 </div>
               )}
 
-              <div className="rounded-[4px] border border-hairline bg-background/50 p-3 text-[11px] leading-relaxed text-muted-foreground">
+              <div className="rounded-[4px] border border-hairline bg-background/50 p-3 text-xs leading-relaxed text-muted-foreground">
                 Uji 4 titik tegangan catu daya DC stabil (11.0V s.d. 14.4V) memakai Digital
                 Multimeter (DMM) terkalibrasi lalu catat milivolt mentah ESP32 Pin 34. Pembacaan
                 node saat ini:{" "}
@@ -1607,14 +1607,14 @@ export function ConfigModule() {
                 <button
                   type="button"
                   onClick={() => handleLoadCalPreset("1")}
-                  className="min-h-[44px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="min-h-[44px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   Muat Preset PCB v1.0 (0.069V)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleLoadCalPreset("2")}
-                  className="min-h-[44px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="min-h-[44px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   Muat Preset PCB v2.0 (0.160V)
                 </button>
@@ -1631,7 +1631,7 @@ export function ConfigModule() {
                       key={i}
                       className="rounded-[4px] border border-hairline bg-background/50 p-2.5 space-y-2"
                     >
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-foreground">Titik #{i + 1}</span>
                         <span className="text-muted-foreground">Error: {err} V</span>
                       </div>
@@ -1639,7 +1639,7 @@ export function ConfigModule() {
                         <div>
                           <label
                             htmlFor={`cal-m-dmm-${i}`}
-                            className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                            className="label-hmi mb-1 block text-xs text-muted-foreground"
                           >
                             Tegangan DMM (V)
                           </label>
@@ -1659,7 +1659,7 @@ export function ConfigModule() {
                         <div>
                           <label
                             htmlFor={`cal-m-mv-${i}`}
-                            className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                            className="label-hmi mb-1 block text-xs text-muted-foreground"
                           >
                             ADC Raw (mV)
                           </label>
@@ -1685,7 +1685,7 @@ export function ConfigModule() {
               <div className="hidden md:block overflow-x-auto rounded-[4px] border border-hairline/80">
                 <table className="w-full border-collapse text-left num text-xs">
                   <thead>
-                    <tr className="border-b border-hairline bg-secondary/50 text-[11px] text-muted-foreground">
+                    <tr className="border-b border-hairline bg-secondary/50 text-xs text-muted-foreground">
                       <th className="py-2 px-1.5 font-medium whitespace-nowrap">Titik</th>
                       <th className="py-2 px-1.5 font-medium whitespace-nowrap">
                         Tegangan DMM (V)
@@ -1735,7 +1735,7 @@ export function ConfigModule() {
                               className="min-h-[40px] w-[70px] xl:w-20 rounded-[4px] border border-input bg-background px-2 py-1 font-mono text-xs text-foreground"
                             />
                           </td>
-                          <td className="py-2 px-1.5 text-right font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                          <td className="py-2 px-1.5 text-right font-mono text-xs text-muted-foreground whitespace-nowrap">
                             {err} V
                           </td>
                         </tr>
@@ -1747,13 +1747,13 @@ export function ConfigModule() {
 
               <div className="grid grid-cols-2 gap-2 rounded-[4px] border border-hairline bg-background/40 p-3 text-center">
                 <div>
-                  <div className="label-hmi text-[11px]">Koefisien Slope (m)</div>
+                  <div className="label-hmi text-xs">Koefisien Slope (m)</div>
                   <div className="num mt-1 font-mono text-sm font-semibold text-emerald">
                     {fit.slope.toFixed(7)}
                   </div>
                 </div>
                 <div>
-                  <div className="label-hmi text-[11px]">Offset Koreksi (c)</div>
+                  <div className="label-hmi text-xs">Offset Koreksi (c)</div>
                   <div className="num mt-1 font-mono text-sm font-semibold text-emerald">
                     {fit.offset.toFixed(4)} V
                   </div>
@@ -1763,12 +1763,12 @@ export function ConfigModule() {
               {validCalCount >= 2 && (
                 <div className="rounded-[4px] border border-hairline bg-background/40 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="label-hmi text-[11px] text-foreground">
+                    <span className="label-hmi text-xs text-foreground">
                       Verifikasi Residual Titik Uji (SOP C.1)
                     </span>
                     <span
                       className={cn(
-                        "num rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                        "num rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                         residualAudit.sopPass
                           ? "border-emerald/40 bg-emerald/10 text-emerald"
                           : "border-amber/50 bg-amber/10 text-amber",
@@ -1783,7 +1783,7 @@ export function ConfigModule() {
                     {residualAudit.items.map((item) => (
                       <div
                         key={item.label}
-                        className="flex items-center justify-between rounded-[4px] border border-hairline/70 bg-card/60 px-2 py-1 text-[11px]"
+                        className="flex items-center justify-between rounded-[4px] border border-hairline/70 bg-card/60 px-2 py-1 text-xs"
                       >
                         <span className="text-muted-foreground">{item.label}</span>
                         <span
@@ -1809,7 +1809,7 @@ export function ConfigModule() {
               {!olsValidation.valid && (
                 <div
                   role="alert"
-                  className="rounded-[4px] border border-crimson/50 bg-crimson/10 p-2.5 text-[11px] text-crimson space-y-1"
+                  className="rounded-[4px] border border-crimson/50 bg-crimson/10 p-2.5 text-xs text-crimson space-y-1"
                 >
                   {olsValidation.errors.map((errMsg) => (
                     <div key={errMsg} className="flex items-start gap-1.5">
@@ -1842,7 +1842,7 @@ export function ConfigModule() {
             right={
               <span
                 className={cn(
-                  "num inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                  "num inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                   uiSource === "server"
                     ? "border-emerald/40 bg-emerald/10 text-emerald"
                     : "border-hairline bg-secondary/60 text-muted-foreground",
@@ -1894,14 +1894,14 @@ export function ConfigModule() {
                             {opt.label}
                           </span>
                           {isPrimary ? (
-                            <span className="rounded-[4px] border border-emerald/50 bg-emerald/15 px-2 py-0.5 text-[11px] font-semibold text-emerald">
+                            <span className="rounded-[4px] border border-emerald/50 bg-emerald/15 px-2 py-0.5 text-xs font-semibold text-emerald">
                               UI Utama Aktif
                             </span>
                           ) : (
-                            <span className="text-[11px] text-muted-foreground">{opt.route}</span>
+                            <span className="text-xs text-muted-foreground">{opt.route}</span>
                           )}
                         </div>
-                        <div className="text-[11px] text-muted-foreground">{opt.badgeText}</div>
+                        <div className="text-xs text-muted-foreground">{opt.badgeText}</div>
                         <p className="font-sans text-xs leading-relaxed text-muted-foreground">
                           {opt.description}
                         </p>
@@ -1972,7 +1972,7 @@ export function ConfigModule() {
                 })}
               </div>
 
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 Rute gerbang <strong className="text-foreground">/dashboard</strong> otomatis
                 mengikuti UI Utama. Tautan langsung{" "}
                 <strong className="text-foreground">/gcui/dashboard</strong> dan{" "}
@@ -2001,14 +2001,14 @@ export function ConfigModule() {
             right={
               TECHNICIAN_TICKETING_LOCKED ? (
                 <span
-                  className="num inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-secondary/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                  className="num inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-secondary/60 px-2 py-0.5 text-xs font-medium text-muted-foreground"
                   title={TICKETING_LOCK_REASON}
                 >
                   <Lock size={11} strokeWidth={1.5} aria-hidden="true" />
                   <span>Dikunci Sementara</span>
                 </span>
               ) : (
-                <span className="num text-[11px] text-muted-foreground">
+                <span className="num text-xs text-muted-foreground">
                   {activeTicketCount} Tiket Aktif
                 </span>
               )
@@ -2030,7 +2030,7 @@ export function ConfigModule() {
                     <div className="font-sans font-semibold text-foreground">
                       Fitur Tiket Teknisi Dikunci Sementara
                     </div>
-                    <div className="mt-0.5 text-[11px]">{TICKETING_LOCK_REASON}</div>
+                    <div className="mt-0.5 text-xs">{TICKETING_LOCK_REASON}</div>
                   </div>
                 </div>
               )}
@@ -2066,7 +2066,7 @@ export function ConfigModule() {
                   {selectedTicket && (
                     <span
                       className={cn(
-                        "rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                        "rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                         TICKET_STATUS_STYLE[selectedTicket.status],
                       )}
                     >
@@ -2079,7 +2079,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="ticket-assignee"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Nama Teknisi Bertugas
                     </label>
@@ -2097,7 +2097,7 @@ export function ConfigModule() {
                   <div>
                     <label
                       htmlFor="ticket-note"
-                      className="label-hmi mb-1 block text-[11px] text-muted-foreground"
+                      className="label-hmi mb-1 block text-xs text-muted-foreground"
                     >
                       Catatan Handover Shift
                     </label>
@@ -2121,7 +2121,7 @@ export function ConfigModule() {
                     title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
                     onClick={() => void handleTicketAction("OPEN")}
                     className={cn(
-                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
                       TECHNICIAN_TICKETING_LOCKED
                         ? "border-hairline bg-secondary/40 text-muted-foreground"
                         : "cursor-pointer border-crimson/50 bg-crimson/10 text-crimson hover:bg-crimson/20",
@@ -2135,7 +2135,7 @@ export function ConfigModule() {
                     title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
                     onClick={() => void handleTicketAction("IN_PROGRESS")}
                     className={cn(
-                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
                       TECHNICIAN_TICKETING_LOCKED
                         ? "border-hairline bg-secondary/40 text-muted-foreground"
                         : "cursor-pointer border-amber/50 bg-amber/10 text-amber hover:bg-amber/20",
@@ -2149,7 +2149,7 @@ export function ConfigModule() {
                     title={TECHNICIAN_TICKETING_LOCKED ? TICKETING_LOCK_REASON : undefined}
                     onClick={() => void handleTicketAction("RESOLVED")}
                     className={cn(
-                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                      "min-h-[44px] rounded-[4px] border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
                       TECHNICIAN_TICKETING_LOCKED
                         ? "border-hairline bg-secondary/40 text-muted-foreground"
                         : "cursor-pointer border-emerald/50 bg-emerald/10 text-emerald hover:bg-emerald/20",
@@ -2166,7 +2166,7 @@ export function ConfigModule() {
                   <div className="font-sans text-xs font-medium text-foreground">
                     Belum ada tiket pemeliharaan aktif untuk armada saat ini.
                   </div>
-                  <p className="text-[11px]">
+                  <p className="text-xs">
                     Gunakan panel di atas jika ingin membuka tiket tindak lanjut untuk unit{" "}
                     {selected.unit_id}.
                   </p>
@@ -2195,7 +2195,7 @@ export function ConfigModule() {
                                 {tk.unit_id}
                               </span>
                             </div>
-                            <div className="mt-0.5 text-[11px] text-muted-foreground">
+                            <div className="mt-0.5 text-xs text-muted-foreground">
                               Masalah:{" "}
                               <strong className="text-foreground">{tk.issue_summary}</strong>
                             </div>
@@ -2203,7 +2203,7 @@ export function ConfigModule() {
 
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                              "inline-flex items-center rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                               TICKET_STATUS_STYLE[tk.status],
                             )}
                           >
@@ -2211,7 +2211,7 @@ export function ConfigModule() {
                           </span>
                         </div>
 
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/60 pt-2 text-[11px] text-muted-foreground">
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/60 pt-2 text-xs text-muted-foreground">
                           <div>
                             <div>
                               Teknisi: <strong className="text-foreground">{tk.assigned_to}</strong>
@@ -2225,7 +2225,7 @@ export function ConfigModule() {
                           <button
                             type="button"
                             onClick={() => selectUnit(tk.unit_id)}
-                            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             Pilih Unit Ini
                           </button>
@@ -2244,7 +2244,7 @@ export function ConfigModule() {
             code="AUDIT"
             guideTarget="m06-audit-panel"
             right={
-              <div className="flex items-center gap-1.5 num text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-1.5 num text-xs text-muted-foreground">
                 <History size={12} aria-hidden="true" />
                 <span>{filteredAuditLogs.length} Entri</span>
               </div>
@@ -2280,7 +2280,7 @@ export function ConfigModule() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-1.5 num text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 num text-xs">
                   <div className="flex flex-wrap items-center gap-1">
                     {(
                       [
@@ -2334,7 +2334,7 @@ export function ConfigModule() {
                         setAuditSeverity("ALL");
                         setAuditSelectedUnitOnly(false);
                       }}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       Reset Filter Audit
                     </button>
@@ -2352,28 +2352,28 @@ export function ConfigModule() {
                           <span className="font-semibold text-foreground">{log.unit_id}</span>
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
+                              "inline-flex items-center rounded-[4px] border px-1.5 py-0.5 text-xs font-semibold",
                               SEVERITY_BADGE[log.severity],
                             )}
                           >
                             {SEVERITY_LABEL[log.severity]}
                           </span>
                         </div>
-                        <div className="text-[11px] font-medium text-foreground/90">
+                        <div className="text-xs font-medium text-foreground/90">
                           {formatEventTypeLabel(log.event_type)}
                         </div>
-                        <p className="text-[11px] leading-relaxed text-muted-foreground">
+                        <p className="text-xs leading-relaxed text-muted-foreground">
                           {log.message}
                         </p>
-                        <div className="text-[11px] text-dim">{log.created_at}</div>
+                        <div className="text-xs text-dim">{log.created_at}</div>
                       </div>
                     ))}
                   </div>
 
                   <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full border-collapse text-left num text-[11px]">
+                    <table className="w-full border-collapse text-left num text-xs">
                       <thead>
-                        <tr className="border-b border-hairline bg-secondary/40 text-[11px] text-muted-foreground">
+                        <tr className="border-b border-hairline bg-secondary/40 text-xs text-muted-foreground">
                           <th className="py-2 px-2.5 font-medium">Waktu</th>
                           <th className="py-2 px-2.5 font-medium">Unit &amp; Tipe</th>
                           <th className="py-2 px-2.5 font-medium">Keterangan Detail</th>
@@ -2390,7 +2390,7 @@ export function ConfigModule() {
                               <div className="font-semibold text-foreground whitespace-nowrap">
                                 {log.unit_id}
                               </div>
-                              <div className="text-[11px] text-muted-foreground whitespace-nowrap">
+                              <div className="text-xs text-muted-foreground whitespace-nowrap">
                                 {formatEventTypeLabel(log.event_type)}
                               </div>
                             </td>
@@ -2400,7 +2400,7 @@ export function ConfigModule() {
                             <td className="py-2 px-2.5 text-right align-top">
                               <span
                                 className={cn(
-                                  "inline-flex items-center rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
+                                  "inline-flex items-center rounded-[4px] border px-1.5 py-0.5 text-xs font-semibold",
                                   SEVERITY_BADGE[log.severity],
                                 )}
                               >

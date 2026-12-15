@@ -1,7 +1,10 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
-import { TelemetryProvider } from "@/context/TelemetryContext";
+import { TelemetryProvider, useTelemetry } from "@/context/TelemetryContext";
+import { UNITS, voltageHistory } from "@/data/mockTelemetry";
+import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
+import { GcuiOverviewPage } from "@/components/gcui/GcuiOverviewPage";
 import {
   buildSparklinePath,
   computeVoltageChartDomain,
@@ -12,6 +15,7 @@ import {
   formatGcuiRssi,
   formatGcuiStatusLabel,
   formatSyncRelativeLabel,
+  resolveUnitVoltageSeries,
 } from "@/components/gcui/gcui-formatters";
 import { GcuiShell } from "@/components/gcui/GcuiShell";
 import { GCUI_THEME_KEY } from "@/components/gcui/gcui-theme";
@@ -225,5 +229,113 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     expect(url).toBe(
       "https://www.oriontelemetry.tech/gcui/dashboard?view=monitoring&unit=MITSUBISHI-STOCK-01",
     );
+  });
+
+  it("never injects synthetic simulator curves in LIVE_API mode and renders shared decision tooltip", () => {
+    const unit = UNITS[0]!;
+    const simSpy = vi.fn(voltageHistory);
+
+    const liveRes = resolveUnitVoltageSeries(
+      { ...unit, last_seen: "2026-12-15 10:15:00" },
+      undefined,
+      "LIVE_API",
+      simSpy,
+    );
+    expect(simSpy).not.toHaveBeenCalled();
+    expect(liveRes.isSynthetic).toBe(false);
+    expect(liveRes.isSinglePointLive).toBe(true);
+    expect(liveRes.points).toHaveLength(1);
+    expect(liveRes.points[0]!.t).toBe("10:15:00");
+    expect(liveRes.points[0]!.v).toBe(unit.telemetry.v_bat);
+
+    const simRes = resolveUnitVoltageSeries(unit, undefined, "SIMULATOR", simSpy);
+    expect(simSpy).toHaveBeenCalledTimes(1);
+    expect(simRes.isSynthetic).toBe(true);
+    expect(simRes.isSinglePointLive).toBe(false);
+    expect(simRes.points.length).toBeGreaterThanOrEqual(2);
+
+    const { rerender } = render(
+      <TelemetryChartTooltip
+        active={true}
+        label="10:15"
+        critV={11.8}
+        altVerifyV={13.5}
+        variant="gcui"
+        payload={[{ name: "Tegangan Aki (V)", dataKey: "v", value: 12.6, stroke: "#1967d2" }]}
+      />,
+    );
+    expect(screen.getByText("Pukul 10:15")).toBeInTheDocument();
+    expect(screen.getByText("12.60 V")).toBeInTheDocument();
+    expect(screen.getByText("+0.80 V di atas ambang 11.80 V")).toBeInTheDocument();
+
+    rerender(
+      <TelemetryChartTooltip
+        active={true}
+        label="10:20"
+        critV={11.8}
+        altVerifyV={13.5}
+        variant="classic"
+        payload={[{ name: "Tegangan Aki (V)", dataKey: "v", value: 11.6, stroke: "#ff7e83" }]}
+      />,
+    );
+    expect(screen.getByText("11.60 V")).toBeInTheDocument();
+    expect(screen.getByText("-0.20 V di bawah ambang 11.80 V")).toBeInTheDocument();
+  });
+
+  it("renders keyboard-focusable Overview zone buttons and honest live single-sample notice", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: "OK",
+        units: [{ ...UNITS[0]!, last_seen: "2026-12-15 10:22:00" }],
+        configs: {},
+        history: {},
+        movement: [],
+        movement_pairs: [],
+        audit_logs: [],
+        tickets: [],
+      }),
+    }) as unknown as typeof fetch;
+
+    try {
+      function OverviewHarness() {
+        const { setDataSource } = useTelemetry();
+        return (
+          <>
+            <button type="button" onClick={() => setDataSource("LIVE_API")}>
+              Aktifkan Live
+            </button>
+            <GcuiOverviewPage
+              onNavigateView={() => {}}
+              onInspectUnit={() => {}}
+              onOpenRegister={() => {}}
+            />
+          </>
+        );
+      }
+
+      render(
+        <MotionConfig reducedMotion="always">
+          <LazyMotion features={domAnimation}>
+            <TelemetryProvider>
+              <OverviewHarness />
+            </TelemetryProvider>
+          </LazyMotion>
+        </MotionConfig>,
+      );
+
+      expect(
+        screen.getByRole("heading", { name: /Tren Tegangan Aki vs Ambang Kritis 11\.80 V/i }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Blok A/i })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Aktifkan Live" }));
+      expect(
+        await screen.findByText(/Baru 1 sampel asli tersimpan di MySQL/i, {}, { timeout: 5000 }),
+      ).toBeInTheDocument();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

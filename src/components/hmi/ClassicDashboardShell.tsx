@@ -22,7 +22,7 @@ const ConfigModule = lazy(loadConfigModule);
 function ModuleLoadingFallback() {
   return (
     <div role="status" aria-live="polite" className="flex flex-1 min-h-[320px] flex-col gap-3 p-1">
-      <span className="sr-only">Memuat tampilan dashboard...</span>
+      <span className="sr-only">Memuat modul dashboard</span>
       <div className="panel flex h-12 items-center justify-between gap-3 px-4">
         <div className="hmi-shimmer h-3.5 w-44 rounded-[4px]" />
         <div className="flex items-center gap-2">

@@ -460,7 +460,7 @@ export function CommandPaletteModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[4px] border border-input bg-background/60 px-2.5 text-[11px] font-semibold text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[4px] border border-input bg-background/60 px-2.5 text-xs font-semibold text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 ESC
               </button>
@@ -475,7 +475,7 @@ export function CommandPaletteModal({
                 <>
                   {unitResults.length > 0 && (
                     <div>
-                      <div className="label-hmi mb-1.5 px-2 text-[11px] text-muted-foreground">
+                      <div className="label-hmi mb-1.5 px-2 text-xs text-muted-foreground">
                         Direktori Armada Stock Yard ({unitResults.length} Cocok)
                       </div>
                       <div className="space-y-1">
@@ -501,14 +501,14 @@ export function CommandPaletteModal({
                                   <Led tone={item.tone ?? "emerald"} />
                                   <span className="truncate">{item.title}</span>
                                 </div>
-                                <div className="num mt-0.5 text-[11px] text-muted-foreground truncate">
+                                <div className="num mt-0.5 text-xs text-muted-foreground truncate">
                                   {item.subtitle}
                                 </div>
                               </div>
                               {item.badge && (
                                 <span
                                   className={cn(
-                                    "relative num shrink-0 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                                    "relative num shrink-0 rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                                     item.tone === "crimson"
                                       ? "border-crimson/50 bg-crimson/15 text-crimson"
                                       : item.tone === "amber"
@@ -528,7 +528,7 @@ export function CommandPaletteModal({
 
                   {actionResults.length > 0 && (
                     <div>
-                      <div className="label-hmi mb-1.5 px-2 text-[11px] text-muted-foreground">
+                      <div className="label-hmi mb-1.5 px-2 text-xs text-muted-foreground">
                         Aksi Cepat Ruang Kontrol ({actionResults.length})
                       </div>
                       <div className="space-y-1">
@@ -619,13 +619,13 @@ export function CommandPaletteModal({
                                   <div className="num text-xs font-semibold text-foreground truncate">
                                     {item.title}
                                   </div>
-                                  <div className="num text-[11px] text-muted-foreground truncate">
+                                  <div className="num text-xs text-muted-foreground truncate">
                                     {item.subtitle}
                                   </div>
                                 </div>
                               </div>
                               {item.badge && (
-                                <span className="relative num shrink-0 rounded-[4px] border border-hairline bg-secondary px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                                <span className="relative num shrink-0 rounded-[4px] border border-hairline bg-secondary px-2 py-0.5 text-xs font-semibold text-foreground">
                                   {item.badge}
                                 </span>
                               )}
@@ -639,7 +639,7 @@ export function CommandPaletteModal({
               )}
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-hairline bg-background/70 px-3.5 py-2 num text-[11px] text-muted-foreground">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-hairline bg-background/70 px-3.5 py-2 num text-xs text-muted-foreground">
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1">
                   <Command size={12} className="text-muted-foreground" aria-hidden="true" />

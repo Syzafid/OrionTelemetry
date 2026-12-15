@@ -323,7 +323,11 @@ describe("Primary Dashboard UI Selector & Hybrid Sync", () => {
 
     const rootEl = document.querySelector("[data-landing-ui]");
     expect(rootEl).toHaveAttribute("data-landing-ui", "gcui");
-    expect(screen.getByText(/Mirage Exceed CVT/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Mirage Exceed CVT/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/\+0\.80 V di atas 11\.80 V/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/^UI Utama Aktif: Google Cloud Console UI$/i),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/Pajero Sport Dakar 4x4/i)).not.toBeInTheDocument();
 
     // Switch to Classic HMI directly on Landing Page and verify live UI adaptation

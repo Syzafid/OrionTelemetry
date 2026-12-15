@@ -20,12 +20,14 @@ import {
   getVehicleElectricalProfile,
   type TopologyNodeId,
 } from "@/lib/vehicle-topology";
+import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
 import {
   computeVoltageChartDomain,
   filterSeriesByTimeRange,
   formatGcuiPredictionStatus,
   formatGcuiRssi,
   GCUI_TIME_RANGE_OPTIONS,
+  resolveUnitVoltageSeries,
   type GcuiTimeRange,
 } from "./gcui-formatters";
 import type { GcuiViewId } from "./gcui-types";
@@ -71,11 +73,12 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
   const profile = getVehicleElectricalProfile(selected.model);
   const rssiInfo = formatGcuiRssi(t.rssi, conn.isOnline);
 
-  const rawSeries = useMemo(() => {
-    const h = history[selected.unit_id];
-    if (h && h.length >= 2) return h;
-    return voltageHistory(t.v_bat, t.engine_on);
-  }, [history, selected.unit_id, t.v_bat, t.engine_on]);
+  const resolvedSeries = useMemo(
+    () => resolveUnitVoltageSeries(selected, history[selected.unit_id], dataSource, voltageHistory),
+    [selected, history, dataSource],
+  );
+
+  const rawSeries = resolvedSeries.points;
 
   const series = useMemo(() => {
     const filtered = filterSeriesByTimeRange(rawSeries, timeRange);
@@ -395,13 +398,13 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                       />
                     )}
                     <Tooltip
-                      contentStyle={{
-                        backgroundColor: "var(--gc-surface)",
-                        borderColor: "var(--gc-border)",
-                        borderRadius: "6px",
-                        fontSize: "12px",
-                        color: "var(--gc-ink)",
-                      }}
+                      content={
+                        <TelemetryChartTooltip
+                          variant="gcui"
+                          critV={critV}
+                          altVerifyV={ALT_VERIFY_V}
+                        />
+                      }
                     />
                     <ReferenceLine
                       yAxisId="volt"
@@ -436,6 +439,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                       strokeWidth={2}
                       fill="var(--gc-primary)"
                       fillOpacity={0.12}
+                      dot={series.length <= 2 ? { r: 4, fill: "var(--gc-primary)" } : false}
                       isAnimationActive={false}
                     />
                     {showTempOverlay && (
@@ -446,13 +450,19 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                         name="Suhu RTC (°C)"
                         stroke="var(--gc-warning)"
                         strokeWidth={2}
-                        dot={false}
+                        dot={series.length <= 2 ? { r: 3, fill: "var(--gc-warning)" } : false}
                         isAnimationActive={false}
                       />
                     )}
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
+              {resolvedSeries.isSinglePointLive && (
+                <p className="mt-2 text-xs text-[var(--gc-ink-muted)]">
+                  Baru {series.length} sampel asli tersimpan di MySQL untuk unit ini; menunggu
+                  siklus kirim ESP32 berikutnya.
+                </p>
+              )}
             </GcuiCard>
           </>
         )}

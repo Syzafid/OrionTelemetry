@@ -5,7 +5,10 @@ export {
   formatPredictionStatusId as formatGcuiPredictionStatus,
   formatRssiSafe as formatGcuiRssi,
   formatUnitStatusLabel as formatGcuiStatusLabel,
+  resolveUnitVoltageSeries,
   type DtcDescriptor,
+  type ResolvedVoltagePoint,
+  type ResolvedVoltageSeries,
   type SparklineGeometry,
 } from "@/lib/telemetry-formatters";
 

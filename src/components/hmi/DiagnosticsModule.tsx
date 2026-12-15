@@ -40,6 +40,7 @@ import {
 import { formatDurationCompact, getVehicleElectricalProfile } from "@/lib/vehicle-topology";
 import { describeDtcCode } from "@/lib/telemetry-formatters";
 import { useChartIntroOnly } from "./motion-bits";
+import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
 import { Led, Panel } from "./primitives";
 import { UnitQuickSelector } from "./UnitQuickSelector";
 import { cn } from "@/lib/utils";
@@ -167,7 +168,7 @@ function Gauge({
       </svg>
       <div className="-mt-1 text-center sm:-mt-2">
         <div className="label-hmi text-foreground">{label}</div>
-        <div className="num text-[11px] text-muted-foreground">{pid}</div>
+        <div className="num text-xs text-muted-foreground">{pid}</div>
       </div>
     </div>
   );
@@ -446,7 +447,7 @@ export function DiagnosticsModule() {
           <button
             type="button"
             onClick={pollNow}
-            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-amber/70 bg-amber/15 px-3 py-1 text-[11px] font-semibold text-foreground hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-amber/70 bg-amber/15 px-3 py-1 text-xs font-semibold text-foreground hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Muat Ulang API
           </button>
@@ -475,7 +476,7 @@ export function DiagnosticsModule() {
                 onChange={(e) => setNodeFilter(e.target.value)}
                 placeholder="Cari Bay / Model / DTC..."
                 aria-label="Cari unit diagnostik OBD-II"
-                className="min-h-[44px] w-full rounded-[4px] border border-input bg-background pl-8 pr-11 py-1.5 num text-[11px] text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-[44px] w-full rounded-[4px] border border-input bg-background pl-8 pr-11 py-1.5 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               {nodeFilter && (
                 <button
@@ -526,7 +527,7 @@ export function DiagnosticsModule() {
                 <button
                   type="button"
                   onClick={() => setNodeFilter("")}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Reset Filter
                 </button>
@@ -539,7 +540,7 @@ export function DiagnosticsModule() {
               type="button"
               onClick={pollNow}
               title="Sinkronisasi data terbaru dari server sekarang"
-              className="num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-background px-3 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="num inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-background px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <RefreshCw size={13} strokeWidth={1.5} aria-hidden="true" />
               <span>Segarkan Data ({lastSyncTime ?? "--"})</span>
@@ -550,7 +551,7 @@ export function DiagnosticsModule() {
         {/* Unit Specification & Action Shortcuts Row */}
         <div
           data-guide-target="m04-sim-controls"
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/60 pt-2 num text-[11px]"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/60 pt-2 num text-xs"
         >
           <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
             <span className="font-semibold text-foreground">
@@ -565,7 +566,7 @@ export function DiagnosticsModule() {
             </span>
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                 conn.isOnline
                   ? "border-emerald/50 bg-emerald/15 text-emerald"
                   : "border-hairline bg-secondary/80 text-foreground",
@@ -598,18 +599,18 @@ export function DiagnosticsModule() {
           <div className="flex flex-wrap items-center gap-1.5">
             {!isLiveApi && (
               <div className="flex flex-wrap items-center gap-1.5 border-r border-hairline/70 pr-2 mr-0.5">
-                <span className="text-[11px] text-muted-foreground">Mode Simulasi:</span>
+                <span className="text-xs text-muted-foreground">Mode Simulasi:</span>
                 <button
                   type="button"
                   onClick={() => simulate(sleeping ? "WARMUP" : "STANDBY")}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/40 px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/40 px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {sleeping ? "Simulasikan Mesin ON" : "Matikan Mesin (OFF)"}
                 </button>
                 <button
                   type="button"
                   onClick={() => injectDtc(selected.unit_id, "P0133")}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-crimson/50 bg-crimson/10 px-2.5 py-1 text-[11px] font-semibold text-crimson hover:bg-crimson/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-crimson/50 bg-crimson/10 px-2.5 py-1 text-xs font-semibold text-crimson hover:bg-crimson/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Simulasi DTC P0133
                 </button>
@@ -617,7 +618,7 @@ export function DiagnosticsModule() {
                   <button
                     type="button"
                     onClick={() => injectDtc(selected.unit_id, null)}
-                    className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-emerald/50 bg-emerald/10 px-2.5 py-1 text-[11px] font-semibold text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-emerald/50 bg-emerald/10 px-2.5 py-1 text-xs font-semibold text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Pulihkan Nominal
                   </button>
@@ -629,7 +630,7 @@ export function DiagnosticsModule() {
               <button
                 type="button"
                 onClick={() => setActiveModule("02")}
-                className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[4px] border border-crimson/60 bg-crimson/15 px-2.5 py-1 text-[11px] font-semibold text-crimson hover:bg-crimson/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[4px] border border-crimson/60 bg-crimson/15 px-2.5 py-1 text-xs font-semibold text-crimson hover:bg-crimson/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Wrench size={12} strokeWidth={1.5} aria-hidden="true" />
                 <span>
@@ -641,7 +642,7 @@ export function DiagnosticsModule() {
               <button
                 type="button"
                 onClick={() => setActiveModule("03")}
-                className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[4px] border border-amber/60 bg-amber/15 px-2.5 py-1 text-[11px] font-semibold text-amber hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1 rounded-[4px] border border-amber/60 bg-amber/15 px-2.5 py-1 text-xs font-semibold text-amber hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span>Antrean Pemanasan (03)</span>
               </button>
@@ -649,7 +650,7 @@ export function DiagnosticsModule() {
             <button
               type="button"
               onClick={() => setActiveModule("06")}
-              className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>Kalibrasi &amp; Config (06)</span>
             </button>
@@ -730,7 +731,7 @@ export function DiagnosticsModule() {
           })}
         </div>
 
-        <div className="flex items-center gap-3 num text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-3 num text-xs text-muted-foreground">
           <span className="hidden sm:inline">Status Aliran ECU:</span>
           <span
             className={cn(
@@ -788,7 +789,7 @@ export function DiagnosticsModule() {
               title="Tren RPM & Suhu Coolant (Riwayat Nyata)"
               code={isLiveApi ? "LIVE" : "HIST"}
               right={
-                <div className="flex items-center gap-3 num text-[11px] text-muted-foreground">
+                <div className="flex items-center gap-3 num text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1">
                     <span className="inline-block h-2 w-2 bg-emerald" aria-hidden="true" />
                     RPM
@@ -812,7 +813,7 @@ export function DiagnosticsModule() {
                   <div className="num text-xs font-semibold text-foreground">
                     Mesin Standby (0 RPM) pada {trendSeries.points.length} Rekaman Terakhir
                   </div>
-                  <p className="mt-1 max-w-sm num text-[11px] leading-relaxed text-muted-foreground">
+                  <p className="mt-1 max-w-sm num text-xs leading-relaxed text-muted-foreground">
                     {isLiveApi
                       ? "Grafik hanya memetakan aktivitas RPM dan suhu coolant aktual dari MySQL. Saat kontak ON, kurva akan tergambar otomatis."
                       : "Pada mode Simulasi, klik Simulasikan Mesin ON di bilah atas atau jadwalkan pemanasan untuk melihat grafik aktif."}
@@ -820,7 +821,7 @@ export function DiagnosticsModule() {
                   <button
                     type="button"
                     onClick={() => setActiveModule("03")}
-                    className="mt-3 min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1 num text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="mt-3 min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1 num text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Menuju Antrean Pemanasan (03)
                   </button>
@@ -861,17 +862,7 @@ export function DiagnosticsModule() {
                         axisLine={false}
                         tickLine={false}
                       />
-                      <Tooltip
-                        contentStyle={{
-                          background: "var(--card)",
-                          color: "var(--foreground)",
-                          border: "1px solid var(--border)",
-                          borderRadius: 4,
-                          fontFamily: "JetBrains Mono",
-                          fontSize: 11,
-                        }}
-                        labelStyle={{ color: "var(--muted-foreground)" }}
-                      />
+                      <Tooltip content={<TelemetryChartTooltip variant="classic" />} />
                       <Line
                         yAxisId="r"
                         type="monotone"
@@ -907,7 +898,7 @@ export function DiagnosticsModule() {
             right={
               <span
                 className={cn(
-                  "num text-[11px] font-semibold",
+                  "num text-xs font-semibold",
                   sleeping ? "text-muted-foreground" : "text-emerald",
                 )}
               >
@@ -926,7 +917,7 @@ export function DiagnosticsModule() {
                     <span className="label-hmi text-xs text-foreground font-semibold">
                       {m.label}
                     </span>
-                    <span className="num shrink-0 rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                    <span className="num shrink-0 rounded-[4px] bg-secondary px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                       PID {m.pid}
                     </span>
                   </div>
@@ -952,7 +943,7 @@ export function DiagnosticsModule() {
                         />
                       </div>
                     )}
-                    <div className="mt-2 num text-[11px] text-muted-foreground">{m.refHint}</div>
+                    <div className="mt-2 num text-xs text-muted-foreground">{m.refHint}</div>
                   </div>
                 </div>
               ))}
@@ -974,7 +965,7 @@ export function DiagnosticsModule() {
             title="Monitor Kode Kerusakan DTC (Mode 03 Read-Only)"
             code="03/07"
             right={
-              <span className="num inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-secondary/50 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+              <span className="num inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-secondary/50 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                 <Lock size={10} strokeWidth={1.5} aria-hidden="true" />
                 Read-Only ECU
               </span>
@@ -1037,7 +1028,7 @@ export function DiagnosticsModule() {
                     <div className="label-hmi text-xs text-muted-foreground">{dtc.system}</div>
                     <p className="num text-xs leading-relaxed text-foreground/90">{dtc.detail}</p>
                     <div className="rounded-[4px] border border-hairline/70 bg-background/50 p-3">
-                      <div className="label-hmi text-[11px] text-foreground mb-1.5">
+                      <div className="label-hmi text-xs text-foreground mb-1.5">
                         Langkah Inspeksi SOP Teknisi
                       </div>
                       <ol className="list-decimal pl-4 space-y-1 num text-xs text-muted-foreground">
@@ -1046,7 +1037,7 @@ export function DiagnosticsModule() {
                         ))}
                       </ol>
                     </div>
-                    <div className="num text-[11px] text-muted-foreground pt-0.5">
+                    <div className="num text-xs text-muted-foreground pt-0.5">
                       Frame Respons Mode 03: <strong className="text-foreground">{t.dtc}</strong>{" "}
                       (CAN Arbitration ID: 0x7E8)
                     </div>
@@ -1083,7 +1074,7 @@ export function DiagnosticsModule() {
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Mode 07: Pending Diagnostic Trouble Codes
                   </span>
-                  <span className="num rounded-[4px] border border-hairline bg-secondary/70 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  <span className="num rounded-[4px] border border-hairline bg-secondary/70 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                     Belum Dipoling (FW v1.6.0)
                   </span>
                 </div>
@@ -1134,7 +1125,7 @@ export function DiagnosticsModule() {
                     <div className="label-hmi text-xs text-foreground font-semibold">
                       Level Tangki Bahan Bakar ({selected.model})
                     </div>
-                    <div className="num text-[11px] text-muted-foreground mt-0.5">
+                    <div className="num text-xs text-muted-foreground mt-0.5">
                       Mode 01, PID 012F · Kapasitas OEM {profile.fuelTankLiters}L (
                       {profile.fuelType})
                     </div>
@@ -1197,11 +1188,11 @@ export function DiagnosticsModule() {
                       <span className="label-hmi text-xs text-foreground font-semibold">
                         Konsumsi BBM (Rate)
                       </span>
-                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                         PID 015E
                       </span>
                     </div>
-                    <div className="num text-[11px] text-muted-foreground mt-0.5">
+                    <div className="num text-xs text-muted-foreground mt-0.5">
                       Laju Aliran Bahan Bakar
                     </div>
                   </div>
@@ -1217,7 +1208,7 @@ export function DiagnosticsModule() {
                         <span className="ml-1 text-sm font-normal text-muted-foreground">L/h</span>
                       )}
                     </div>
-                    <div className="mt-1.5 num text-[11px] text-muted-foreground">
+                    <div className="mt-1.5 num text-xs text-muted-foreground">
                       Normal idle stasioner: 0.7 - 1.5 L/h
                     </div>
                   </div>
@@ -1229,11 +1220,11 @@ export function DiagnosticsModule() {
                       <span className="label-hmi text-xs text-foreground font-semibold">
                         Sensor O2 (Bank 1)
                       </span>
-                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                         PID 0114
                       </span>
                     </div>
-                    <div className="num text-[11px] text-muted-foreground mt-0.5">
+                    <div className="num text-xs text-muted-foreground mt-0.5">
                       Tegangan Lambda Upstream
                     </div>
                   </div>
@@ -1249,7 +1240,7 @@ export function DiagnosticsModule() {
                         <span className="ml-1 text-sm font-normal text-muted-foreground">V</span>
                       )}
                     </div>
-                    <div className="mt-1.5 num text-[11px] text-muted-foreground">
+                    <div className="mt-1.5 num text-xs text-muted-foreground">
                       Rentang switching normal: 0.10 - 0.90 V
                     </div>
                   </div>
@@ -1261,11 +1252,11 @@ export function DiagnosticsModule() {
                       <span className="label-hmi text-xs text-foreground font-semibold">
                         Short-Term Fuel Trim
                       </span>
-                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                         PID 0106
                       </span>
                     </div>
-                    <div className="num text-[11px] text-muted-foreground mt-0.5">
+                    <div className="num text-xs text-muted-foreground mt-0.5">
                       Koreksi Injeksi Closed-Loop
                     </div>
                   </div>
@@ -1285,7 +1276,7 @@ export function DiagnosticsModule() {
                         <span className="ml-1 text-sm font-normal text-muted-foreground">%</span>
                       )}
                     </div>
-                    <div className="mt-1.5 num text-[11px] text-muted-foreground">
+                    <div className="mt-1.5 num text-xs text-muted-foreground">
                       Toleransi normal: -10.0% s/d +10.0%
                     </div>
                   </div>
@@ -1297,11 +1288,11 @@ export function DiagnosticsModule() {
                       <span className="label-hmi text-xs text-foreground font-semibold">
                         Status Campuran BBM
                       </span>
-                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                         O2 + STFT
                       </span>
                     </div>
-                    <div className="num text-[11px] text-muted-foreground mt-0.5">
+                    <div className="num text-xs text-muted-foreground mt-0.5">
                       Evaluasi Rasio Udara-BBM
                     </div>
                   </div>
@@ -1318,7 +1309,7 @@ export function DiagnosticsModule() {
                     >
                       {mixtureStatus}
                     </div>
-                    <div className="mt-1.5 num text-[11px] text-muted-foreground">{mixtureSub}</div>
+                    <div className="mt-1.5 num text-xs text-muted-foreground">{mixtureSub}</div>
                   </div>
                 </div>
               </div>
@@ -1343,11 +1334,11 @@ export function DiagnosticsModule() {
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Voltase Modul ECU
                   </span>
-                  <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                     PID 0142
                   </span>
                 </div>
-                <div className="num text-[11px] text-muted-foreground mt-0.5">
+                <div className="num text-xs text-muted-foreground mt-0.5">
                   Pasokan Internal Chip ECU
                 </div>
               </div>
@@ -1372,11 +1363,11 @@ export function DiagnosticsModule() {
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Jarak Sejak Reset DTC
                   </span>
-                  <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                     PID 0131
                   </span>
                 </div>
-                <div className="num text-[11px] text-muted-foreground mt-0.5">
+                <div className="num text-xs text-muted-foreground mt-0.5">
                   {sleeping ? "Bus CAN Nonaktif Saat Standby" : "Jarak Setelah Memori DTC Bersih"}
                 </div>
               </div>
@@ -1404,13 +1395,13 @@ export function DiagnosticsModule() {
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Tegangan Pin 16 Baterai
                   </span>
-                  <span className="num text-[11px] text-muted-foreground">
+                  <span className="num text-xs text-muted-foreground">
                     {ecuVoltageDelta !== null
                       ? `Drop ${ecuVoltageDelta.toFixed(2)}V`
                       : `${t.adc_raw_mv}mV · Batas ${critV.toFixed(2)}V`}
                   </span>
                 </div>
-                <div className="num text-[11px] text-muted-foreground mt-0.5">
+                <div className="num text-xs text-muted-foreground mt-0.5">
                   Terminal J1962 Aki 12V
                 </div>
               </div>
@@ -1434,11 +1425,11 @@ export function DiagnosticsModule() {
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Kompensasi Suhu 25°C
                   </span>
-                  <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                     RTC DS3231
                   </span>
                 </div>
-                <div className="num text-[11px] text-muted-foreground mt-0.5">
+                <div className="num text-xs text-muted-foreground mt-0.5">
                   Faktor {thermalPred.thermalFactor.toFixed(2)}x @ {t.rtc_temp_c.toFixed(1)}°C
                 </div>
               </div>
@@ -1458,7 +1449,7 @@ export function DiagnosticsModule() {
             title="Matriks Pinout Hardware OBD-II & Jalur Sinyal J1962 (SOP D.1)"
             code="WIRING"
             right={
-              <div className="flex items-center gap-2 num text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-2 num text-xs text-muted-foreground">
                 <span
                   className={cn(
                     "font-semibold",
@@ -1487,7 +1478,7 @@ export function DiagnosticsModule() {
                     <span className="font-medium text-foreground">{w.wire}</span>
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                        "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                         w.liveStatus === "FAULT"
                           ? "border-crimson/50 bg-crimson/10 text-crimson"
                           : w.liveStatus === "WARN"
@@ -1507,9 +1498,9 @@ export function DiagnosticsModule() {
                       {w.statusLabel}
                     </span>
                   </div>
-                  <div className="text-[11px] text-muted-foreground">{w.path}</div>
+                  <div className="text-xs text-muted-foreground">{w.path}</div>
                   <div className="flex items-center justify-between gap-2 border-t border-hairline/50 pt-1.5">
-                    <span className="text-[11px] text-muted-foreground">{w.signal}</span>
+                    <span className="text-xs text-muted-foreground">{w.signal}</span>
                     <span className="font-semibold text-foreground">{w.liveReading}</span>
                   </div>
                 </div>
@@ -1519,7 +1510,7 @@ export function DiagnosticsModule() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full border-collapse text-left num text-xs">
                 <thead>
-                  <tr className="border-b border-hairline bg-secondary/50 text-[11px] text-muted-foreground">
+                  <tr className="border-b border-hairline bg-secondary/50 text-xs text-muted-foreground">
                     <th className="py-2.5 px-3 font-medium">Jalur Kabel</th>
                     <th className="py-2.5 px-3 font-medium">Pinout &amp; Rangkaian</th>
                     <th className="py-2.5 px-3 font-medium">Fungsi Sinyal</th>
@@ -1550,7 +1541,7 @@ export function DiagnosticsModule() {
                         <td className="py-3 px-3">
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-foreground">{w.liveReading}</span>
-                            <span className="rounded-[4px] border border-hairline bg-secondary/50 px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                            <span className="rounded-[4px] border border-hairline bg-secondary/50 px-1.5 py-0.5 text-xs text-muted-foreground">
                               {w.sourceKind === "SENSOR" ? "Sensor" : "Referensi"}
                             </span>
                           </div>
@@ -1558,7 +1549,7 @@ export function DiagnosticsModule() {
                         <td className="py-3 px-3 text-right whitespace-nowrap">
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                              "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                               badgeTone === "emerald"
                                 ? "border-emerald/50 bg-emerald/10 text-emerald"
                                 : badgeTone === "crimson"

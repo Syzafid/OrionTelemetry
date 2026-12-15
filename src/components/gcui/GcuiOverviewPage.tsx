@@ -3,13 +3,10 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
-  BatteryWarning,
   FileSpreadsheet,
   Flame,
-  Gauge,
   Plus,
   Printer,
-  Radio,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -24,17 +21,20 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { useTelemetry } from "@/context/TelemetryContext";
-import { getUnitConnectionState, voltageHistory } from "@/data/mockTelemetry";
+import { ALT_VERIFY_V, getUnitConnectionState, voltageHistory } from "@/data/mockTelemetry";
 import { buildExportFilename, resolveExportTimeWindow } from "@/lib/battery-analytics";
 import { buildFormattedExcelPrettier } from "@/lib/excel-export";
 import { classifyUnitHealthCategory, computeFleetStatusCounts } from "@/lib/fleet-filter";
 import { computeZoneCounts } from "@/lib/pagination";
+import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
 import {
   computeVoltageChartDomain,
   filterSeriesByTimeRange,
   formatGcuiStatusLabel,
   GCUI_TIME_RANGE_OPTIONS,
+  resolveUnitVoltageSeries,
   type GcuiTimeRange,
+  type ResolvedVoltageSeries,
 } from "./gcui-formatters";
 import type { GcuiViewId } from "./gcui-types";
 import {
@@ -129,19 +129,21 @@ export function GcuiOverviewPage({
     });
   }, [units, configs, dataSource]);
 
-  const rawChartSeries = useMemo(() => {
-    if (!effectiveChartUnit) return [];
-    const h = history[effectiveChartUnit.unit_id];
-    if (h && h.length >= 2) return h;
-    return voltageHistory(
-      effectiveChartUnit.telemetry.v_bat,
-      effectiveChartUnit.telemetry.engine_on,
+  const resolvedChartSeries = useMemo<ResolvedVoltageSeries>(() => {
+    if (!effectiveChartUnit) {
+      return { points: [], isSynthetic: false, isSinglePointLive: false };
+    }
+    return resolveUnitVoltageSeries(
+      effectiveChartUnit,
+      history[effectiveChartUnit.unit_id],
+      dataSource,
+      voltageHistory,
     );
-  }, [effectiveChartUnit, history]);
+  }, [effectiveChartUnit, history, dataSource]);
 
   const chartSeries = useMemo(
-    () => filterSeriesByTimeRange(rawChartSeries, timeRange),
-    [rawChartSeries, timeRange],
+    () => filterSeriesByTimeRange(resolvedChartSeries.points, timeRange),
+    [resolvedChartSeries.points, timeRange],
   );
 
   const chartStats = useMemo(() => {
@@ -245,20 +247,19 @@ export function GcuiOverviewPage({
             unit={`/ ${units.length} online`}
             deltaText={`${statusCounts.HEALTHY} unit sehat di gudang`}
             tone={onlineCount > 0 ? "success" : "neutral"}
-            icon={<Radio className="h-4 w-4" aria-hidden="true" />}
             onClick={() => onNavigateView("fleet")}
           />
           <GcuiKpiCard
             label="Peringatan Kritis Aki"
             value={statusCounts.CRITICAL}
             unit="unit"
+            emphasis={statusCounts.CRITICAL > 0 ? "primary" : "default"}
             deltaText={
               statusCounts.CRITICAL > 0
                 ? "Di bawah ambang kritis atau DTC aktif"
                 : "Tidak ada unit berstatus kritis"
             }
             tone={statusCounts.CRITICAL > 0 ? "danger" : "success"}
-            icon={<BatteryWarning className="h-4 w-4" aria-hidden="true" />}
             onClick={() => onNavigateView("fleet")}
           />
           <GcuiKpiCard
@@ -267,7 +268,6 @@ export function GcuiOverviewPage({
             unit="unit"
             deltaText={`${statusCounts.WARNING} unit peringatan dini (< 12.30 V)`}
             tone={statusCounts.WARNING > 0 || statusCounts.CRITICAL > 0 ? "warning" : "success"}
-            icon={<Flame className="h-4 w-4" aria-hidden="true" />}
             onClick={() => onNavigateView("warmup")}
           />
           <GcuiKpiCard
@@ -276,7 +276,6 @@ export function GcuiOverviewPage({
             unit="V"
             deltaText="Ambang standar siaga minimal 11.80 V"
             tone={avgVoltage < 11.8 ? "danger" : avgVoltage < 12.3 ? "warning" : "info"}
-            icon={<Gauge className="h-4 w-4" aria-hidden="true" />}
             onClick={() => onNavigateView("monitoring")}
           />
         </section>
@@ -284,7 +283,7 @@ export function GcuiOverviewPage({
         {/* Primary 2-column Cloud Monitoring + Active Alerts */}
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
           <GcuiCard
-            title="Monitoring Tegangan Aki 12V"
+            title={`Tren Tegangan Aki vs Ambang Kritis ${chartCritV.toFixed(2)} V`}
             subtitle={
               effectiveChartUnit
                 ? `${effectiveChartUnit.unit_id} · ${effectiveChartUnit.model} ${effectiveChartUnit.trim}`
@@ -394,13 +393,13 @@ export function GcuiOverviewPage({
                         tickLine={false}
                       />
                       <Tooltip
-                        contentStyle={{
-                          backgroundColor: "var(--gc-surface)",
-                          borderColor: "var(--gc-border)",
-                          borderRadius: "6px",
-                          fontSize: "12px",
-                          color: "var(--gc-ink)",
-                        }}
+                        content={
+                          <TelemetryChartTooltip
+                            variant="gcui"
+                            critV={chartCritV}
+                            altVerifyV={ALT_VERIFY_V}
+                          />
+                        }
                       />
                       <ReferenceLine
                         y={chartCritV}
@@ -421,11 +420,18 @@ export function GcuiOverviewPage({
                         strokeWidth={2}
                         fill="var(--gc-primary)"
                         fillOpacity={0.1}
+                        dot={chartSeries.length <= 2 ? { r: 4, fill: "var(--gc-primary)" } : false}
                         isAnimationActive={false}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
+                {resolvedChartSeries.isSinglePointLive && (
+                  <p className="text-xs text-[var(--gc-ink-muted)]">
+                    Baru {chartSeries.length} sampel asli tersimpan di MySQL; menunggu paket kirim
+                    ESP32 berikutnya untuk membentuk kurva.
+                  </p>
+                )}
               </div>
             ) : (
               <GcuiEmptyState
@@ -553,16 +559,19 @@ export function GcuiOverviewPage({
                 </thead>
                 <tbody className="divide-y divide-[var(--gc-border)]">
                   {zoneSummaries.map((z) => (
-                    <tr
-                      key={z.zone}
-                      onClick={() => z.lowestUnitId && onInspectUnit(z.lowestUnitId)}
-                      className={cn(
-                        "hover:bg-[var(--gc-hover)]",
-                        z.lowestUnitId && "cursor-pointer",
-                      )}
-                    >
+                    <tr key={z.zone} className="hover:bg-[var(--gc-hover)]">
                       <td className="px-4 py-2.5 font-medium text-[var(--gc-ink)]">
-                        Blok {z.zone}
+                        {z.lowestUnitId ? (
+                          <button
+                            type="button"
+                            onClick={() => z.lowestUnitId && onInspectUnit(z.lowestUnitId)}
+                            className="gcui-focus inline-flex min-h-[32px] items-center gap-1 rounded-[4px] px-1 -mx-1 font-medium text-[var(--gc-primary)] hover:underline"
+                          >
+                            <span>Blok {z.zone}</span>
+                          </button>
+                        ) : (
+                          <span>Blok {z.zone}</span>
+                        )}
                       </td>
                       <td className="px-4 py-2.5 text-right gcui-mono">{z.total}</td>
                       <td className="px-4 py-2.5 text-right gcui-mono text-[var(--gc-success)]">
@@ -570,6 +579,7 @@ export function GcuiOverviewPage({
                       </td>
                       <td className="px-4 py-2.5">
                         <div
+                          role="img"
                           aria-label={`Komposisi Blok ${z.zone}: ${z.healthy} sehat, ${z.warning} perhatian, ${z.critical} kritis`}
                           className="flex h-2 w-20 overflow-hidden rounded-full bg-[var(--gc-border)]"
                         >

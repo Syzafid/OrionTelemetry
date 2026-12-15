@@ -143,7 +143,7 @@ function ChannelTelemetryVisual({
             points={batterySpark.pointsAttr}
           />
         </svg>
-        <span className="text-[11px] text-muted-foreground num">
+        <span className="text-xs text-muted-foreground num">
           {batterySpark.count} sampel ({batterySpark.minV.toFixed(2)}V..
           {batterySpark.maxV.toFixed(2)}V)
         </span>
@@ -194,9 +194,7 @@ function ChannelTelemetryVisual({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="text-[11px] text-muted-foreground num truncate max-w-full">
-        {meterLabel}
-      </span>
+      <span className="text-xs text-muted-foreground num truncate max-w-full">{meterLabel}</span>
     </div>
   );
 }
@@ -781,9 +779,7 @@ export function ComponentNodeInspector({
                       dtcCnt={t.dtc_cnt}
                       shuntUa={t.shunt_sleep_ua}
                     />
-                    <span className="mt-1 text-[11px] text-muted-foreground">
-                      Ambang: {r.range}
-                    </span>
+                    <span className="mt-1 text-xs text-muted-foreground">Ambang: {r.range}</span>
                   </div>
                 </div>
               </div>
@@ -832,7 +828,7 @@ export function ComponentNodeInspector({
                     <td className="py-2 px-2 text-foreground/90">
                       <div className="font-medium">{r.parameter}</div>
                       {r.subReadout && (
-                        <div className="text-[11px] text-muted-foreground">{r.subReadout}</div>
+                        <div className="text-xs text-muted-foreground">{r.subReadout}</div>
                       )}
                     </td>
                     <td className="py-2 px-2 font-medium text-foreground whitespace-nowrap">
@@ -888,7 +884,7 @@ export function ComponentNodeInspector({
           role="tabpanel"
           id="panel-transducer"
           aria-labelledby="tab-transducer"
-          className="space-y-3 num text-[11px]"
+          className="space-y-3 num text-xs"
         >
           {/* 1. Contextual Card for Battery (battery / all) */}
           {(activeNode === "battery" || activeNode === "all") && (
@@ -900,7 +896,7 @@ export function ComponentNodeInspector({
                   </span>
                   <span
                     className={cn(
-                      "rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold",
+                      "rounded-[4px] px-1.5 py-0.5 text-xs font-semibold",
                       isCalibrated
                         ? "bg-emerald/15 text-emerald border border-emerald/30"
                         : "bg-amber/15 text-amber border border-amber/30",
@@ -909,14 +905,14 @@ export function ComponentNodeInspector({
                     {isCalibrated ? "IN CALIBRATION (OLS PASS)" : "CALIBRATION DRIFT DETECTED"}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Formula: V_bat = (ADC_raw * m) + c
                 </span>
               </div>
 
               <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">ADC RAW PIN 34</div>
+                  <div className="text-xs text-muted-foreground">ADC RAW PIN 34</div>
                   <div
                     className={cn(
                       "text-sm font-semibold mt-0.5",
@@ -925,19 +921,19 @@ export function ComponentNodeInspector({
                   >
                     {t.adc_raw_mv} mV
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     {calSlope < 0.005 ? "100k/27k (v2.0)" : "300k/68k (v1.0)"} · Ambang{""}
                     {critV.toFixed(2)}V
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">KONSTANTA OLS (m &amp; c)</div>
+                  <div className="text-xs text-muted-foreground">KONSTANTA OLS (m &amp; c)</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     m: {calSlope.toFixed(6)}
                   </div>
                   <div
                     className={cn(
-                      "text-[11px] mt-0.5",
+                      "text-xs mt-0.5",
                       pendingAck ? "text-amber" : "text-muted-foreground",
                     )}
                   >
@@ -945,13 +941,13 @@ export function ComponentNodeInspector({
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">KALKULASI OLS vs AKTUAL</div>
+                  <div className="text-xs text-muted-foreground">KALKULASI OLS vs AKTUAL</div>
                   <div className="text-sm font-semibold text-emerald mt-0.5">
                     {vCalculated.toFixed(2)} V
                   </div>
                   <div
                     className={cn(
-                      "text-[11px] mt-0.5",
+                      "text-xs mt-0.5",
                       isCalibrated ? "text-muted-foreground" : "text-amber",
                     )}
                   >
@@ -959,13 +955,11 @@ export function ComponentNodeInspector({
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
-                    ARUS TIDUR &amp; LOG MYSQL
-                  </div>
+                  <div className="text-xs text-muted-foreground">ARUS TIDUR &amp; LOG MYSQL</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     {t.engine_on ? "BYPASSED (RUN)" : `${t.shunt_sleep_ua} µA`}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     {effectiveHistory.length} sampel ({minHistV.toFixed(2)}V - {maxHistV.toFixed(2)}
                     V)
                   </div>
@@ -984,7 +978,7 @@ export function ComponentNodeInspector({
                   </span>
                   <span
                     className={cn(
-                      "rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold",
+                      "rounded-[4px] px-1.5 py-0.5 text-xs font-semibold",
                       isCharging
                         ? "bg-emerald/15 text-emerald border border-emerald/30"
                         : "bg-secondary text-muted-foreground border border-hairline",
@@ -993,32 +987,30 @@ export function ComponentNodeInspector({
                     {isCharging ? "PENGISIAN AKTIF" : "STANDBY (OFF)"}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground">{profile.alternatorSpec}</span>
+                <span className="text-xs text-muted-foreground">{profile.alternatorSpec}</span>
               </div>
 
               <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">TEGANGAN STUD B+ (GPIO34)</div>
+                  <div className="text-xs text-muted-foreground">TEGANGAN STUD B+ (GPIO34)</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     {fmtV(t.v_bat)} V
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Ambang Cas: &gt;= 13.20V
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
-                    TEGANGAN MODUL ECU (PID 0x42)
-                  </div>
+                  <div className="text-xs text-muted-foreground">TEGANGAN MODUL ECU (PID 0x42)</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     {t.engine_on && t.ecu_v && t.ecu_v > 0
                       ? `${fmtV(t.ecu_v)} V`
                       : "0.00 V (ECU Standby)"}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">Mode 01 PID 0x42</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">Mode 01 PID 0x42</div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     DROP TEGANGAN HARNESS (B+ KE ECU)
                   </div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
@@ -1026,14 +1018,12 @@ export function ComponentNodeInspector({
                       ? `${Math.abs(t.v_bat - t.ecu_v).toFixed(2)} V`
                       : "-- (Mesin Mati)"}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Batas Toleransi Drop: &lt;= 0.25V
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
-                    WAKTU JALAN MESIN (PID 0x1F)
-                  </div>
+                  <div className="text-xs text-muted-foreground">WAKTU JALAN MESIN (PID 0x1F)</div>
                   <div
                     className={cn(
                       "text-sm font-semibold mt-0.5",
@@ -1042,7 +1032,7 @@ export function ComponentNodeInspector({
                   >
                     {t.engine_on ? `${t.run_time_s ?? 0} detik` : "0 detik (Mesin Mati)"}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Cut-in Spec: {profile.cutInRpm}
                   </div>
                 </div>
@@ -1060,7 +1050,7 @@ export function ComponentNodeInspector({
                   </span>
                   <span
                     className={cn(
-                      "rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold",
+                      "rounded-[4px] px-1.5 py-0.5 text-xs font-semibold",
                       t.engine_on
                         ? "bg-emerald/15 text-emerald border border-emerald/30"
                         : "bg-secondary text-muted-foreground border border-hairline",
@@ -1069,47 +1059,45 @@ export function ComponentNodeInspector({
                     {t.engine_on ? "MESIN MENYALA" : "KONTAK MATI"}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Blok Mesin Mitsubishi {unit.model} ({profile.engineCode})
                 </span>
               </div>
 
               <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
-                    PUTARAN MESIN CKP (PID 0x0C)
-                  </div>
+                  <div className="text-xs text-muted-foreground">PUTARAN MESIN CKP (PID 0x0C)</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     {!t.engine_on || t.rpm <= 0 ? "0 RPM (Mati)" : `${t.rpm} RPM`}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Target: {profile.idleRpmRange}
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     SUHU COOLANT &amp; IAT (0x05 / 0x0F)
                   </div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     {!t.engine_on || t.temp_c <= 0 ? "-- °C" : `${t.temp_c} °C`}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Suhu Udara Masuk IAT: {!t.engine_on ? "--" : `${t.iat_c ?? 0} °C`}
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     BEBAN MESIN &amp; THROTTLE (0x04 / 0x11)
                   </div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     {!t.engine_on ? "0.0%" : `${(t.load_pct ?? 0).toFixed(1)}%`}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Posisi TPS: {!t.engine_on ? "0.0%" : `${(t.tps_pct ?? 0).toFixed(1)}%`}
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     MAP / MAF / LAJU BBM (0x0B / 0x10 / 0x5E)
                   </div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
@@ -1117,7 +1105,7 @@ export function ComponentNodeInspector({
                       ? "0 kPa · 0.00 L/h"
                       : `${t.map_kpa ?? 0} kPa · ${(t.fuel_rate_lh ?? 0).toFixed(2)} L/h`}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     MAF: {!t.engine_on ? "0.00" : (t.maf_gs ?? 0).toFixed(2)} g/s · Ign:{""}
                     {!t.engine_on ? "0.0" : (t.ign_deg ?? 0).toFixed(1)}°
                   </div>
@@ -1136,7 +1124,7 @@ export function ComponentNodeInspector({
                   </span>
                   <span
                     className={cn(
-                      "rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold",
+                      "rounded-[4px] px-1.5 py-0.5 text-xs font-semibold",
                       isCanFault
                         ? "bg-crimson/15 text-crimson border border-crimson/30"
                         : "bg-emerald/15 text-emerald border border-emerald/30",
@@ -1145,14 +1133,14 @@ export function ComponentNodeInspector({
                     {isCanFault ? "CAN BUS FAULT" : "CAN HIGH-SPEED OK"}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Protokol: ISO 11898-2 (500 kbps)
                 </span>
               </div>
 
               <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     TRANSCEIVER WCMCU-230 (CAN_OK)
                   </div>
                   <div
@@ -1163,14 +1151,10 @@ export function ComponentNodeInspector({
                   >
                     {t.can_ok === false ? "BUS / LOOPBACK FAULT" : "LOOPBACK / BUS OK"}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
-                    ISO 11898-2 · 500 kbps
-                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5">ISO 11898-2 · 500 kbps</div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
-                    KODE KERUSAKAN DTC (MODE 03)
-                  </div>
+                  <div className="text-xs text-muted-foreground">KODE KERUSAKAN DTC (MODE 03)</div>
                   <div
                     className={cn(
                       "text-sm font-semibold mt-0.5",
@@ -1179,13 +1163,13 @@ export function ComponentNodeInspector({
                   >
                     {t.dtc} ({t.dtc_cnt} Kode)
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Status MIL PID 0x01:{""}
                     {t.mil_on || t.dtc_cnt > 0 ? "MENYALA (ON)" : "PADAM (OFF)"}
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     SENSOR O2 &amp; FUEL TRIM (0x14 / 0x06)
                   </div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
@@ -1193,12 +1177,12 @@ export function ComponentNodeInspector({
                       ? "-- V · --%"
                       : `${(t.o2_v ?? 0).toFixed(2)} V · ${(t.stft_pct ?? 0).toFixed(1)}%`}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Tegangan ECU 0x42: {!t.engine_on || !t.ecu_v ? "--" : `${fmtV(t.ecu_v)}V`}
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     LAJU &amp; JARAK SEJAK CLEAR (0x0D / 0x31)
                   </div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
@@ -1206,7 +1190,7 @@ export function ComponentNodeInspector({
                       ? "0 km/h (CAN Standby)"
                       : `${t.speed_kmh ?? 0} km/h · ${(t.dist_clr_km ?? 0).toLocaleString("id-ID")} km`}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Mode: 100% Read-Only ECU
                   </div>
                 </div>
@@ -1224,7 +1208,7 @@ export function ComponentNodeInspector({
                   </span>
                   <span
                     className={cn(
-                      "rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold border",
+                      "rounded-[4px] px-1.5 py-0.5 text-xs font-semibold border",
                       isLinkOffline
                         ? "bg-secondary text-muted-foreground border-hairline"
                         : "bg-emerald/15 text-emerald border-emerald/30",
@@ -1233,49 +1217,49 @@ export function ComponentNodeInspector({
                     {isLinkOffline ? "DEEP SLEEP STANDBY" : "SYSTEM ACTIVE"}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Firmware ESP32 v1.6.0 Production
                 </span>
               </div>
 
               <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">SUHU DIE RTC DS3231SN</div>
+                  <div className="text-xs text-muted-foreground">SUHU DIE RTC DS3231SN</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     {t.rtc_temp_c.toFixed(2)} °C
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     I2C 0x68 · Bangun via GPIO32 SQW
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     COUNTER BOOT &amp; SEQUENCE NVS
                   </div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     Boot #{t.boot} · Seq #{t.seq ?? t.boot}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Durasi Wake Aktif: {t.active_ms} ms
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     KONFIGURASI SLEEP &amp; ANGGARAN DAYA
                   </div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     {formatSleepInterval(t.sleep_cfg)} ({t.sleep_cfg}s)
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Konsumsi Harian: {t.daily_mah.toFixed(2)} mAh
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">KAPASITAS TWO-TIER BUFFER</div>
+                  <div className="text-xs text-muted-foreground">KAPASITAS TWO-TIER BUFFER</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     {unit.buffer_used} Rekaman Aktif
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Tier-1: 20 RTC SRAM + Tier-2: 2.000 LittleFS (176 KB)
                   </div>
                 </div>
@@ -1293,7 +1277,7 @@ export function ComponentNodeInspector({
                   </span>
                   <span
                     className={cn(
-                      "rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold",
+                      "rounded-[4px] px-1.5 py-0.5 text-xs font-semibold",
                       isOutOfYard || isLinkOffline
                         ? "bg-secondary text-muted-foreground border border-hairline"
                         : unit.net_zone === "TECH_HOTSPOT"
@@ -1304,23 +1288,23 @@ export function ComponentNodeInspector({
                     {unit.net_zone ?? "YARD"} · {conn.badgeText}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Transceiver: 2.4 GHz 802.11 b/g/n
                 </span>
               </div>
 
               <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">KEKUATAN SINYAL (RSSI)</div>
+                  <div className="text-xs text-muted-foreground">KEKUATAN SINYAL (RSSI)</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
                     {formatRssiSafe(t.rssi, conn.isOnline).value}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Status Koneksi: {conn.badgeText}
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">SSID JARINGAN TERHUBUNG</div>
+                  <div className="text-xs text-muted-foreground">SSID JARINGAN TERHUBUNG</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5 truncate">
                     {resolvedSsid ||
                       (unit.net_zone === "TECH_HOTSPOT"
@@ -1329,18 +1313,18 @@ export function ComponentNodeInspector({
                           ? "AP Gudang"
                           : "Offline")}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Header X-Sync-SSID · Zona: {unit.net_zone ?? "YARD"}
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     WAKTU TERAKHIR TERLIHAT (LAST SEEN)
                   </div>
                   <div className="text-sm font-semibold text-foreground mt-0.5 truncate">
                     {unit.last_seen ?? (conn.isOnline ? "Live Stream Aktif" : "Mode Simulator")}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Umur Paket:{""}
                     {conn.lastSeenSec !== null
                       ? formatDurationCompact(conn.lastSeenSec)
@@ -1348,7 +1332,7 @@ export function ComponentNodeInspector({
                   </div>
                 </div>
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
-                  <div className="text-[11px] text-muted-foreground">ANTREAN BURST SYNC</div>
+                  <div className="text-xs text-muted-foreground">ANTREAN BURST SYNC</div>
                   <div
                     className={cn(
                       "text-sm font-semibold mt-0.5",
@@ -1359,7 +1343,7 @@ export function ComponentNodeInspector({
                       ? "BERSIH (0 Antrean)"
                       : `${unit.buffer_used} Rekaman Tertunda`}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Maksimal 20 rekaman per HTTP Batch POST
                   </div>
                 </div>
@@ -1373,26 +1357,26 @@ export function ComponentNodeInspector({
               <span className="font-semibold text-foreground">
                 SPESIFIKASI WIRING HARNESS & TERMINAL
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Standar OEM Mitsubishi {unit.model}
               </span>
             </div>
             <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <div>
-                <span className="text-[11px] text-muted-foreground block">KODE WARNA KABEL</span>
-                <span className="font-medium text-foreground text-[11px] mt-0.5 block">
+                <span className="text-xs text-muted-foreground block">KODE WARNA KABEL</span>
+                <span className="font-medium text-foreground text-xs mt-0.5 block">
                   {activeSpec.wireColor}
                 </span>
               </div>
               <div>
-                <span className="text-[11px] text-muted-foreground block">PINOUT TERMINAL</span>
-                <span className="font-medium text-foreground text-[11px] mt-0.5 block">
+                <span className="text-xs text-muted-foreground block">PINOUT TERMINAL</span>
+                <span className="font-medium text-foreground text-xs mt-0.5 block">
                   {activeSpec.pinout}
                 </span>
               </div>
               <div>
-                <span className="text-[11px] text-muted-foreground block">SPESIFIKASI OEM</span>
-                <span className="font-medium text-foreground text-[11px] mt-0.5 block">
+                <span className="text-xs text-muted-foreground block">SPESIFIKASI OEM</span>
+                <span className="font-medium text-foreground text-xs mt-0.5 block">
                   {activeSpec.spec}
                 </span>
               </div>
@@ -1407,14 +1391,14 @@ export function ComponentNodeInspector({
           role="tabpanel"
           id="panel-sop"
           aria-labelledby="tab-sop"
-          className="space-y-2.5 num text-[11px]"
+          className="space-y-2.5 num text-xs"
         >
           <div className="rounded-[4px] border border-hairline/80 bg-background/80 p-3">
             <div className="flex items-center justify-between border-b border-hairline/60 pb-1.5">
               <span className="font-semibold text-foreground">
                 STANDAR OPERASIONAL PROSEDUR DIAGNOSTIK (MITSUBISHI WORKSHOP MANUAL)
               </span>
-              <span className="text-[11px] text-muted-foreground">Revisi Standar SOP C.1</span>
+              <span className="text-xs text-muted-foreground">Revisi Standar SOP C.1</span>
             </div>
             <div className="mt-2 text-muted-foreground">{activeSpec.diagProcedure}</div>
 
@@ -1424,7 +1408,7 @@ export function ComponentNodeInspector({
                   key={step.code}
                   className="flex flex-col sm:flex-row sm:items-baseline gap-1.5 sm:gap-2.5 rounded-[4px] border border-hairline/40 bg-card/50 p-2.5"
                 >
-                  <span className="shrink-0 rounded-[4px] border border-hairline/70 bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+                  <span className="shrink-0 rounded-[4px] border border-hairline/70 bg-background px-1.5 py-0.5 text-xs font-medium text-foreground">
                     {step.code}
                   </span>
                   <span className="text-foreground/90 font-medium leading-relaxed">

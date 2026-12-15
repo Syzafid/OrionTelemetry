@@ -11,8 +11,14 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { useTelemetry } from "@/context/TelemetryContext";
-import { getUnitConnectionState, voltageHistory, type VehicleUnit } from "@/data/mockTelemetry";
+import {
+  ALT_VERIFY_V,
+  getUnitConnectionState,
+  voltageHistory,
+  type VehicleUnit,
+} from "@/data/mockTelemetry";
 import { UnitQrCode } from "@/components/hmi/UnitQrCode";
+import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
 import {
   Sheet,
   SheetContent,
@@ -26,6 +32,7 @@ import {
   computeVoltageChartDomain,
   formatGcuiPredictionStatus,
   formatGcuiRssi,
+  resolveUnitVoltageSeries,
 } from "./gcui-formatters";
 import { buildGcuiDeepLinkUrl, type GcuiViewId } from "./gcui-types";
 import type { GcuiTheme } from "./gcui-theme";
@@ -55,12 +62,12 @@ export function GcuiUnitDrawer({
   const cfg = unit ? configs[unit.unit_id] : undefined;
   const critV = cfg?.crit_v ?? 11.8;
 
-  const series = useMemo(() => {
-    if (!unit) return [];
-    const h = history[unit.unit_id];
-    if (h && h.length >= 2) return h;
-    return voltageHistory(unit.telemetry.v_bat, unit.telemetry.engine_on);
-  }, [history, unit]);
+  const resolvedSeries = useMemo(() => {
+    if (!unit) return { points: [], isSynthetic: false, isSinglePointLive: false };
+    return resolveUnitVoltageSeries(unit, history[unit.unit_id], dataSource, voltageHistory);
+  }, [history, unit, dataSource]);
+
+  const series = resolvedSeries.points;
 
   const yDomain = useMemo(() => computeVoltageChartDomain(series, critV), [series, critV]);
 
@@ -195,7 +202,7 @@ export function GcuiUnitDrawer({
                   <XAxis
                     dataKey="t"
                     padding={{ left: 4, right: 10 }}
-                    tick={{ fontSize: 11, fill: "var(--gc-ink-muted)" }}
+                    tick={{ fontSize: 12, fill: "var(--gc-ink-muted)" }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -203,32 +210,39 @@ export function GcuiUnitDrawer({
                     width={48}
                     domain={yDomain}
                     tickFormatter={(val: number) => `${Number(val).toFixed(1)} V`}
-                    tick={{ fontSize: 11, fill: "var(--gc-ink-muted)" }}
+                    tick={{ fontSize: 12, fill: "var(--gc-ink-muted)" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--gc-surface)",
-                      borderColor: "var(--gc-border)",
-                      fontSize: "12px",
-                      borderRadius: "6px",
-                      color: "var(--gc-ink)",
-                    }}
+                    content={
+                      <TelemetryChartTooltip
+                        variant="gcui"
+                        critV={critV}
+                        altVerifyV={ALT_VERIFY_V}
+                      />
+                    }
                   />
                   <ReferenceLine y={critV} stroke="var(--gc-danger)" strokeDasharray="4 4" />
                   <Area
                     type="monotone"
                     dataKey="v"
+                    name="Tegangan Aki (V)"
                     stroke="var(--gc-primary)"
                     strokeWidth={2}
                     fill="var(--gc-primary)"
                     fillOpacity={0.12}
+                    dot={series.length <= 2 ? { r: 4, fill: "var(--gc-primary)" } : false}
                     isAnimationActive={false}
                   />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
+            {resolvedSeries.isSinglePointLive && (
+              <p className="mt-2 text-xs text-[var(--gc-ink-muted)]">
+                Baru {series.length} sampel asli tersimpan di MySQL untuk unit ini.
+              </p>
+            )}
           </div>
 
           {/* Identification & Deep-Link QR */}

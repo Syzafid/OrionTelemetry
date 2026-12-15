@@ -978,7 +978,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
                 onClick={exitMiniMode}
                 aria-label="Perluas kartu panduan"
                 title="Kembalikan ke tampilan kartu"
-                className="min-h-[44px] md:min-h-[30px] md:h-[30px] gap-1 rounded-[4px] border-input bg-secondary/60 px-2 num text-[11px] text-foreground hover:bg-secondary cursor-pointer"
+                className="min-h-[44px] md:min-h-[30px] md:h-[30px] gap-1 rounded-[4px] border-input bg-secondary/60 px-2 num text-xs text-foreground hover:bg-secondary cursor-pointer"
               >
                 <Maximize2 size={12} aria-hidden="true" />
                 <span className="hidden sm:inline">Perluas</span>
@@ -1018,7 +1018,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
                   aria-expanded={trackMenuOpen}
                   aria-controls="guide-track-switcher"
                   aria-label="Pilih menu panduan"
-                  className="inline-flex min-h-[44px] md:min-h-[30px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-background/80 px-2 num text-[11px] font-semibold text-emerald transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[44px] md:min-h-[30px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-background/80 px-2 num text-xs font-semibold text-emerald transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="truncate">
                     {sizePreset === "slim" && track.id === "overview" ? "Nav" : track.shortLabel} ·{" "}
@@ -1048,7 +1048,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
                       : "Aktifkan lapisan sorotan tipis"
                   }
                   className={cn(
-                    "inline-flex min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-[30px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border px-1.5 num text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-[30px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border px-1.5 num text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     scrimMode === "clear"
                       ? "border-emerald/60 bg-emerald/15 text-emerald"
                       : "border-hairline bg-background/70 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
@@ -1076,7 +1076,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
                         ? "Kembalikan ke posisi otomatis"
                         : `Posisi: ${DOCK_LABELS[dockPosition]} (klik untuk pindah sudut)`
                     }
-                    className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-[30px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-input bg-background/70 px-1.5 num text-[11px] text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-[30px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-input bg-background/70 px-1.5 num text-xs text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <Move size={12} aria-hidden="true" />
                     {sizePreset === "normal" && (
@@ -1092,7 +1092,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
                         ? "Pindah posisi kartu panduan ke atas"
                         : "Pindah posisi kartu panduan ke bawah"
                     }
-                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-background/70 px-2 num text-[11px] text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-background/70 px-2 num text-xs text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {mobileEdge === "bottom" ? (
                       <>
@@ -1119,7 +1119,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
                       ? "Kembali ke ukuran normal"
                       : "Perkecil kartu agar hemat ruang"
                   }
-                  className="inline-flex min-h-[44px] md:min-h-[30px] cursor-pointer items-center justify-center rounded-[4px] border border-input bg-background/70 px-2 num text-[11px] text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[44px] md:min-h-[30px] cursor-pointer items-center justify-center rounded-[4px] border border-input bg-background/70 px-2 num text-xs text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span>{sizePreset === "slim" ? "Normal" : "Kecil"}</span>
                 </button>
@@ -1162,7 +1162,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
                       aria-pressed={active}
                       onClick={() => switchTrack(item.id)}
                       className={cn(
-                        "min-h-[44px] md:min-h-[30px] shrink-0 cursor-pointer rounded-[4px] border px-2 py-0.5 num text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "min-h-[44px] md:min-h-[30px] shrink-0 cursor-pointer rounded-[4px] border px-2 py-0.5 num text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         active
                           ? "border-foreground bg-foreground text-background font-semibold"
                           : "border-input bg-secondary/50 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
@@ -1199,7 +1199,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
               <p
                 className={cn(
                   "mt-1 leading-relaxed text-muted-foreground",
-                  sizePreset === "slim" ? "text-[11px]" : "text-xs",
+                  sizePreset === "slim" ? "text-xs" : "text-xs",
                 )}
               >
                 {currentStep.description}
@@ -1210,8 +1210,8 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
                   className={cn(
                     "mt-2 rounded-[4px] border border-emerald/45 bg-emerald/10 text-foreground",
                     sizePreset === "slim"
-                      ? "px-2 py-1.5 text-[11px] leading-snug"
-                      : "px-2.5 py-1.5 text-[11px] leading-relaxed",
+                      ? "px-2 py-1.5 text-xs leading-snug"
+                      : "px-2.5 py-1.5 text-xs leading-relaxed",
                   )}
                 >
                   <span className="num font-semibold text-emerald mr-1">Coba:</span>
@@ -1220,7 +1220,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
               )}
 
               {sizePreset === "normal" && (
-                <div className="mt-2 rounded-[4px] border border-hairline bg-secondary/45 px-2.5 py-1.5 text-[11px] leading-relaxed text-foreground">
+                <div className="mt-2 rounded-[4px] border border-hairline bg-secondary/45 px-2.5 py-1.5 text-xs leading-relaxed text-foreground">
                   <span className="num font-semibold text-amber mr-1">Tips:</span>
                   <span className="text-muted-foreground">{currentStep.tip}</span>
                 </div>
@@ -1235,7 +1235,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
                   variant="ghost"
                   onClick={resetGeometry}
                   aria-label="Reset posisi dan ukuran panduan"
-                  className="min-h-[44px] md:min-h-[32px] md:h-8 gap-1 rounded-[4px] px-2 num text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="min-h-[44px] md:min-h-[32px] md:h-8 gap-1 rounded-[4px] px-2 num text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   <RotateCcw size={12} aria-hidden="true" />
                   <span>Reset</span>

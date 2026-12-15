@@ -20,7 +20,9 @@ function GatewayLoadingFallback() {
       className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background px-4 text-foreground"
     >
       <div className="hmi-shimmer h-2 w-48 rounded-full" />
-      <span className="num text-xs text-muted-foreground">Memuat tampilan dashboard ORION...</span>
+      <span className="num text-xs text-muted-foreground">
+        Menyiapkan ruang kerja telemetri ORION
+      </span>
     </div>
   );
 }

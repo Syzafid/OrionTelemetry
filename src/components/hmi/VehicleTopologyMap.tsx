@@ -215,7 +215,7 @@ export function VehicleTopologyMap({
         <svg
           viewBox="0 0 960 400"
           className="w-full h-auto aspect-[2.4/1] max-h-[240px] xl:max-h-[280px] select-none"
-          role="img"
+          role="group"
           aria-label={`Topologi potongan chassis kendaraan Mitsubishi ${unit.model} dengan letak fisik komponen sensor`}
         >
           {/* High-Contrast Technical Dimension Axis / Centerline */}

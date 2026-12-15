@@ -6,15 +6,18 @@
 .gcui-root,
 .gcui-portal {
   font-family:
+    "Inter Variable",
     "Inter",
-    "Space Grotesk",
+    "IBM Plex Sans",
     ui-sans-serif,
     system-ui,
     -apple-system,
     sans-serif;
-  --font-sans: "Inter", "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: "Inter", "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans:
+    "Inter Variable", "Inter", "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display:
+    "Inter Variable", "Inter", "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
 }
 
 .gcui-root[data-gcui-theme="light"],

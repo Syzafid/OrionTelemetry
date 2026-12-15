@@ -182,7 +182,7 @@ describe("Menu 02 FleetModule (UI, Workflows & Live API Honesty)", () => {
     expect(within(card).getByText(/Fitur tiket teknisi dikunci sementara/i)).toBeInTheDocument();
 
     const claimBtn = within(card).getByRole("button", { name: /Klaim Tiket/i });
-    const closeBtn = within(card).getByRole("button", { name: /Tutup Tiket\.\.\./i });
+    const closeBtn = within(card).getByRole("button", { name: /Tutup Tiket/i });
     expect(claimBtn).toBeDisabled();
     expect(closeBtn).toBeDisabled();
 

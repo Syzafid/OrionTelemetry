@@ -162,7 +162,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                       {activeTrack.title}
                     </h3>
                     {isActiveTrackCompleted && (
-                      <span className="inline-flex items-center gap-1 rounded-[4px] border border-emerald/50 bg-emerald/15 px-1.5 py-0.5 num text-[11px] font-medium text-emerald">
+                      <span className="inline-flex items-center gap-1 rounded-[4px] border border-emerald/50 bg-emerald/15 px-1.5 py-0.5 num text-xs font-medium text-emerald">
                         <Check size={11} aria-hidden="true" />
                         Selesai
                       </span>
@@ -187,7 +187,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
               <ol className="divide-y divide-hairline rounded-[4px] border border-hairline bg-secondary/35">
                 {activeTrack.steps.map((step, idx) => (
                   <li key={step.id} className="flex items-start gap-3 p-3.5">
-                    <span className="num mt-0.5 shrink-0 rounded-[4px] border border-hairline bg-background px-1.5 py-0.5 text-[11px] font-semibold text-foreground">
+                    <span className="num mt-0.5 shrink-0 rounded-[4px] border border-hairline bg-background px-1.5 py-0.5 text-xs font-semibold text-foreground">
                       {String(idx + 1).padStart(2, "0")}
                     </span>
                     <div className="space-y-1 min-w-0">
@@ -224,12 +224,12 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                           {track.title}
                         </span>
                         {isCurrent && (
-                          <span className="rounded-[4px] border border-foreground/50 bg-foreground/10 px-1.5 py-0.5 num text-[11px] text-foreground">
+                          <span className="rounded-[4px] border border-foreground/50 bg-foreground/10 px-1.5 py-0.5 num text-xs text-foreground">
                             Aktif
                           </span>
                         )}
                         {isDone && (
-                          <span className="inline-flex items-center gap-1 rounded-[4px] border border-emerald/50 bg-emerald/15 px-1.5 py-0.5 num text-[11px] text-emerald">
+                          <span className="inline-flex items-center gap-1 rounded-[4px] border border-emerald/50 bg-emerald/15 px-1.5 py-0.5 num text-xs text-emerald">
                             <Check size={11} aria-hidden="true" />
                             Selesai
                           </span>
@@ -303,7 +303,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                     >
                       <span
                         className={cn(
-                          "inline-block rounded-[4px] border px-2 py-0.5 num text-[11px] font-semibold",
+                          "inline-block rounded-[4px] border px-2 py-0.5 num text-xs font-semibold",
                           item.toneClass,
                         )}
                       >

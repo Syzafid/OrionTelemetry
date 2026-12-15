@@ -299,7 +299,7 @@ export function TopNav() {
 
   return (
     <>
-      <header className="hmi-nav sticky top-0 z-40 shrink-0 border-b border-hairline bg-background/95 backdrop-blur">
+      <header className="hmi-nav sticky top-0 z-40 shrink-0 border-b border-hairline bg-background">
         <div className="flex flex-nowrap items-center justify-between gap-2 px-2.5 py-1.5 sm:px-4 md:px-5">
           <Link
             to="/"
@@ -553,12 +553,12 @@ export function TopNav() {
                       <span className="font-display text-xs font-semibold text-foreground">
                         Antarmuka Dashboard
                       </span>
-                      <span className="rounded-[4px] border border-emerald/40 bg-emerald/15 px-2 py-0.5 text-[11px] font-medium text-emerald">
+                      <span className="rounded-[4px] border border-emerald/40 bg-emerald/15 px-2 py-0.5 text-xs font-medium text-emerald">
                         UI Utama: {primaryMeta.shortLabel}
                       </span>
                     </div>
 
-                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    <p className="text-xs leading-relaxed text-muted-foreground">
                       Membawa unit <strong className="text-foreground">{selected.bay}</strong> (
                       {selected.unit_id}) ke{" "}
                       <strong className="text-foreground">{targetGcuiLabel}</strong>.
@@ -568,7 +568,7 @@ export function TopNav() {
                       <div
                         role="status"
                         className={cn(
-                          "rounded-[4px] border px-2.5 py-2 text-[11px]",
+                          "rounded-[4px] border px-2.5 py-2 text-xs",
                           uiMenuFeedback.ok
                             ? "border-emerald/40 bg-emerald/10 text-emerald"
                             : "border-amber/40 bg-amber/10 text-amber",
@@ -596,7 +596,7 @@ export function TopNav() {
                                 {opt.label}
                               </span>
                               {isPrimary && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald">
+                                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald">
                                   <Check size={12} aria-hidden="true" />
                                   Utama
                                 </span>
@@ -617,7 +617,7 @@ export function TopNav() {
                                   });
                                 }}
                                 className={cn(
-                                  "min-h-[32px] cursor-pointer rounded-[4px] px-2.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                                  "min-h-[32px] cursor-pointer rounded-[4px] px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
                                   isPrimary
                                     ? "border border-hairline bg-secondary text-muted-foreground"
                                     : "bg-foreground text-background hover:bg-foreground/90",
@@ -631,7 +631,7 @@ export function TopNav() {
                                   onClick={createLinkClickHandler(gcuiSwitchHref, () =>
                                     setUiMenuOpen(false),
                                   )}
-                                  className="inline-flex min-h-[32px] items-center gap-1 rounded-[4px] border border-input bg-card px-2.5 text-[11px] font-medium text-foreground hover:bg-secondary"
+                                  className="inline-flex min-h-[32px] items-center gap-1 rounded-[4px] border border-input bg-card px-2.5 text-xs font-medium text-foreground hover:bg-secondary"
                                 >
                                   <span>Buka sekarang</span>
                                   <ExternalLink size={11} aria-hidden="true" />
@@ -643,7 +643,7 @@ export function TopNav() {
                       })}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-hairline pt-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 border-t border-hairline pt-2 text-xs">
                       <a
                         href="/"
                         onClick={createLinkClickHandler("/", () => setUiMenuOpen(false))}
@@ -828,7 +828,7 @@ export function TopNav() {
                       <span>Jadikan {alternateMeta.shortLabel} Utama</span>
                     </button>
                     {uiMenuFeedback && (
-                      <p className="text-[11px] text-muted-foreground">{uiMenuFeedback.text}</p>
+                      <p className="text-xs text-muted-foreground">{uiMenuFeedback.text}</p>
                     )}
                   </div>
 

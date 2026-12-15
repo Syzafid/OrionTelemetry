@@ -87,6 +87,80 @@ export function formatUnitStatusLabel(
   return raw || "Siaga Sehat";
 }
 
+export interface ResolvedVoltagePoint {
+  t: string;
+  v: number;
+  ts?: number;
+  rpm?: number;
+  temp_c?: number;
+  engine_on?: boolean;
+}
+
+export interface ResolvedVoltageSeries {
+  points: ResolvedVoltagePoint[];
+  isSynthetic: boolean;
+  isSinglePointLive: boolean;
+}
+
+function extractTimeLabel(rawTimestamp: string | null | undefined): string {
+  const s = (rawTimestamp ?? "").trim();
+  if (!s) return "Terkini";
+  const timeMatch = s.match(/(\d{2}:\d{2}(?::\d{2})?)/);
+  if (timeMatch?.[1]) return timeMatch[1];
+  return s.slice(0, 12);
+}
+
+/**
+ * Resolves a unit's chart voltage series while strictly preventing synthetic simulator
+ * curves from masking missing history in LIVE_API mode.
+ */
+export function resolveUnitVoltageSeries(
+  unit: {
+    telemetry: { v_bat: number; engine_on: boolean; rtc_temp_c?: number | undefined };
+    last_seen?: string | null | undefined;
+  },
+  historyPoints: ReadonlyArray<ResolvedVoltagePoint> | undefined,
+  dataSource: "SIMULATOR" | "LIVE_API",
+  buildSimSeries: (vBat: number, engineOn: boolean) => ResolvedVoltagePoint[],
+): ResolvedVoltageSeries {
+  if (dataSource === "LIVE_API") {
+    if (historyPoints && historyPoints.length > 0) {
+      return {
+        points: historyPoints.map((pt) => ({ ...pt })),
+        isSynthetic: false,
+        isSinglePointLive: historyPoints.length < 2,
+      };
+    }
+    return {
+      points: [
+        {
+          t: extractTimeLabel(unit.last_seen),
+          v: unit.telemetry.v_bat,
+          ...(typeof unit.telemetry.rtc_temp_c === "number"
+            ? { temp_c: unit.telemetry.rtc_temp_c }
+            : {}),
+        },
+      ],
+      isSynthetic: false,
+      isSinglePointLive: true,
+    };
+  }
+
+  if (historyPoints && historyPoints.length >= 2) {
+    return {
+      points: historyPoints.map((pt) => ({ ...pt })),
+      isSynthetic: false,
+      isSinglePointLive: false,
+    };
+  }
+
+  return {
+    points: buildSimSeries(unit.telemetry.v_bat, unit.telemetry.engine_on),
+    isSynthetic: true,
+    isSinglePointLive: false,
+  };
+}
+
 export interface SparklineGeometry {
   polyline: string;
   lastX: number;

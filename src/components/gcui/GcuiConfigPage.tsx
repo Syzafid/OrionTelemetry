@@ -747,12 +747,12 @@ export function GcuiConfigPage() {
                             {isPrimary ? (
                               <GcuiStatusPill label="UI Utama Aktif" tone="success" />
                             ) : (
-                              <span className="gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                              <span className="gcui-mono text-xs text-[var(--gc-ink-muted)]">
                                 {opt.route}
                               </span>
                             )}
                           </div>
-                          <p className="gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                          <p className="gcui-mono text-xs text-[var(--gc-ink-muted)]">
                             {opt.badgeText}
                           </p>
                           <p className="leading-relaxed text-[var(--gc-ink-secondary)]">
@@ -826,7 +826,7 @@ export function GcuiConfigPage() {
                   })}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-3.5 py-2.5 gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-3.5 py-2.5 gcui-mono text-xs text-[var(--gc-ink-muted)]">
                   <span>
                     Rute gerbang <strong className="text-[var(--gc-ink)]">/dashboard</strong>{" "}
                     mengikuti UI utama,{" "}

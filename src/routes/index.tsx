@@ -20,6 +20,7 @@ import {
 } from "@/components/gcui/gcui-theme";
 import { LandingWelcomeModal } from "@/components/LandingWelcomeModal";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
+import { useTheme } from "@/context/theme-store";
 import {
   DASHBOARD_UI_OPTIONS,
   getDashboardUiMeta,
@@ -31,7 +32,8 @@ import { Led } from "@/components/hmi/primitives";
 import { Button } from "@/components/ui/button";
 import { requestAppFullscreen } from "@/hooks/useFullscreen";
 import { cn } from "@/lib/utils";
-import yard from "@/assets/yard-night.jpg";
+import yardDay from "@/assets/yard-day.jpg";
+import yardNight from "@/assets/yard-night.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -253,10 +255,12 @@ function Landing() {
     isSaving: isSavingUi,
     setPrimaryUi,
   } = useDashboardUi();
+  const { theme: classicTheme } = useTheme();
   const [gcuiTheme, setGcuiTheme] = useState<GcuiTheme>(() => readInitialGcuiTheme());
   const [uiSwitchNotice, setUiSwitchNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   const isGcuiPrimary = primaryUi === "gcui";
+  const isLightHero = isGcuiPrimary ? gcuiTheme === "light" : classicTheme === "light";
   const primaryMeta = getDashboardUiMeta(primaryUi);
 
   const handleToggleGcuiTheme = () => {
@@ -439,37 +443,41 @@ function Landing() {
       <main>
         <section className="relative isolate flex py-12 sm:py-16 md:min-h-[76dvh] items-center overflow-hidden md:py-20">
           <img
-            src={yard}
-            alt="Armada SUV Mitsubishi di stock yard Dipo"
+            src={isLightHero ? yardDay : yardNight}
+            alt={
+              isLightHero
+                ? "Unit Mitsubishi Mirage di bay inspeksi stock yard Dipo pada siang hari"
+                : "Armada SUV Mitsubishi di stock yard Dipo pada malam hari"
+            }
             width={1920}
             height={1088}
             fetchPriority="high"
             decoding="async"
             className={cn(
-              "absolute inset-0 -z-10 h-full w-full object-cover object-[65%_center]",
-              isGcuiPrimary && gcuiTheme === "light" && "opacity-35",
+              "absolute inset-0 -z-10 h-full w-full object-cover",
+              isLightHero ? "object-[72%_center] opacity-90" : "object-[65%_center]",
             )}
           />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/92 to-background/65" />
-          <div
-            className="absolute inset-0 -z-10"
-            style={{ backgroundImage: "var(--hero-scrim)" }}
-          />
+          {isLightHero ? (
+            <div
+              className="absolute inset-0 -z-10"
+              style={{
+                background:
+                  "linear-gradient(90deg, var(--background) 0%, color-mix(in oklab, var(--background) 93%, transparent) 44%, color-mix(in oklab, var(--background) 48%, transparent) 74%, color-mix(in oklab, var(--background) 22%, transparent) 100%)",
+              }}
+            />
+          ) : (
+            <>
+              <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/92 to-background/65" />
+              <div
+                className="absolute inset-0 -z-10"
+                style={{ backgroundImage: "var(--hero-scrim)" }}
+              />
+            </>
+          )}
 
           <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 items-end gap-8">
             <div className="lg:col-span-7">
-              <div
-                className={cn(
-                  "mb-3 inline-flex items-center gap-2 rounded-[4px] border px-2.5 py-1 text-xs font-medium",
-                  isGcuiPrimary
-                    ? "border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] text-[var(--gc-info)]"
-                    : "border-hairline bg-card text-foreground",
-                )}
-              >
-                <Led tone={isGcuiPrimary ? "emerald" : "crimson"} />
-                <span>UI Utama Aktif: {primaryMeta.label}</span>
-              </div>
-
               <h1 className="max-w-3xl font-display text-3xl font-medium leading-[1.08] tracking-[-0.025em] sm:text-5xl lg:text-[52px] text-foreground">
                 Sistem Telemetri &amp; Pemantauan Stok Kendaraan
               </h1>
@@ -532,11 +540,12 @@ function Landing() {
 
             <div className="lg:col-span-5">
               <div
+                aria-label="Pratinjau contoh kartu telemetri unit target Mirage"
                 className={cn(
                   "rounded-[6px] border p-5",
                   isGcuiPrimary
                     ? "border-[var(--gc-border)] bg-[var(--gc-surface)] shadow-[var(--gc-shadow-sm)]"
-                    : "border-hairline bg-card/95",
+                    : "border-hairline bg-card",
                 )}
               >
                 <div
@@ -545,14 +554,52 @@ function Landing() {
                     isGcuiPrimary ? "border-[var(--gc-border)]" : "border-hairline",
                   )}
                 >
-                  <div className="flex items-center gap-2">
-                    <Led tone="emerald" />
-                    <span className="text-sm font-medium text-foreground">
-                      Ringkasan Node ORION v2.0
-                    </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Led tone="emerald" />
+                      <span className="truncate text-sm font-medium text-foreground">
+                        Bay A-01 · Mirage Exceed CVT
+                      </span>
+                    </div>
+                    <p className="mt-0.5 num text-xs text-muted-foreground">
+                      MITSUBISHI-STOCK-01 · Node ORION v2.0
+                    </p>
                   </div>
-                  <span className="num text-xs text-muted-foreground">Live MySQL · Simulasi</span>
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-[4px] border px-2 py-0.5 num text-xs font-medium",
+                      isGcuiPrimary
+                        ? "border-[var(--gc-success-border)] bg-[var(--gc-success-bg)] text-[var(--gc-success)]"
+                        : "border-emerald/40 bg-emerald/15 text-emerald",
+                    )}
+                  >
+                    12.60 V
+                  </span>
                 </div>
+
+                {/* Voltage health scale bar vs critical threshold 11.80 V */}
+                <div className="mt-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>Contoh acuan voltase baterai</span>
+                    <span className="num font-medium text-foreground">+0.80 V di atas 11.80 V</span>
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "relative h-2 w-full overflow-hidden rounded-full",
+                      isGcuiPrimary ? "bg-[var(--gc-surface-alt)]" : "bg-secondary",
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "h-full rounded-full",
+                        isGcuiPrimary ? "bg-[var(--gc-primary)]" : "bg-emerald",
+                      )}
+                      style={{ width: "80%" }}
+                    />
+                  </div>
+                </div>
+
                 <div className="mt-4 grid grid-cols-2 gap-4">
                   <div>
                     <div className="label-hmi">Bus diagnostik</div>
@@ -561,22 +608,24 @@ function Landing() {
                     </div>
                   </div>
                   <div>
+                    <div className="label-hmi">Arus tidur R5 (10 Ω)</div>
+                    <div className="mt-1 num text-sm font-medium text-foreground">410 µA</div>
+                  </div>
+                  <div>
                     <div className="label-hmi">Sakelar sensor</div>
                     <div className="mt-1 num text-sm font-medium text-foreground">
-                      High-Side AO3401A
+                      AO3401A (40 ms)
                     </div>
                   </div>
                   <div>
-                    <div className="label-hmi">Memori offline</div>
+                    <div className="label-hmi">Memori cadangan</div>
                     <div className="mt-1 num text-sm font-medium text-foreground">2.020 slot</div>
                   </div>
-                  <div>
-                    <div className="label-hmi">Target arus tidur</div>
-                    <div className="mt-1 num text-sm font-medium text-foreground">
-                      &lt; 500 µA (R5 10 Ω)
-                    </div>
-                  </div>
                 </div>
+                <p className="mt-3 border-t border-hairline pt-2.5 text-xs text-muted-foreground">
+                  Angka di atas adalah acuan awal uji meja, bukan bacaan langsung sebelum API
+                  dibuka.
+                </p>
               </div>
             </div>
           </div>
@@ -804,7 +853,9 @@ function Landing() {
                     <span className="num text-xl font-medium text-foreground">{spec.val}</span>
                     <span className="num text-xs text-muted-foreground">({spec.sub})</span>
                   </dd>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{spec.desc}</p>
+                  <dd className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    {spec.desc}
+                  </dd>
                 </div>
               ))}
             </dl>

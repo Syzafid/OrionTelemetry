@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { BatteryWarning, CheckCircle2, Clock, Flame, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Flame } from "lucide-react";
 import { toast } from "sonner";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { ALT_VERIFY_V, voltageHistory } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
-import { formatGcuiPredictionStatus } from "./gcui-formatters";
+import { formatGcuiPredictionStatus, resolveUnitVoltageSeries } from "./gcui-formatters";
 import {
   GcuiCard,
   GcuiEmptyState,
@@ -24,7 +24,7 @@ interface GcuiWarmupPageProps {
 type WarmupFilter = "ALL" | "URGENT" | "ACTIVE";
 
 export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
-  const { units, configs, history, dispatchWarmup } = useTelemetry();
+  const { units, configs, history, dataSource, dispatchWarmup } = useTelemetry();
   const [filter, setFilter] = useState<WarmupFilter>("ALL");
   const isCompact = useGcuiIsCompact();
 
@@ -32,10 +32,12 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
     return units
       .map((u) => {
         const critV = configs[u.unit_id]?.crit_v ?? 11.8;
-        const hist =
-          history[u.unit_id] && history[u.unit_id]!.length >= 1
-            ? history[u.unit_id]!
-            : voltageHistory(u.telemetry.v_bat, u.telemetry.engine_on);
+        const hist = resolveUnitVoltageSeries(
+          u,
+          history[u.unit_id],
+          dataSource,
+          voltageHistory,
+        ).points;
         const pred = computeBatteryPrediction(
           hist,
           u.telemetry.v_bat,
@@ -59,7 +61,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
         (a, b) =>
           a.priorityScore - b.priorityScore || a.unit.telemetry.v_bat - b.unit.telemetry.v_bat,
       );
-  }, [units, configs, history]);
+  }, [units, configs, history, dataSource]);
 
   const counts = useMemo(() => {
     let urgent = 0;
@@ -99,9 +101,9 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
             label="Prioritas Segera"
             value={counts.urgent}
             unit="unit"
+            emphasis={counts.urgent > 0 ? "primary" : "default"}
             deltaText="Tegangan di bawah ambang kritis"
             tone={counts.urgent > 0 ? "danger" : "success"}
-            icon={<BatteryWarning className="h-4 w-4" aria-hidden="true" />}
           />
           <GcuiKpiCard
             label="Siaga Penurunan"
@@ -109,7 +111,6 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
             unit="unit"
             deltaText="Di bawah 12.30 V tanpa mesin menyala"
             tone={counts.standbyWarn > 0 ? "warning" : "success"}
-            icon={<Clock className="h-4 w-4" aria-hidden="true" />}
           />
           <GcuiKpiCard
             label="Sedang Pemanasan"
@@ -117,7 +118,6 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
             unit="unit"
             deltaText="Alternator sedang mengisi aki"
             tone="info"
-            icon={<Flame className="h-4 w-4" aria-hidden="true" />}
           />
           <GcuiKpiCard
             label="Cadangan Sehat"
@@ -125,7 +125,6 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
             unit="unit"
             deltaText="Tegangan stabil di atas 12.30 V"
             tone="success"
-            icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
           />
         </div>
 

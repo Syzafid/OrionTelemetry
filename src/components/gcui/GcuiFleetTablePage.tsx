@@ -49,7 +49,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { formatGcuiPredictionStatus, formatGcuiRssi } from "./gcui-formatters";
+import {
+  formatGcuiPredictionStatus,
+  formatGcuiRssi,
+  resolveUnitVoltageSeries,
+} from "./gcui-formatters";
 import type { GcuiTheme } from "./gcui-theme";
 import {
   GcuiEmptyState,
@@ -276,10 +280,12 @@ export function GcuiFleetTablePage({
           const cat = classifyUnitHealthCategory(u, critV);
           const tone: GcuiTone =
             cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warning" : "success";
-          const hist =
-            history[u.unit_id] && history[u.unit_id]!.length >= 2
-              ? history[u.unit_id]!
-              : voltageHistory(u.telemetry.v_bat, u.telemetry.engine_on);
+          const hist = resolveUnitVoltageSeries(
+            u,
+            history[u.unit_id],
+            dataSource,
+            voltageHistory,
+          ).points;
           return (
             <div className="flex items-center gap-3">
               <div className="gcui-mono">
@@ -313,10 +319,12 @@ export function GcuiFleetTablePage({
       {
         id: "soc",
         accessorFn: (row) => {
-          const hist =
-            history[row.unit_id] && history[row.unit_id]!.length > 0
-              ? history[row.unit_id]!
-              : voltageHistory(row.telemetry.v_bat, row.telemetry.engine_on);
+          const hist = resolveUnitVoltageSeries(
+            row,
+            history[row.unit_id],
+            dataSource,
+            voltageHistory,
+          ).points;
           return computeBatteryPrediction(
             hist,
             row.telemetry.v_bat,
@@ -340,10 +348,12 @@ export function GcuiFleetTablePage({
           const cat = classifyUnitHealthCategory(u, critV);
           const barTone: GcuiTone =
             cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warning" : "success";
-          const hist =
-            history[u.unit_id] && history[u.unit_id]!.length > 0
-              ? history[u.unit_id]!
-              : voltageHistory(u.telemetry.v_bat, u.telemetry.engine_on);
+          const hist = resolveUnitVoltageSeries(
+            u,
+            history[u.unit_id],
+            dataSource,
+            voltageHistory,
+          ).points;
           const pred = computeBatteryPrediction(
             hist,
             u.telemetry.v_bat,
@@ -806,10 +816,12 @@ export function GcuiFleetTablePage({
                   cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warning" : "success";
                 const healthLabel =
                   cat === "CRITICAL" ? "Kritis Aki" : cat === "WARNING" ? "Perhatian" : "Sehat";
-                const hist =
-                  history[u.unit_id] && history[u.unit_id]!.length >= 2
-                    ? history[u.unit_id]!
-                    : voltageHistory(u.telemetry.v_bat, u.telemetry.engine_on);
+                const hist = resolveUnitVoltageSeries(
+                  u,
+                  history[u.unit_id],
+                  dataSource,
+                  voltageHistory,
+                ).points;
                 const pred = computeBatteryPrediction(
                   hist,
                   u.telemetry.v_bat,

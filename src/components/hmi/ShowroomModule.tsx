@@ -130,7 +130,7 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                 </button>
               )}
               <div className="hidden shrink-0 rounded-[4px] border border-hairline bg-background/80 px-3 py-1 text-right sm:block">
-                <div className="label-hmi text-[11px]">VIN · {selected.color}</div>
+                <div className="label-hmi text-xs">VIN · {selected.color}</div>
                 <div className="num text-xs font-medium text-foreground">{selected.vin}</div>
               </div>
             </div>
@@ -383,7 +383,7 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                     </span>
                     <span
                       className={cn(
-                        "num inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap",
+                        "num inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
                         uConn.isOnline
                           ? "border-emerald/45 bg-emerald/15 text-emerald"
                           : "border-hairline bg-secondary/70 text-muted-foreground",

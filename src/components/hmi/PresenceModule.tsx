@@ -180,7 +180,7 @@ export function PresenceModule() {
           <button
             type="button"
             onClick={pollNow}
-            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-amber/70 bg-amber/15 px-3 py-1 text-[11px] font-semibold text-foreground hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-amber/70 bg-amber/15 px-3 py-1 text-xs font-semibold text-foreground hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Muat Ulang API
           </button>
@@ -209,7 +209,7 @@ export function PresenceModule() {
               <div className="font-display text-xs tracking-[0.08em] text-foreground">
                 Proteksi Putus Wi-Fi Massal
               </div>
-              <div className="num text-[11px] text-muted-foreground">{guardEval.reasonText}</div>
+              <div className="num text-xs text-muted-foreground">{guardEval.reasonText}</div>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 num text-xs">
@@ -290,14 +290,14 @@ export function PresenceModule() {
                   aria-pressed={active}
                   onClick={() => setPresenceFilter(f.id)}
                   className={cn(
-                    "num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                    "num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                     active
                       ? FILTER_ACTIVE_TONES[f.tone]
                       : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
                   )}
                 >
                   <span>{f.label}</span>
-                  <span className="rounded-[4px] bg-card px-1.5 py-0.5 text-[11px] font-medium">
+                  <span className="rounded-[4px] bg-card px-1.5 py-0.5 text-xs font-medium">
                     {f.count}
                   </span>
                 </button>
@@ -309,7 +309,7 @@ export function PresenceModule() {
                 type="button"
                 onClick={pollNow}
                 title="Sinkronisasi data terbaru dari server sekarang"
-                className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-background px-3 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="num inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-background px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <RefreshCw size={13} strokeWidth={1.5} aria-hidden="true" />
                 <span>Segarkan Data ({lastSyncTime ?? "--"})</span>
@@ -319,7 +319,7 @@ export function PresenceModule() {
         </div>
 
         {/* Sandbox Controls & Cross-Module Navigation Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/60 pt-2 num text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/60 pt-2 num text-xs">
           <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
             <span className="font-semibold text-foreground">
               {selected.bay} · {selected.model}
@@ -329,7 +329,7 @@ export function PresenceModule() {
             </span>
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                 conn.isOnline
                   ? "border-emerald/50 bg-emerald/15 text-emerald"
                   : "border-hairline bg-secondary/80 text-foreground",
@@ -370,18 +370,18 @@ export function PresenceModule() {
           <div className="flex flex-wrap items-center gap-1.5">
             {!isLiveApi && (
               <div className="flex flex-wrap items-center gap-1.5 border-r border-hairline/70 pr-2 mr-0.5">
-                <span className="text-[11px] text-muted-foreground">Uji Sandbox:</span>
+                <span className="text-xs text-muted-foreground">Uji Sandbox:</span>
                 <button
                   type="button"
                   onClick={() => simulate(selected.in_yard ? "DEPARTED" : "STANDBY")}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/40 px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/40 px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {selected.in_yard ? "Simulasikan Keluar Yard" : "Kembalikan ke Yard"}
                 </button>
                 <button
                   type="button"
                   onClick={() => simulateBurstSync(selected.unit_id)}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-amber/50 bg-amber/10 px-2.5 py-1 text-[11px] font-semibold text-amber hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-amber/50 bg-amber/10 px-2.5 py-1 text-xs font-semibold text-amber hover:bg-amber/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Simulasi 28 Data Offline
                 </button>
@@ -391,14 +391,14 @@ export function PresenceModule() {
             <button
               type="button"
               onClick={() => setActiveModule("01")}
-              className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Topologi &amp; RF (01)
             </button>
             <button
               type="button"
               onClick={() => setActiveModule("06")}
-              className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center rounded-[4px] border border-input bg-card px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Config Debounce (06)
             </button>
@@ -411,7 +411,7 @@ export function PresenceModule() {
           title="Presensi Unit & Antrean Dua Tingkat"
           code="BUF"
           guideTarget="m05-buffer"
-          right={<span className="num text-[11px] text-muted-foreground">Maks 2.020 Slot</span>}
+          right={<span className="num text-xs text-muted-foreground">Maks 2.020 Slot</span>}
         >
           {/* Scalable Unit Selector (pills <= 12, zone + select > 12) */}
           <UnitQuickSelector
@@ -435,11 +435,11 @@ export function PresenceModule() {
             )}
             emptyContent={
               <div className="mb-3 flex flex-wrap items-center gap-2 py-1 num text-xs text-muted-foreground">
-                <span>Tidak ada unit sesuai filter.</span>
+                <span>Tidak ada unit cocok dengan filter aktif</span>
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Reset Filter
                 </button>
@@ -448,23 +448,23 @@ export function PresenceModule() {
           />
 
           {/* Architecture Spec Banner */}
-          <div className="mb-3 space-y-1.5 rounded-[4px] border border-hairline bg-background/60 p-2.5 num text-[11px]">
+          <div className="mb-3 space-y-1.5 rounded-[4px] border border-hairline bg-background/60 p-2.5 num text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-sans text-[11px] font-semibold text-foreground">
+              <span className="font-sans text-xs font-semibold text-foreground">
                 Arsitektur Antrean Dua Tingkat (Two-Tier Queue)
               </span>
-              <span className="rounded-[4px] border border-hairline bg-secondary/60 px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+              <span className="rounded-[4px] border border-hairline bg-secondary/60 px-1.5 py-0.5 text-xs font-medium text-foreground">
                 Kapasitas: 2.020 Slot
               </span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted-foreground">
               <span>Tier 1: 20 Slot (RTC SRAM Cepat)</span>
               <span>Tier 2: 2.000 Slot (LittleFS Flash)</span>
             </div>
           </div>
 
           {/* Tier 1 Visualization: Honest Slot Occupancy (No fabricated hex addresses) */}
-          <div className="mb-2 flex items-center justify-between num text-[11px] text-muted-foreground">
+          <div className="mb-2 flex items-center justify-between num text-xs text-muted-foreground">
             <span className="font-sans font-medium text-foreground">
               Tier 1: Antrean RTC SRAM (20 Slot)
             </span>
@@ -482,12 +482,12 @@ export function PresenceModule() {
                     occupied ? "border-amber/60 bg-amber/10" : "border-hairline",
                   )}
                 >
-                  <span className="num text-[11px] text-muted-foreground">
+                  <span className="num text-xs text-muted-foreground">
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <span
                     className={cn(
-                      "num text-[11px] font-semibold tracking-tight",
+                      "num text-xs font-semibold tracking-tight",
                       occupied ? "text-amber" : "text-dim",
                     )}
                   >
@@ -499,7 +499,7 @@ export function PresenceModule() {
           </div>
 
           {used > 20 && (
-            <div className="mt-2.5 flex items-center justify-between rounded-[4px] border border-amber/40 bg-amber/5 p-2 num text-[11px] text-amber">
+            <div className="mt-2.5 flex items-center justify-between rounded-[4px] border border-amber/40 bg-amber/5 p-2 num text-xs text-amber">
               <span className="flex items-center gap-1.5">
                 <Led tone="amber" />
                 Spillover Flash Non-Volatil Tier-2
@@ -514,7 +514,7 @@ export function PresenceModule() {
               {used > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-amber">{used} rekaman tertahan</span>
-                  <span className="rounded-[4px] border border-amber/50 bg-amber/10 px-1.5 py-0.5 text-[11px] text-amber">
+                  <span className="rounded-[4px] border border-amber/50 bg-amber/10 px-1.5 py-0.5 text-xs text-amber">
                     {used > 20 ? "Tier 1 + Tier 2 Flash (> 20)" : "Tier 1 RTC Cache (<= 20)"}
                   </span>
                 </div>
@@ -535,13 +535,13 @@ export function PresenceModule() {
                 <button
                   type="button"
                   onClick={() => flushBuffer(selected.unit_id)}
-                  className="num inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-emerald/50 bg-emerald/10 px-2.5 py-1 text-[11px] font-semibold text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="num inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-emerald/50 bg-emerald/10 px-2.5 py-1 text-xs font-semibold text-emerald hover:bg-emerald/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <CheckCircle2 size={13} strokeWidth={1.5} aria-hidden="true" />
                   <span>Konfirmasi / Reset Antrean</span>
                 </button>
               )}
-              <span className="num text-[11px] text-muted-foreground">
+              <span className="num text-xs text-muted-foreground">
                 Boot #{selected.telemetry.boot}
               </span>
             </div>
@@ -549,7 +549,7 @@ export function PresenceModule() {
 
           <div data-guide-target="m05-buffer-actions" className="mt-3 space-y-3">
             {/* Honest Queue Callout */}
-            <div className="rounded-[4px] border border-hairline bg-background/50 p-3 num text-[11px] leading-relaxed">
+            <div className="rounded-[4px] border border-hairline bg-background/50 p-3 num text-xs leading-relaxed">
               <div className="flex items-center gap-2">
                 <HardDriveUpload
                   size={14}
@@ -570,7 +570,7 @@ export function PresenceModule() {
                       : `Unit Sedang Standby / Offline (${conn.badgeText})`}
                 </span>
               </div>
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {used > 0
                   ? "Node menyimpan rekaman di Tier-1 RTC SRAM & Tier-2 LittleFS Flash selama terputus. Firmware ESP32 mengirim batch FIFO per 5 rekaman secara otomatis begitu terhubung ke Wi-Fi gudang atau hotspot teknisi."
                   : conn.isOnline
@@ -582,7 +582,7 @@ export function PresenceModule() {
             {/* Real Burst Sync History from audit_logs */}
             <div className="rounded-[4px] border border-hairline/80 bg-background/40 p-3">
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="label-hmi text-[11px] text-foreground flex items-center gap-1.5">
+                <span className="label-hmi text-xs text-foreground flex items-center gap-1.5">
                   <History
                     size={12}
                     strokeWidth={1.5}
@@ -591,26 +591,26 @@ export function PresenceModule() {
                   />
                   Riwayat Burst Sync Terkirim (Audit Server)
                 </span>
-                <span className="num text-[11px] text-muted-foreground">
+                <span className="num text-xs text-muted-foreground">
                   {burstSyncAuditRows.length} Terbaru
                 </span>
               </div>
               {burstSyncAuditRows.length > 0 ? (
-                <ul className="space-y-1.5 num text-[11px]">
+                <ul className="space-y-1.5 num text-xs">
                   {burstSyncAuditRows.map((ev) => (
                     <li
                       key={ev.id}
                       className="flex flex-wrap items-baseline justify-between gap-2 border-t border-hairline/40 pt-1.5 first:border-t-0 first:pt-0"
                     >
                       <span className="text-foreground/90">{ev.message}</span>
-                      <span className="text-[11px] text-muted-foreground shrink-0">
+                      <span className="text-xs text-muted-foreground shrink-0">
                         {ev.created_at}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="num text-[11px] text-muted-foreground">
+                <p className="num text-xs text-muted-foreground">
                   Belum ada histori event BURST_SYNC yang tercatat pada sesi audit ini.
                 </p>
               )}
@@ -619,7 +619,7 @@ export function PresenceModule() {
 
           {/* Filtered Fleet Presence Directory */}
           <div className="mt-4 border-t border-hairline pt-3">
-            <div className="label-hmi mb-2 text-[11px]">
+            <div className="label-hmi mb-2 text-xs">
               Direktori Presensi Armada ({filteredUnits.length} Unit)
             </div>
             {filteredUnits.length === 0 ? (
@@ -628,7 +628,7 @@ export function PresenceModule() {
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1 text-[11px] font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1 text-xs font-semibold text-foreground hover:border-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Reset Filter
                 </button>
@@ -646,7 +646,7 @@ export function PresenceModule() {
                       aria-pressed={u.unit_id === selected.unit_id}
                       onClick={() => selectUnit(u.unit_id)}
                       className={cn(
-                        "flex min-h-[44px] shrink-0 cursor-pointer items-center justify-between rounded-[4px] border px-2.5 py-2 text-left num text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                        "flex min-h-[44px] shrink-0 cursor-pointer items-center justify-between rounded-[4px] border px-2.5 py-2 text-left num text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                         "w-[235px] snap-start lg:w-full",
                         u.unit_id === selected.unit_id
                           ? "border-foreground/70 bg-foreground/[0.06]"
@@ -658,15 +658,15 @@ export function PresenceModule() {
                         <span className="font-medium text-foreground truncate block sm:inline">
                           {u.model}
                         </span>{" "}
-                        <span className="text-[11px] text-muted-foreground">({u.trim})</span>
+                        <span className="text-xs text-muted-foreground">({u.trim})</span>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {fmtV(u.telemetry.v_bat)}V
                         </span>
                         <span
                           className={cn(
-                            "rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
+                            "rounded-[4px] border px-1.5 py-0.5 text-xs font-semibold",
                             u.in_yard
                               ? uConn.isOnline
                                 ? "border-emerald/40 bg-emerald/15 text-emerald"
@@ -708,7 +708,7 @@ export function PresenceModule() {
                   aria-pressed={unitScope === "ALL"}
                   onClick={() => setUnitScope("ALL")}
                   className={cn(
-                    "num min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "num min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     unitScope === "ALL"
                       ? "border-foreground/70 bg-foreground/10 text-foreground"
                       : "border-input text-muted-foreground hover:text-foreground",
@@ -721,7 +721,7 @@ export function PresenceModule() {
                   aria-pressed={unitScope === "SELECTED"}
                   onClick={() => setUnitScope("SELECTED")}
                   className={cn(
-                    "num min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "num min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     unitScope === "SELECTED"
                       ? "border-foreground/70 bg-foreground/10 text-foreground"
                       : "border-input text-muted-foreground hover:text-foreground",
@@ -740,7 +740,7 @@ export function PresenceModule() {
                   aria-pressed={logViewMode === "PAIRED"}
                   onClick={() => setLogViewMode("PAIRED")}
                   className={cn(
-                    "num min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "num min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     logViewMode === "PAIRED"
                       ? "border-emerald/60 bg-emerald/15 text-emerald"
                       : "border-input text-muted-foreground hover:text-foreground",
@@ -753,7 +753,7 @@ export function PresenceModule() {
                   aria-pressed={logViewMode === "RAW"}
                   onClick={() => setLogViewMode("RAW")}
                   className={cn(
-                    "num min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "num min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     logViewMode === "RAW"
                       ? "border-foreground/70 bg-foreground/10 text-foreground"
                       : "border-input text-muted-foreground hover:text-foreground",
@@ -772,7 +772,7 @@ export function PresenceModule() {
                   ? "Tidak ada log pergerakan cocok dengan filter atau pencarian."
                   : "Belum ada catatan pergerakan unit di luar area gudang."}
               </div>
-              <p className="max-w-md text-[11px]">
+              <p className="max-w-md text-xs">
                 Event keluar-masuk otomatis dicatat saat unit meninggalkan jangkauan Wi-Fi gudang
                 melewati debounce 3x miss scan.
               </p>
@@ -780,7 +780,7 @@ export function PresenceModule() {
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-[11px] font-semibold text-foreground hover:border-foreground/60"
+                  className="min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border border-input bg-secondary/50 px-3 py-1.5 text-xs font-semibold text-foreground hover:border-foreground/60"
                 >
                   Reset Filter
                 </button>
@@ -799,21 +799,21 @@ export function PresenceModule() {
                       <div className="flex items-center justify-between gap-2">
                         <div>
                           <span className="font-semibold text-foreground">{row.id}</span>
-                          <div className="text-[11px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             {u?.model ?? row.unit_id} (Bay {u?.bay ?? "--"})
                           </div>
                         </div>
-                        <span className="rounded-[4px] border border-hairline bg-secondary/50 px-2 py-0.5 text-[11px] text-foreground">
+                        <span className="rounded-[4px] border border-hairline bg-secondary/50 px-2 py-0.5 text-xs text-foreground">
                           {row.durationLabel}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 border-t border-hairline/50 pt-2 text-[11px]">
+                      <div className="grid grid-cols-2 gap-2 border-t border-hairline/50 pt-2 text-xs">
                         <div>
-                          <span className="text-muted-foreground block text-[11px]">Keluar:</span>
+                          <span className="text-muted-foreground block text-xs">Keluar:</span>
                           <span className="text-foreground">{row.exitTime}</span>
                         </div>
                         <div>
-                          <span className="text-muted-foreground block text-[11px]">Kembali:</span>
+                          <span className="text-muted-foreground block text-xs">Kembali:</span>
                           {row.isStillAway ? (
                             <span className="inline-flex items-center gap-1.5 text-amber font-semibold">
                               <Led tone="amber" />
@@ -824,7 +824,7 @@ export function PresenceModule() {
                           )}
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-muted-foreground">
                         <span>{row.zoneRoute}</span>
                         <span>{row.debounceText}</span>
                       </div>
@@ -838,7 +838,7 @@ export function PresenceModule() {
                               aria-pressed={on}
                               onClick={() => tagMovement(row.id, tg, row.pairedId ?? undefined)}
                               className={cn(
-                                "num min-h-[44px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-[11px] transition-colors",
+                                "num min-h-[44px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs transition-colors",
                                 on
                                   ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
                                   : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground",
@@ -884,26 +884,26 @@ export function PresenceModule() {
                           transition={{ duration: DURATION.instant, ease: EASE_STANDARD }}
                           className="border-b border-hairline/60"
                         >
-                          <td className="num py-2.5 pr-3 text-[11px] font-medium text-foreground">
+                          <td className="num py-2.5 pr-3 text-xs font-medium text-foreground">
                             <div>{row.id}</div>
                             {row.pairedId && (
-                              <div className="text-[11px] text-muted-foreground">
+                              <div className="text-xs text-muted-foreground">
                                 Masuk: {row.pairedId}
                               </div>
                             )}
                           </td>
                           <td className="py-2.5 pr-3">
-                            <div className="font-display text-[11px] font-medium  ">
+                            <div className="font-display text-xs font-medium  ">
                               {u?.model ?? row.unit_id}
                             </div>
-                            <div className="num text-[11px] text-muted-foreground">
+                            <div className="num text-xs text-muted-foreground">
                               Bay {u?.bay ?? "--"} · {row.zoneRoute}
                             </div>
                           </td>
-                          <td className="num py-2.5 pr-3 text-[11px] whitespace-nowrap">
+                          <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">
                             {row.exitTime}
                           </td>
-                          <td className="num py-2.5 pr-3 text-[11px] whitespace-nowrap">
+                          <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">
                             {row.isStillAway ? (
                               <span className="inline-flex items-center gap-1.5 text-amber font-semibold">
                                 <Led tone="amber" />
@@ -914,7 +914,7 @@ export function PresenceModule() {
                             )}
                           </td>
                           <td
-                            className="num py-2.5 pr-3 text-[11px] whitespace-nowrap"
+                            className="num py-2.5 pr-3 text-xs whitespace-nowrap"
                             title={
                               row.clockAdjusted
                                 ? "Estimasi waktu server akibat sinkronisasi jam NTP RTC"
@@ -925,7 +925,7 @@ export function PresenceModule() {
                               {row.durationLabel}
                             </span>
                           </td>
-                          <td className="num py-2.5 pr-3 text-[11px] text-emerald whitespace-nowrap">
+                          <td className="num py-2.5 pr-3 text-xs text-emerald whitespace-nowrap">
                             {row.debounceText}
                           </td>
                           <td className="py-2 pr-2">
@@ -941,7 +941,7 @@ export function PresenceModule() {
                                       tagMovement(row.id, tg, row.pairedId ?? undefined)
                                     }
                                     className={cn(
-                                      "num min-h-[44px] md:min-h-[28px] cursor-pointer rounded-[4px] border px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors",
+                                      "num min-h-[44px] md:min-h-[28px] cursor-pointer rounded-[4px] border px-2 py-0.5 text-xs whitespace-nowrap transition-colors",
                                       on
                                         ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
                                         : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground",
@@ -979,21 +979,21 @@ export function PresenceModule() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-foreground">{e.id}</span>
-                        <span className="rounded-[4px] border border-hairline bg-secondary/50 px-2 py-0.5 text-[11px]">
+                        <span className="rounded-[4px] border border-hairline bg-secondary/50 px-2 py-0.5 text-xs">
                           {e.event_type ?? "EXIT_YARD"}
                         </span>
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {u?.model ?? e.unit_id} (Bay {u?.bay ?? "--"}) · {e.from_zone ?? "YARD"}{" "}
                         -&gt; {e.to_zone ?? "OFFLINE"}
                       </div>
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between text-xs">
                         <span>{e.departed}</span>
                         <span>
                           {durLabel} · {resolveRawDebounceLabel(e)}
                         </span>
                       </div>
-                      <div className="text-[11px]">
+                      <div className="text-xs">
                         Status:{" "}
                         <strong
                           className={rawStatus.isStillAway ? "text-amber" : "text-foreground"}
@@ -1009,7 +1009,7 @@ export function PresenceModule() {
                             aria-pressed={e.tag === tg}
                             onClick={() => tagMovement(e.id, tg)}
                             className={cn(
-                              "num min-h-[44px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-[11px] transition-colors",
+                              "num min-h-[44px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs transition-colors",
                               e.tag === tg
                                 ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
                                 : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground",
@@ -1056,21 +1056,21 @@ export function PresenceModule() {
                       const isEnter = e.event_type === "ENTER_YARD";
                       return (
                         <tr key={e.id} className="border-b border-hairline/60">
-                          <td className="num py-2.5 pr-3 text-[11px] font-medium text-foreground">
+                          <td className="num py-2.5 pr-3 text-xs font-medium text-foreground">
                             {e.id}
                           </td>
                           <td className="py-2.5 pr-3">
-                            <div className="font-display text-[11px] font-medium  ">
+                            <div className="font-display text-xs font-medium  ">
                               {u?.model ?? e.unit_id}
                             </div>
-                            <div className="num text-[11px] text-muted-foreground">
+                            <div className="num text-xs text-muted-foreground">
                               Bay {u?.bay ?? "--"}
                             </div>
                           </td>
-                          <td className="num py-2.5 pr-3 text-[11px]">
+                          <td className="num py-2.5 pr-3 text-xs">
                             <span
                               className={cn(
-                                "rounded-[4px] border px-1.5 py-0.5 text-[11px] font-semibold",
+                                "rounded-[4px] border px-1.5 py-0.5 text-xs font-semibold",
                                 isEnter
                                   ? "border-emerald/40 bg-emerald/10 text-emerald"
                                   : "border-amber/40 bg-amber/10 text-amber",
@@ -1079,10 +1079,10 @@ export function PresenceModule() {
                               {e.from_zone ?? "YARD"} -&gt; {e.to_zone ?? "OFFLINE"}
                             </span>
                           </td>
-                          <td className="num py-2.5 pr-3 text-[11px] whitespace-nowrap">
+                          <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">
                             {e.departed}
                           </td>
-                          <td className="num py-2.5 pr-3 text-[11px] whitespace-nowrap">
+                          <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">
                             {rawStatus.isStillAway ? (
                               <span className="inline-flex items-center gap-1.5 text-amber font-semibold">
                                 <Led tone="amber" />
@@ -1092,10 +1092,8 @@ export function PresenceModule() {
                               <span>{rawStatus.label}</span>
                             )}
                           </td>
-                          <td className="num py-2.5 pr-3 text-[11px] whitespace-nowrap">
-                            {durLabel}
-                          </td>
-                          <td className="num py-2.5 pr-3 text-[11px] text-emerald whitespace-nowrap">
+                          <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">{durLabel}</td>
+                          <td className="num py-2.5 pr-3 text-xs text-emerald whitespace-nowrap">
                             {resolveRawDebounceLabel(e)}
                           </td>
                           <td className="py-2.5">
@@ -1107,7 +1105,7 @@ export function PresenceModule() {
                                   aria-pressed={e.tag === tg}
                                   onClick={() => tagMovement(e.id, tg)}
                                   className={cn(
-                                    "num min-h-[44px] md:min-h-[34px] cursor-pointer rounded-[4px] border px-2 py-1 text-[11px] transition-colors",
+                                    "num min-h-[44px] md:min-h-[34px] cursor-pointer rounded-[4px] border px-2 py-1 text-xs transition-colors",
                                     e.tag === tg
                                       ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
                                       : "border-input text-muted-foreground hover:border-muted-foreground hover:text-foreground",
