@@ -4,10 +4,12 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Cpu,
+  ExternalLink,
   History,
   Link2,
   Link2Off,
   Lock,
+  Monitor,
   RefreshCw,
   Search,
   Sliders,
@@ -15,7 +17,9 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { DASHBOARD_UI_OPTIONS } from "@/lib/dashboard-ui-preference";
 import {
   getUnitConnectionState,
   type AuditSeverity,
@@ -115,12 +119,25 @@ export function ConfigModule() {
     tickets,
     updateTicketStatus,
     dataSource,
+    apiUrl,
     apiStatus,
     isOfflineSnapshot,
     lastSyncTime,
     pollNow,
     setActiveModule,
   } = useTelemetry();
+
+  const {
+    primaryUi,
+    source: uiSource,
+    updatedAt: uiUpdatedAt,
+    isSaving: isSavingUi,
+    setPrimaryUi,
+  } = useDashboardUi();
+  const [uiSwitchFeedback, setUiSwitchFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   const isLiveApi = dataSource === "LIVE_API";
   const [activeSubTab, setActiveSubTab] = useState<ConfigSubTab>("ONBOARDING");
@@ -1810,6 +1827,126 @@ export function ConfigModule() {
                   {isSavingCal ? "Menyimpan..." : "Simpan Parameter Kalibrasi ke NVS Flash"}
                 </span>
               </button>
+            </div>
+          </Panel>
+
+          {/* Full-width bottom panel: Global Primary Dashboard UI Switcher */}
+          <Panel
+            title="Pengaturan Tampilan Dashboard Utama (UI Utama)"
+            code="UI"
+            className="lg:col-span-2"
+            right={
+              <span
+                className={cn(
+                  "num inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold",
+                  uiSource === "server"
+                    ? "border-emerald/40 bg-emerald/10 text-emerald"
+                    : "border-hairline bg-secondary/60 text-muted-foreground",
+                )}
+              >
+                <Monitor size={12} aria-hidden="true" />
+                <span>
+                  {uiSource === "server"
+                    ? "Tersimpan Global (MySQL)"
+                    : uiSource === "local"
+                      ? "Tersimpan Lokal (Browser)"
+                      : "Default Sistem (GCUI)"}
+                </span>
+              </span>
+            }
+          >
+            <div className="space-y-3 num text-xs">
+              {uiSwitchFeedback && (
+                <div
+                  role="status"
+                  className={cn(
+                    "flex items-start gap-2 rounded-[4px] border p-2.5 text-xs",
+                    uiSwitchFeedback.ok
+                      ? "border-emerald/50 bg-emerald/10 text-emerald"
+                      : "border-amber/50 bg-amber/10 text-amber",
+                  )}
+                >
+                  <CheckCircle2 size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{uiSwitchFeedback.text}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {DASHBOARD_UI_OPTIONS.map((opt) => {
+                  const isPrimary = primaryUi === opt.id;
+                  return (
+                    <div
+                      key={opt.id}
+                      className={cn(
+                        "flex flex-col justify-between gap-3 rounded-[4px] border p-3.5 transition-colors",
+                        isPrimary
+                          ? "border-crimson/60 bg-crimson/[0.06]"
+                          : "border-hairline bg-background/50",
+                      )}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-display text-sm font-semibold text-foreground">
+                            {opt.label}
+                          </span>
+                          {isPrimary ? (
+                            <span className="rounded-[4px] border border-emerald/50 bg-emerald/15 px-2 py-0.5 text-[11px] font-semibold text-emerald">
+                              UI Utama Aktif
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground">{opt.route}</span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">{opt.badgeText}</div>
+                        <p className="font-sans text-xs leading-relaxed text-muted-foreground">
+                          {opt.description}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2.5">
+                        <button
+                          type="button"
+                          disabled={isPrimary || isSavingUi}
+                          onClick={async () => {
+                            const res = await setPrimaryUi(opt.id, {
+                              ...(isLiveApi ? { apiUrl } : {}),
+                              updatedBy: "Classic HMI Config",
+                            });
+                            setUiSwitchFeedback({
+                              ok: res.syncedGlobal,
+                              text: `${opt.label}: ${res.message}`,
+                            });
+                          }}
+                          className={cn(
+                            "inline-flex min-h-[44px] md:min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+                            isPrimary
+                              ? "border border-hairline bg-secondary text-muted-foreground"
+                              : "bg-foreground text-background hover:bg-foreground/90",
+                          )}
+                        >
+                          <span>{isPrimary ? "Sedang Menjadi UI Utama" : "Jadikan UI Utama"}</span>
+                        </button>
+                        <a
+                          href={opt.route}
+                          className="inline-flex min-h-[44px] md:min-h-[34px] items-center gap-1.5 rounded-[4px] border border-input bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span>Buka {opt.shortLabel}</span>
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Rute gerbang <strong className="text-foreground">/dashboard</strong> otomatis
+                mengikuti UI Utama. Tautan langsung{" "}
+                <strong className="text-foreground">/gcui/dashboard</strong> dan{" "}
+                <strong className="text-foreground">/classic</strong> tetap aktif kapan saja untuk
+                perbandingan kedua UI.
+                {uiUpdatedAt ? ` Pembaruan server terakhir: ${uiUpdatedAt}.` : ""}
+              </p>
             </div>
           </Panel>
         </div>

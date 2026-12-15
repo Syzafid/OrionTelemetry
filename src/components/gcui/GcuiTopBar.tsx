@@ -343,9 +343,9 @@ export function GcuiTopBar({
           </button>
 
           <a
-            href="/dashboard"
+            href="/classic"
             className="gcui-focus gcui-btn-secondary hidden min-h-[36px] items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium sm:inline-flex"
-            title="Buka tampilan HMI klasik"
+            title="Buka tampilan HMI klasik (/classic)"
           >
             <span>HMI Klasik</span>
             <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />

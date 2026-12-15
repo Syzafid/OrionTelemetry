@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { m } from "motion/react";
+import "@/styles/gcui.css";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { classifyUnitHealthCategory, computeFleetStatusCounts } from "@/lib/fleet-filter";
 import {

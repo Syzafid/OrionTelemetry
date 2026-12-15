@@ -151,7 +151,7 @@ export interface GcuiSearchResolution {
 export function parseGcuiSearchParams(search: string): GcuiSearchResolution {
   const raw = search.startsWith("?") ? search.slice(1) : search;
   const params = new URLSearchParams(raw);
-  const rawView = params.get("view")?.trim().toLowerCase() ?? "";
+  const rawView = (params.get("view") ?? params.get("module"))?.trim().toLowerCase() ?? "";
   const rawUnit = params.get("unit")?.trim().toUpperCase() ?? "";
 
   const view = VIEW_ALIASES[rawView] ?? null;

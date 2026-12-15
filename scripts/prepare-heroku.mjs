@@ -16,6 +16,7 @@ const PUBLIC_PHP_FILES = new Set([
   "get_data.php",
   "get_live_status.php",
   "simpan_data.php",
+  "ui_settings.php",
   "update_config.php",
   "export_csv.php",
   "export_excel.php",
@@ -88,6 +89,9 @@ Options -Indexes
   # Serve pre-rendered /dashboard without directory trailing-slash redirect
   RewriteRule ^dashboard(?:/.*)?$ /dashboard/index.html [L]
 
+  # Serve explicit permanent Classic HMI route /classic
+  RewriteRule ^classic(?:/.*)?$ /classic/index.html [L]
+
   # Serve pre-rendered /gcui and /gcui/dashboard (Google Cloud Console UI)
   RewriteRule ^gcui/?$ /gcui/index.html [L]
   RewriteRule ^gcui/dashboard(?:/.*)?$ /gcui/dashboard/index.html [L]
@@ -122,6 +126,7 @@ async function main() {
   await mkdir(outputPublicDir, { recursive: true });
   await prerenderRoute(server, "/", path.join(outputPublicDir, "index.html"));
   await prerenderRoute(server, "/dashboard", path.join(outputPublicDir, "dashboard", "index.html"));
+  await prerenderRoute(server, "/classic", path.join(outputPublicDir, "classic", "index.html"));
   await prerenderRoute(server, "/gcui", path.join(outputPublicDir, "gcui", "index.html"));
   await prerenderRoute(
     server,

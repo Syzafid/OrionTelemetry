@@ -100,7 +100,7 @@ if ($configuredOrigin === '*' || $configuredOrigin === '') {
 
 header("Access-Control-Allow-Origin: {$allowedOrigin}");
 header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Accept, X-Orion-Node, X-Burst-Sync, X-Node-Token, Authorization, Cache-Control, Pragma, Origin, X-Requested-With, X-Sync-SSID");
+header("Access-Control-Allow-Headers: Content-Type, Accept, X-Orion-Node, X-Burst-Sync, X-Node-Token, X-Admin-Token, Authorization, Cache-Control, Pragma, Origin, X-Requested-With, X-Sync-SSID");
 header("Access-Control-Allow-Private-Network: true");
 header("Access-Control-Max-Age: 86400"); // 24 hours cache for preflight
 if ($allowedOrigin !== '*') {

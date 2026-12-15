@@ -292,10 +292,10 @@ export function GcuiSidebar({
             </div>
 
             <a
-              href="/dashboard"
+              href="/classic"
               className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center justify-between rounded-[4px] px-3 text-xs font-medium"
             >
-              <span>Buka HMI Klasik (/dashboard)</span>
+              <span>Buka HMI Klasik (/classic)</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>

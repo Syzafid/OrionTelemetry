@@ -233,4 +233,16 @@ INSERT IGNORE INTO `system_events` (`id`, `unit_id`, `event_type`, `severity`, `
 VALUES
   (1, 'MITSUBISHI-STOCK-01', 'ADC_CALIBRATION', 'INFO', 'SOP C.1 4-point OLS calibration applied (slope=0.005412, offset=0.069)', DATE_SUB(NOW(), INTERVAL 8 HOUR));
 
--- 6. Seed Maintenance Tickets (Empty by default for single physical unit MITSUBISHI-STOCK-01)
+-- 6. TABLE & SEED: app_settings (Global Primary Dashboard UI Preference)
+CREATE TABLE IF NOT EXISTS `app_settings` (
+  `setting_key` VARCHAR(64) NOT NULL,
+  `setting_value` VARCHAR(255) NOT NULL,
+  `updated_by` VARCHAR(64) NULL,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`setting_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO `app_settings` (`setting_key`, `setting_value`, `updated_by`)
+VALUES ('primary_dashboard_ui', 'gcui', 'system_default');
+
+-- 7. Seed Maintenance Tickets (Empty by default for single physical unit MITSUBISHI-STOCK-01)

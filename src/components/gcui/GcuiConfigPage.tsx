@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock, Database, HardDriveUpload, RefreshCw, Save } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock,
+  Database,
+  ExternalLink,
+  HardDriveUpload,
+  Monitor,
+  RefreshCw,
+  Save,
+} from "lucide-react";
 import { toast } from "sonner";
+import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { DASHBOARD_UI_OPTIONS } from "@/lib/dashboard-ui-preference";
 import { olsCalibration } from "@/lib/calibration";
 import {
   buildWirePiggybackAck,
@@ -34,6 +45,14 @@ export function GcuiConfigPage() {
     flushBuffer,
     simulateBurstSync,
   } = useTelemetry();
+
+  const {
+    primaryUi,
+    source: uiSource,
+    updatedAt: uiUpdatedAt,
+    isSaving: isSavingUi,
+    setPrimaryUi,
+  } = useDashboardUi();
 
   const [activeTab, setActiveTab] = useState<ConfigTab>("params");
 
@@ -681,6 +700,111 @@ export function GcuiConfigPage() {
                 </div>
               </GcuiCard>
             )}
+
+            <GcuiCard
+              title="Pengaturan Tampilan Dashboard Utama (UI Utama)"
+              subtitle="Pilih antarmuka default saat pengguna membuka /dashboard. Kedua tampilan tetap tersimpan dan bisa dibuka langsung kapan saja."
+              className="xl:col-span-12"
+              actions={
+                <div className="flex items-center gap-2">
+                  <GcuiStatusPill
+                    label={
+                      uiSource === "server"
+                        ? "Tersimpan Global (MySQL)"
+                        : uiSource === "local"
+                          ? "Tersimpan Lokal (Browser)"
+                          : "Default Sistem (GCUI)"
+                    }
+                    tone={uiSource === "server" ? "success" : "info"}
+                  />
+                  <Monitor className="h-4 w-4 text-[var(--gc-ink-muted)]" aria-hidden="true" />
+                </div>
+              }
+            >
+              <div className="space-y-4 text-xs">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  {DASHBOARD_UI_OPTIONS.map((opt) => {
+                    const isPrimary = primaryUi === opt.id;
+                    return (
+                      <div
+                        key={opt.id}
+                        className={cn(
+                          "flex flex-col justify-between gap-3 rounded-[6px] border p-4 transition-colors",
+                          isPrimary
+                            ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)]/45"
+                            : "border-[var(--gc-border)] bg-[var(--gc-surface-alt)]/60",
+                        )}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-[var(--gc-ink)]">
+                              {opt.label}
+                            </span>
+                            {isPrimary ? (
+                              <GcuiStatusPill label="UI Utama Aktif" tone="success" />
+                            ) : (
+                              <span className="gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                                {opt.route}
+                              </span>
+                            )}
+                          </div>
+                          <p className="gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                            {opt.badgeText}
+                          </p>
+                          <p className="leading-relaxed text-[var(--gc-ink-secondary)]">
+                            {opt.description}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gc-border)] pt-3">
+                          <button
+                            type="button"
+                            disabled={isPrimary || isSavingUi}
+                            onClick={async () => {
+                              const res = await setPrimaryUi(opt.id, {
+                                ...(dataSource === "LIVE_API" ? { apiUrl } : {}),
+                                updatedBy: "GCUI Config",
+                              });
+                              if (res.syncedGlobal) {
+                                toast.success(`${opt.label} ditetapkan sebagai UI utama global.`);
+                              } else {
+                                toast.info(res.message);
+                              }
+                            }}
+                            className={cn(
+                              "min-h-[44px] rounded-[4px] px-3.5 text-xs font-medium lg:min-h-[36px]",
+                              isPrimary
+                                ? "gcui-btn-secondary opacity-70"
+                                : "gcui-focus gcui-btn-primary",
+                            )}
+                          >
+                            {isPrimary ? "Sedang Menjadi UI Utama" : "Jadikan UI Utama"}
+                          </button>
+                          <a
+                            href={opt.route}
+                            className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+                          >
+                            <span>Buka {opt.shortLabel}</span>
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-3.5 py-2.5 gcui-mono text-[11px] text-[var(--gc-ink-muted)]">
+                  <span>
+                    Rute gerbang <strong className="text-[var(--gc-ink)]">/dashboard</strong>{" "}
+                    mengikuti UI utama,{" "}
+                    <strong className="text-[var(--gc-ink)]">/gcui/dashboard</strong> &amp;{" "}
+                    <strong className="text-[var(--gc-ink)]">/classic</strong> selalu bisa dibuka
+                    langsung.
+                  </span>
+                  {uiUpdatedAt && <span>Diperbarui: {uiUpdatedAt}</span>}
+                </div>
+              </div>
+            </GcuiCard>
           </div>
         )}
       </div>

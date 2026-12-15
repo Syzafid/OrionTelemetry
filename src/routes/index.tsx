@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Cable, CheckCircle2, Cpu, Gauge, Server, Wifi } from "lucide-react";
 import { LandingWelcomeModal } from "@/components/LandingWelcomeModal";
+import { useDashboardUi } from "@/context/dashboard-ui-store";
+import { getDashboardUiMeta } from "@/lib/dashboard-ui-preference";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { ThemeToggle } from "@/components/hmi/ThemeToggle";
 import { Led } from "@/components/hmi/primitives";
@@ -209,6 +211,8 @@ const FEATURES = [
 ];
 
 function Landing() {
+  const { primaryUi } = useDashboardUi();
+  const primaryMeta = getDashboardUiMeta(primaryUi);
   const handleOpenDashboard = () => {
     void requestAppFullscreen();
   };
@@ -351,6 +355,28 @@ function Landing() {
                 >
                   <a href="#alur">Lihat Cara Kerja</a>
                 </Button>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 num text-xs text-muted-foreground">
+                <span>
+                  UI Utama:{" "}
+                  <strong className="font-medium text-foreground">{primaryMeta.label}</strong>
+                </span>
+                <span aria-hidden="true">|</span>
+                <Link
+                  to="/gcui/dashboard"
+                  onClick={handleOpenDashboard}
+                  className="inline-flex min-h-[44px] sm:min-h-0 items-center underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Cloud Console
+                </Link>
+                <Link
+                  to="/classic"
+                  onClick={handleOpenDashboard}
+                  className="inline-flex min-h-[44px] sm:min-h-0 items-center underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  HMI Klasik
+                </Link>
               </div>
             </div>
 
