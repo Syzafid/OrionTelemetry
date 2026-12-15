@@ -12,7 +12,7 @@
   },
   "scripts": {
     "compile": [
-      "rm -rf .output/public/dipo_api && mkdir -p .output/public/dipo_api && cp backend/dipo_api/db.php backend/dipo_api/get_data.php backend/dipo_api/get_live_status.php backend/dipo_api/simpan_data.php backend/dipo_api/update_config.php backend/dipo_api/export_csv.php backend/dipo_api/export_excel.php .output/public/dipo_api/"
+      "rm -rf .output/public/dipo_api && mkdir -p .output/public/dipo_api && cp backend/dipo_api/db.php backend/dipo_api/get_data.php backend/dipo_api/get_live_status.php backend/dipo_api/simpan_data.php backend/dipo_api/ui_settings.php backend/dipo_api/update_config.php backend/dipo_api/export_csv.php backend/dipo_api/export_excel.php .output/public/dipo_api/"
     ]
   }
 }
