@@ -12,7 +12,8 @@ import {
 import { toast } from "sonner";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
-import { DASHBOARD_UI_OPTIONS } from "@/lib/dashboard-ui-preference";
+import { useSafeNavigate } from "@/hooks/useSafeNavigate";
+import { buildCrossUiSwitchPath, DASHBOARD_UI_OPTIONS } from "@/lib/dashboard-ui-preference";
 import { olsCalibration } from "@/lib/calibration";
 import {
   buildWirePiggybackAck,
@@ -44,7 +45,10 @@ export function GcuiConfigPage() {
     pollNow,
     flushBuffer,
     simulateBurstSync,
+    fleetScale,
   } = useTelemetry();
+
+  const { createLinkClickHandler } = useSafeNavigate();
 
   const {
     primaryUi,
@@ -781,7 +785,36 @@ export function GcuiConfigPage() {
                             {isPrimary ? "Sedang Menjadi UI Utama" : "Jadikan UI Utama"}
                           </button>
                           <a
-                            href={opt.route}
+                            href={
+                              opt.id === "classic"
+                                ? buildCrossUiSwitchPath("classic", {
+                                    unitId: selected.unit_id,
+                                    gcuiView: "config",
+                                    dataSource,
+                                    fleetScale,
+                                  })
+                                : buildCrossUiSwitchPath("gcui", {
+                                    unitId: selected.unit_id,
+                                    gcuiView: "config",
+                                    dataSource,
+                                    fleetScale,
+                                  })
+                            }
+                            onClick={createLinkClickHandler(
+                              opt.id === "classic"
+                                ? buildCrossUiSwitchPath("classic", {
+                                    unitId: selected.unit_id,
+                                    gcuiView: "config",
+                                    dataSource,
+                                    fleetScale,
+                                  })
+                                : buildCrossUiSwitchPath("gcui", {
+                                    unitId: selected.unit_id,
+                                    gcuiView: "config",
+                                    dataSource,
+                                    fleetScale,
+                                  }),
+                            )}
                             className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
                           >
                             <span>Buka {opt.shortLabel}</span>

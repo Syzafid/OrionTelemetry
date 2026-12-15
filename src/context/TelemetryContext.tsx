@@ -45,6 +45,8 @@ export const SNAPSHOT_STORAGE_KEY = "orion_last_snapshot_v1";
 const MODULE_PARAM_MAP: Record<string, ModuleId> = {
   "01": "01",
   "1": "01",
+  overview: "01",
+  monitoring: "01",
   showroom: "01",
   topology: "01",
   "02": "02",
@@ -70,16 +72,20 @@ export interface DeepLinkResolution {
   unitId: string | null;
   requires12Scale: boolean;
   moduleId: ModuleId | null;
+  dataSource: DataSource | null;
+  fleetScale: FleetScale | null;
 }
 
 /**
- * Pure parser for URL query parameters (`?unit=MITSUBISHI-STOCK-08&module=fleet`).
+ * Pure parser for URL query parameters (`?unit=MITSUBISHI-STOCK-08&module=fleet&source=sim&scale=12`).
  */
 export function parseDeepLinkParams(search: string): DeepLinkResolution {
   const raw = search.startsWith("?") ? search.slice(1) : search;
   const params = new URLSearchParams(raw);
   const rawUnit = params.get("unit")?.trim().toUpperCase() ?? "";
-  const rawModule = params.get("module")?.trim().toLowerCase() ?? "";
+  const rawModule = (params.get("module") ?? params.get("view"))?.trim().toLowerCase() ?? "";
+  const rawSource = params.get("source")?.trim().toLowerCase() ?? "";
+  const rawScale = params.get("scale")?.trim() ?? "";
 
   let unitId: string | null = null;
   let requires12Scale = false;
@@ -97,8 +103,15 @@ export function parseDeepLinkParams(search: string): DeepLinkResolution {
   }
 
   const moduleId: ModuleId | null = MODULE_PARAM_MAP[rawModule] ?? null;
+  const dataSource: DataSource | null =
+    rawSource === "live" || rawSource === "live_api"
+      ? "LIVE_API"
+      : rawSource === "sim" || rawSource === "simulator"
+        ? "SIMULATOR"
+        : null;
+  const fleetScale: FleetScale | null = rawScale === "3" ? 3 : rawScale === "12" ? 12 : null;
 
-  return { unitId, requires12Scale, moduleId };
+  return { unitId, requires12Scale, moduleId, dataSource, fleetScale };
 }
 
 /** Resolves the write mutation endpoint (`update_config.php`) from a polling endpoint URL. */
@@ -233,8 +246,13 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       }
 
       const resolved = parseDeepLinkParams(window.location.search);
+      if (resolved.dataSource) {
+        setDataSource(resolved.dataSource);
+      }
       if (resolved.requires12Scale) {
         setFleetScaleState(12);
+      } else if (resolved.fleetScale !== null) {
+        setFleetScaleState(resolved.fleetScale);
       }
       if (resolved.unitId) {
         setSelectedId(resolved.unitId);

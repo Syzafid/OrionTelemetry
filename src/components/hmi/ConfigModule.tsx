@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
-import { DASHBOARD_UI_OPTIONS } from "@/lib/dashboard-ui-preference";
+import { useSafeNavigate } from "@/hooks/useSafeNavigate";
+import { buildCrossUiSwitchPath, DASHBOARD_UI_OPTIONS } from "@/lib/dashboard-ui-preference";
 import {
   getUnitConnectionState,
   type AuditSeverity,
@@ -125,7 +126,10 @@ export function ConfigModule() {
     lastSyncTime,
     pollNow,
     setActiveModule,
+    fleetScale,
   } = useTelemetry();
+
+  const { createLinkClickHandler } = useSafeNavigate();
 
   const {
     primaryUi,
@@ -1927,7 +1931,36 @@ export function ConfigModule() {
                           <span>{isPrimary ? "Sedang Menjadi UI Utama" : "Jadikan UI Utama"}</span>
                         </button>
                         <a
-                          href={opt.route}
+                          href={
+                            opt.id === "gcui"
+                              ? buildCrossUiSwitchPath("gcui", {
+                                  unitId: selected.unit_id,
+                                  moduleId: "06",
+                                  dataSource,
+                                  fleetScale,
+                                })
+                              : buildCrossUiSwitchPath("classic", {
+                                  unitId: selected.unit_id,
+                                  moduleId: "06",
+                                  dataSource,
+                                  fleetScale,
+                                })
+                          }
+                          onClick={createLinkClickHandler(
+                            opt.id === "gcui"
+                              ? buildCrossUiSwitchPath("gcui", {
+                                  unitId: selected.unit_id,
+                                  moduleId: "06",
+                                  dataSource,
+                                  fleetScale,
+                                })
+                              : buildCrossUiSwitchPath("classic", {
+                                  unitId: selected.unit_id,
+                                  moduleId: "06",
+                                  dataSource,
+                                  fleetScale,
+                                }),
+                          )}
                           className="inline-flex min-h-[44px] md:min-h-[34px] items-center gap-1.5 rounded-[4px] border border-input bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span>Buka {opt.shortLabel}</span>

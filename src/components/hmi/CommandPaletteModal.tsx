@@ -5,7 +5,9 @@ import {
   HardDriveUpload,
   Layers,
   LayoutGrid,
+  Monitor,
   Moon,
+  PanelsTopLeft,
   Search,
   Sun,
   Volume2,
@@ -15,6 +17,8 @@ import {
 import { useTelemetry, type ModuleId } from "@/context/TelemetryContext";
 import { useTheme } from "@/context/theme-store";
 import { getGuideTrack, type GuideTrackId } from "@/data/webGuideSteps";
+import { useSafeNavigate } from "@/hooks/useSafeNavigate";
+import { buildCrossUiSwitchPath, getCrossUiContextLabel } from "@/lib/dashboard-ui-preference";
 import { resolveExportEndpointUrl } from "@/lib/battery-analytics";
 import { buildFormattedExcelPrettier } from "@/lib/excel-export";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
@@ -79,6 +83,7 @@ export function CommandPaletteModal({
     auditLogs,
   } = useTelemetry();
   const { theme, toggleTheme } = useTheme();
+  const { navigate } = useSafeNavigate();
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -132,6 +137,13 @@ export function CommandPaletteModal({
   }, [dataSource, apiStatus, apiUrl, units, configs, history, tickets, auditLogs]);
 
   const isLiveApi = dataSource === "LIVE_API";
+  const gcuiSwitchHref = buildCrossUiSwitchPath("gcui", {
+    unitId: selected.unit_id,
+    moduleId: activeModule,
+    dataSource,
+    fleetScale,
+  });
+  const targetGcuiLabel = getCrossUiContextLabel("gcui", { moduleId: activeModule });
 
   const items = useMemo<PaletteItem[]>(() => {
     const q = query.trim().toLowerCase();
@@ -189,6 +201,30 @@ export function CommandPaletteModal({
             },
           ]
         : []),
+      {
+        id: "act-switch-gcui",
+        group: "ACTIONS",
+        title: "Beralih ke Google Cloud Console",
+        subtitle: `Buka ${targetGcuiLabel} untuk ${selected.bay} (${selected.unit_id})`,
+        badge: "GCUI",
+        tone: "dim",
+        onSelect: () => {
+          onClose();
+          navigate(gcuiSwitchHref);
+        },
+      },
+      {
+        id: "act-ui-settings",
+        group: "ACTIONS",
+        title: "Pengaturan Tampilan Dashboard Utama (UI Utama)",
+        subtitle: "Pilih Cloud Console atau HMI Klasik sebagai bawaan /dashboard",
+        badge: "Menu 06",
+        tone: "dim",
+        onSelect: () => {
+          setActiveModule("06");
+          onClose();
+        },
+      },
       {
         id: "act-excel",
         group: "ACTIONS",
@@ -320,6 +356,9 @@ export function CommandPaletteModal({
     onStartGuide,
     theme,
     toggleTheme,
+    gcuiSwitchHref,
+    targetGcuiLabel,
+    navigate,
   ]);
 
   useEffect(() => {
@@ -557,6 +596,18 @@ export function CommandPaletteModal({
                                       aria-hidden="true"
                                     />
                                   )
+                                ) : item.id === "act-switch-gcui" ? (
+                                  <PanelsTopLeft
+                                    size={14}
+                                    className="shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                  />
+                                ) : item.id === "act-ui-settings" ? (
+                                  <Monitor
+                                    size={14}
+                                    className="shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                  />
                                 ) : (
                                   <HardDriveUpload
                                     size={14}

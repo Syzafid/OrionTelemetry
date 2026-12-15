@@ -95,6 +95,12 @@
   --crimson: #c5221f;
   --dim: #5f6368;
   --scrim-backdrop: rgba(32, 33, 36, 0.42);
+  --hero-scrim: radial-gradient(
+    ellipse at 25% 60%,
+    rgba(248, 249, 250, 0.97) 0%,
+    rgba(248, 249, 250, 0.92) 56%,
+    rgba(248, 249, 250, 0.72) 100%
+  );
 
   /* Clean light CAD blueprint overrides for embedded VehicleTopologyMap */
   --topo-chassis: #f1f3f4;
@@ -194,6 +200,12 @@
   --crimson: #f28b82;
   --dim: #9aa0a6;
   --scrim-backdrop: rgba(0, 0, 0, 0.65);
+  --hero-scrim: radial-gradient(
+    ellipse at 25% 60%,
+    rgba(24, 25, 28, 0.96) 0%,
+    rgba(24, 25, 28, 0.85) 60%,
+    rgba(24, 25, 28, 0.58) 100%
+  );
 
   --topo-chassis: #202124;
   --topo-cabin: #1b1c1f;
@@ -218,6 +230,15 @@
 .gcui-root {
   background-color: var(--gc-bg);
   color: var(--gc-ink);
+}
+
+.gcui-root .label-hmi {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--gc-ink-muted);
 }
 
 .gcui-mono {

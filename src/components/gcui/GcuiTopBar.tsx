@@ -1,16 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Check,
   ChevronDown,
   ExternalLink,
+  Home,
   Layers,
   Menu,
+  Monitor,
   Moon,
   Radio,
   RefreshCw,
   Search,
   Sun,
 } from "lucide-react";
+import { toast } from "sonner";
+import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { useSafeNavigate } from "@/hooks/useSafeNavigate";
+import {
+  buildCrossUiSwitchPath,
+  DASHBOARD_UI_OPTIONS,
+  getCrossUiContextLabel,
+  getDashboardUiMeta,
+} from "@/lib/dashboard-ui-preference";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
 import {
@@ -52,7 +64,7 @@ export function GcuiTopBar({
   gcuiTheme,
   onToggleTheme,
   onToggleSidebar,
-  activeView: _activeView,
+  activeView,
   onNavigateView,
   onSelectUnitForDrawer,
   searchOpen,
@@ -60,19 +72,33 @@ export function GcuiTopBar({
 }: GcuiTopBarProps) {
   const {
     units,
+    selected,
     configs,
     dataSource,
     setDataSource,
+    apiUrl,
     apiStatus,
     fleetScale,
     setFleetScale,
     lastSyncTime,
     pollNow,
   } = useTelemetry();
+  const { primaryUi, isSaving: isSavingUi, setPrimaryUi } = useDashboardUi();
+  const { navigate, createLinkClickHandler } = useSafeNavigate();
 
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [syncMenuOpen, setSyncMenuOpen] = useState(false);
+  const [uiMenuOpen, setUiMenuOpen] = useState(false);
   const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  const classicSwitchHref = buildCrossUiSwitchPath("classic", {
+    unitId: selected.unit_id,
+    gcuiView: activeView,
+    dataSource,
+    fleetScale,
+  });
+  const primaryMeta = getDashboardUiMeta(primaryUi);
+  const targetClassicLabel = getCrossUiContextLabel("classic", { gcuiView: activeView });
   const refreshTimerRef = useRef<number | null>(null);
   const [lastSyncMs, setLastSyncMs] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -342,14 +368,140 @@ export function GcuiTopBar({
             )}
           </button>
 
-          <a
-            href="/classic"
-            className="gcui-focus gcui-btn-secondary hidden min-h-[36px] items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-xs font-medium sm:inline-flex"
-            title="Buka tampilan HMI klasik (/classic)"
-          >
-            <span>HMI Klasik</span>
-            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          </a>
+          <div className="gcui-control hidden items-center overflow-hidden rounded-[4px] bg-[var(--gc-surface)] sm:inline-flex">
+            <a
+              href={classicSwitchHref}
+              onClick={createLinkClickHandler(classicSwitchHref)}
+              className="gcui-focus inline-flex min-h-[34px] items-center gap-1.5 px-2.5 text-xs font-medium text-[var(--gc-ink)] transition-colors hover:bg-[var(--gc-hover)]"
+              title={`Buka HMI Klasik (${targetClassicLabel} · ${selected.bay})`}
+            >
+              <span>HMI Klasik</span>
+              <ExternalLink
+                className="h-3.5 w-3.5 text-[var(--gc-ink-muted)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </a>
+            <Popover open={uiMenuOpen} onOpenChange={setUiMenuOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Opsi antarmuka dan UI utama"
+                  title="Pilih UI Utama atau pindah tampilan"
+                  className="gcui-focus inline-flex min-h-[34px] w-7 items-center justify-center border-l border-[var(--gc-border)] text-[var(--gc-ink-secondary)] transition-colors hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                data-gcui-theme={gcuiTheme}
+                align="end"
+                className="gcui-portal w-80 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-[var(--gc-ink)] shadow-lg"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--gc-border)] pb-2">
+                    <span className="text-xs font-semibold text-[var(--gc-ink)]">
+                      Antarmuka Dashboard
+                    </span>
+                    <span className="rounded-[4px] bg-[var(--gc-active-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--gc-active-fg)]">
+                      UI Utama: {primaryMeta.shortLabel}
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] leading-relaxed text-[var(--gc-ink-muted)]">
+                    Membawa unit <strong className="text-[var(--gc-ink)]">{selected.bay}</strong> (
+                    {selected.unit_id}) ke{" "}
+                    <strong className="text-[var(--gc-ink)]">{targetClassicLabel}</strong>.
+                  </p>
+
+                  <div className="space-y-2">
+                    {DASHBOARD_UI_OPTIONS.map((opt) => {
+                      const isPrimary = primaryUi === opt.id;
+                      return (
+                        <div
+                          key={opt.id}
+                          className={cn(
+                            "rounded-[4px] border p-2.5 text-xs",
+                            isPrimary
+                              ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)]/45"
+                              : "border-[var(--gc-border)] bg-[var(--gc-surface-alt)]/50",
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-[var(--gc-ink)]">{opt.label}</span>
+                            {isPrimary && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--gc-success)]">
+                                <Check className="h-3 w-3" aria-hidden="true" />
+                                Utama
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isPrimary || isSavingUi}
+                              onClick={async () => {
+                                const res = await setPrimaryUi(opt.id, {
+                                  ...(dataSource === "LIVE_API" ? { apiUrl } : {}),
+                                  updatedBy: "GCUI Header Switcher",
+                                });
+                                if (res.syncedGlobal) {
+                                  toast.success(`${opt.label} ditetapkan sebagai UI utama global.`);
+                                } else {
+                                  toast.info(res.message);
+                                }
+                              }}
+                              className={cn(
+                                "min-h-[32px] rounded-[4px] px-2.5 text-[11px] font-medium",
+                                isPrimary
+                                  ? "gcui-btn-secondary opacity-70"
+                                  : "gcui-focus gcui-btn-primary",
+                              )}
+                            >
+                              {isPrimary ? "UI Utama Aktif" : "Jadikan UI Utama"}
+                            </button>
+                            {opt.id === "classic" && (
+                              <a
+                                href={classicSwitchHref}
+                                onClick={createLinkClickHandler(classicSwitchHref, () =>
+                                  setUiMenuOpen(false),
+                                )}
+                                className="gcui-focus gcui-btn-secondary inline-flex min-h-[32px] items-center gap-1 rounded-[4px] px-2.5 text-[11px] font-medium"
+                              >
+                                <span>Buka sekarang</span>
+                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--gc-border)] pt-2 text-[11px]">
+                    <a
+                      href="/"
+                      onClick={createLinkClickHandler("/", () => setUiMenuOpen(false))}
+                      className="gcui-focus inline-flex items-center gap-1 rounded-[4px] px-1.5 py-1 font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+                    >
+                      <Home className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Beranda (/)</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUiMenuOpen(false);
+                        onNavigateView("config");
+                      }}
+                      className="gcui-focus inline-flex items-center gap-1 rounded-[4px] px-1.5 py-1 font-medium text-[var(--gc-primary)] hover:bg-[var(--gc-hover)]"
+                    >
+                      <span>Pengaturan lengkap</span>
+                    </button>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
         </div>
         {isSyncing && (
           <progress
@@ -457,6 +609,47 @@ export function GcuiTopBar({
               <CommandSeparator className="my-1 bg-[var(--gc-border)]" />
 
               <CommandGroup heading="Tindakan Cepat">
+                <CommandItem
+                  value={`Beralih ke HMI Klasik ${targetClassicLabel} ${selected.unit_id}`}
+                  onSelect={() => {
+                    onSearchOpenChange(false);
+                    navigate(classicSwitchHref);
+                  }}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-[4px] px-2.5 py-2 text-xs"
+                >
+                  <span className="flex items-center gap-2">
+                    <ExternalLink className="h-4 w-4 text-[var(--gc-primary)]" aria-hidden="true" />
+                    <span>Beralih ke HMI Klasik ({targetClassicLabel})</span>
+                  </span>
+                  <span className="gcui-mono text-[11px] text-[var(--gc-ink-muted)]">/classic</span>
+                </CommandItem>
+                <CommandItem
+                  value="Kembali ke Beranda Utama Landing Page"
+                  onSelect={() => {
+                    onSearchOpenChange(false);
+                    navigate("/");
+                  }}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-[4px] px-2.5 py-2 text-xs"
+                >
+                  <span className="flex items-center gap-2">
+                    <Home className="h-4 w-4 text-[var(--gc-ink-muted)]" aria-hidden="true" />
+                    <span>Kembali ke Beranda Utama (/)</span>
+                  </span>
+                  <span className="gcui-mono text-[11px] text-[var(--gc-ink-muted)]">/</span>
+                </CommandItem>
+                <CommandItem
+                  value="Pengaturan UI Utama Google Cloud Console atau HMI Klasik"
+                  onSelect={() => {
+                    onSearchOpenChange(false);
+                    onNavigateView("config");
+                  }}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-[4px] px-2.5 py-2 text-xs"
+                >
+                  <span className="flex items-center gap-2">
+                    <Monitor className="h-4 w-4 text-[var(--gc-ink-muted)]" aria-hidden="true" />
+                    <span>Pengaturan UI Utama (Saat ini: {primaryMeta.shortLabel})</span>
+                  </span>
+                </CommandItem>
                 <CommandItem
                   value="Segarkan polling data live server"
                   onSelect={() => {

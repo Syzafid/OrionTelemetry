@@ -148,3 +148,113 @@ export function writeCachedPrimaryUi(
 export function getDashboardUiMeta(ui: DashboardUiId): DashboardUiOptionMeta {
   return DASHBOARD_UI_OPTIONS.find((item) => item.id === ui) ?? DASHBOARD_UI_OPTIONS[0]!;
 }
+
+export type CrossUiModuleId = "01" | "02" | "03" | "04" | "05" | "06";
+export type CrossUiGcuiViewId =
+  "overview" | "fleet" | "monitoring" | "warmup" | "diagnostics" | "presence" | "config";
+export type CrossUiDataSource = "SIMULATOR" | "LIVE_API";
+export type CrossUiFleetScale = 3 | 12;
+
+const MODULE_TO_GCUI_VIEW: Record<CrossUiModuleId, CrossUiGcuiViewId> = {
+  "01": "monitoring",
+  "02": "fleet",
+  "03": "warmup",
+  "04": "diagnostics",
+  "05": "presence",
+  "06": "config",
+};
+
+const GCUI_VIEW_TO_MODULE: Record<CrossUiGcuiViewId, CrossUiModuleId> = {
+  overview: "01",
+  monitoring: "01",
+  fleet: "02",
+  warmup: "03",
+  diagnostics: "04",
+  presence: "05",
+  config: "06",
+};
+
+const GCUI_VIEW_CONTEXT_LABELS: Record<CrossUiGcuiViewId, string> = {
+  overview: "Ringkasan Armada",
+  fleet: "Inventaris Armada",
+  monitoring: "Monitoring & Topologi",
+  warmup: "Antrean Pemanasan",
+  diagnostics: "Diagnostik OBD-II",
+  presence: "Kehadiran & Log",
+  config: "Konfigurasi & Kalibrasi",
+};
+
+const CLASSIC_MODULE_CONTEXT_LABELS: Record<CrossUiModuleId, string> = {
+  "01": "Menu 01 · Topologi",
+  "02": "Menu 02 · Armada",
+  "03": "Menu 03 · Pemanasan",
+  "04": "Menu 04 · Diagnostik",
+  "05": "Menu 05 · Presensi",
+  "06": "Menu 06 · Konfigurasi",
+};
+
+export function mapModuleToGcuiView(moduleId: CrossUiModuleId): CrossUiGcuiViewId {
+  return MODULE_TO_GCUI_VIEW[moduleId];
+}
+
+export function mapGcuiViewToModule(view: CrossUiGcuiViewId): CrossUiModuleId {
+  return GCUI_VIEW_TO_MODULE[view];
+}
+
+export function getCrossUiContextLabel(
+  targetUi: DashboardUiId,
+  opts?: {
+    moduleId?: CrossUiModuleId | undefined;
+    gcuiView?: CrossUiGcuiViewId | undefined;
+  },
+): string {
+  if (targetUi === "gcui") {
+    const view =
+      opts?.gcuiView ?? (opts?.moduleId ? mapModuleToGcuiView(opts.moduleId) : "overview");
+    return GCUI_VIEW_CONTEXT_LABELS[view];
+  }
+  const moduleId = opts?.moduleId ?? (opts?.gcuiView ? mapGcuiViewToModule(opts.gcuiView) : "01");
+  return CLASSIC_MODULE_CONTEXT_LABELS[moduleId];
+}
+
+export function buildCrossUiSwitchPath(
+  targetUi: DashboardUiId,
+  opts?: {
+    unitId?: string | undefined;
+    moduleId?: CrossUiModuleId | undefined;
+    gcuiView?: CrossUiGcuiViewId | undefined;
+    dataSource?: CrossUiDataSource | undefined;
+    fleetScale?: CrossUiFleetScale | undefined;
+  },
+): string {
+  const base = targetUi === "gcui" ? "/gcui/dashboard" : "/classic";
+  const params = new URLSearchParams();
+
+  if (targetUi === "gcui") {
+    const view =
+      opts?.gcuiView ?? (opts?.moduleId ? mapModuleToGcuiView(opts.moduleId) : undefined);
+    if (view) {
+      params.set("view", view);
+    }
+  } else {
+    const mod = opts?.moduleId ?? (opts?.gcuiView ? mapGcuiViewToModule(opts.gcuiView) : undefined);
+    if (mod) {
+      params.set("module", mod);
+    }
+  }
+
+  const trimmedUnit = opts?.unitId?.trim();
+  if (trimmedUnit) {
+    params.set("unit", trimmedUnit);
+  }
+
+  if (opts?.dataSource) {
+    params.set("source", opts.dataSource === "LIVE_API" ? "live" : "sim");
+    if (opts.dataSource === "SIMULATOR" && opts.fleetScale) {
+      params.set("scale", String(opts.fleetScale));
+    }
+  }
+
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}

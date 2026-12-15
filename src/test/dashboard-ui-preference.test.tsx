@@ -1,35 +1,85 @@
+import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import { DashboardUiProvider } from "@/context/DashboardUiContext";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
-import { TelemetryProvider } from "@/context/TelemetryContext";
+import { TelemetryProvider, parseDeepLinkParams, useTelemetry } from "@/context/TelemetryContext";
 import { ConfigModule } from "@/components/hmi/ConfigModule";
+import { TopNav } from "@/components/hmi/TopNav";
 import { GcuiConfigPage } from "@/components/gcui/GcuiConfigPage";
 import { GcuiTopBar } from "@/components/gcui/GcuiTopBar";
 import { parseGcuiSearchParams } from "@/components/gcui/gcui-types";
+import { WELCOME_SESSION_KEY } from "@/components/LandingWelcomeModal";
+import { Route as LandingRoute } from "@/routes/index";
 import {
   DEFAULT_PRIMARY_DASHBOARD_UI,
   PRIMARY_UI_STORAGE_KEY,
+  buildCrossUiSwitchPath,
+  getCrossUiContextLabel,
+  mapGcuiViewToModule,
+  mapModuleToGcuiView,
   parseDashboardUiQueryOverride,
   resolveUiSettingsEndpointUrl,
 } from "@/lib/dashboard-ui-preference";
 
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-router")>();
+  return {
+    ...actual,
+    Link: ({
+      to,
+      children,
+      onClick,
+      ...rest
+    }: {
+      to: string;
+      children: ReactNode;
+      onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
+      [key: string]: unknown;
+    }) => (
+      <a
+        href={to}
+        onClick={(e) => {
+          e.preventDefault();
+          onClick?.(e);
+        }}
+        {...rest}
+      >
+        {children}
+      </a>
+    ),
+  };
+});
+
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 let originalFetch: typeof globalThis.fetch;
+let originalResizeObserver: typeof globalThis.ResizeObserver | undefined;
 
 beforeAll(() => {
   originalFetch = globalThis.fetch;
+  originalResizeObserver = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
 });
 
 afterEach(() => {
   cleanup();
   globalThis.fetch = originalFetch;
   window.localStorage.clear();
+  window.sessionStorage.clear();
   window.history.replaceState({}, "", "/");
 });
 
 afterAll(() => {
   globalThis.fetch = originalFetch;
+  if (originalResizeObserver) {
+    globalThis.ResizeObserver = originalResizeObserver;
+  }
 });
 
 function UiPreferenceProbe() {
@@ -52,8 +102,26 @@ function UiPreferenceProbe() {
   );
 }
 
+function TopNavContextHarness() {
+  const { setActiveModule, selectUnit } = useTelemetry();
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          selectUnit("MITSUBISHI-STOCK-04");
+          setActiveModule("04");
+        }}
+      >
+        Set Stock 04 OBD
+      </button>
+      <TopNav />
+    </>
+  );
+}
+
 describe("Primary Dashboard UI Selector & Hybrid Sync", () => {
-  it("defaults to gcui, parses ?ui override, derives ui_settings.php, and maps ?module= to GCUI views", () => {
+  it("defaults to gcui, parses ?ui override, derives ui_settings.php, maps modules/views, and preserves cross-UI switch paths", () => {
     expect(DEFAULT_PRIMARY_DASHBOARD_UI).toBe("gcui");
     expect(parseDashboardUiQueryOverride("?ui=classic")).toBe("classic");
     expect(parseDashboardUiQueryOverride("?ui=GCUI")).toBe("gcui");
@@ -71,6 +139,41 @@ describe("Primary Dashboard UI Selector & Hybrid Sync", () => {
       unitId: "MITSUBISHI-STOCK-04",
       requires12Scale: true,
     });
+
+    expect(mapModuleToGcuiView("01")).toBe("monitoring");
+    expect(mapModuleToGcuiView("04")).toBe("diagnostics");
+    expect(mapGcuiViewToModule("warmup")).toBe("03");
+    expect(mapGcuiViewToModule("overview")).toBe("01");
+    expect(getCrossUiContextLabel("gcui", { moduleId: "04" })).toBe("Diagnostik OBD-II");
+    expect(getCrossUiContextLabel("classic", { gcuiView: "warmup" })).toBe("Menu 03 · Pemanasan");
+
+    expect(
+      buildCrossUiSwitchPath("gcui", {
+        unitId: "MITSUBISHI-STOCK-04",
+        moduleId: "04",
+        dataSource: "SIMULATOR",
+        fleetScale: 12,
+      }),
+    ).toBe("/gcui/dashboard?view=diagnostics&unit=MITSUBISHI-STOCK-04&source=sim&scale=12");
+
+    expect(
+      buildCrossUiSwitchPath("classic", {
+        unitId: "MITSUBISHI-STOCK-02",
+        gcuiView: "warmup",
+        dataSource: "LIVE_API",
+      }),
+    ).toBe("/classic?module=03&unit=MITSUBISHI-STOCK-02&source=live");
+
+    const liveDeepLink = parseDeepLinkParams(
+      "?view=diagnostics&unit=MITSUBISHI-STOCK-02&source=live",
+    );
+    expect(liveDeepLink.moduleId).toBe("04");
+    expect(liveDeepLink.unitId).toBe("MITSUBISHI-STOCK-02");
+    expect(liveDeepLink.dataSource).toBe("LIVE_API");
+
+    const simScaleLink = parseDeepLinkParams("?module=02&source=sim&scale=3");
+    expect(simScaleLink.dataSource).toBe("SIMULATOR");
+    expect(simScaleLink.fleetScale).toBe(3);
   });
 
   it("syncs primary UI preference globally via ui_settings.php and falls back to localStorage cleanly", async () => {
@@ -126,7 +229,7 @@ describe("Primary Dashboard UI Selector & Hybrid Sync", () => {
     expect(window.localStorage.getItem(PRIMARY_UI_STORAGE_KEY)).toBe("gcui");
   });
 
-  it("renders UI Utama selector inside both GCUI Config and Classic HMI Config, and links GCUI topbar to /classic", async () => {
+  it("supports header split switchers (with unit/view continuity) and UI Utama selection in Config & Popover", async () => {
     globalThis.fetch = vi.fn().mockRejectedValue(new Error("Offline")) as unknown as typeof fetch;
 
     const { unmount } = render(
@@ -151,25 +254,32 @@ describe("Primary Dashboard UI Selector & Hybrid Sync", () => {
       </DashboardUiProvider>,
     );
 
-    expect(screen.getByRole("link", { name: /HMI Klasik/i })).toHaveAttribute("href", "/classic");
+    const classicHeaderLink = screen.getByRole("link", { name: /HMI Klasik/i });
+    expect(classicHeaderLink.getAttribute("href")).toBe(
+      "/classic?module=06&unit=MITSUBISHI-STOCK-01&source=sim&scale=12",
+    );
+
+    // 1-click UI Utama via GCUI header popover
+    fireEvent.click(screen.getByRole("button", { name: /Opsi antarmuka dan UI utama/i }));
+    const popoverPrimaryBtn = await screen.findByRole("button", { name: /Jadikan UI Utama/i });
+    fireEvent.click(popoverPrimaryBtn);
+    await waitFor(() => {
+      expect(window.localStorage.getItem(PRIMARY_UI_STORAGE_KEY)).toBe("classic");
+    });
+
     fireEvent.click(screen.getByRole("tab", { name: /Sumber Data & API/i }));
     expect(
       screen.getByText(/Pengaturan Tampilan Dashboard Utama \(UI Utama\)/i),
     ).toBeInTheDocument();
-
-    const makePrimaryBtns = screen.getAllByRole("button", { name: /Jadikan UI Utama/i });
-    expect(makePrimaryBtns).toHaveLength(1);
-    fireEvent.click(makePrimaryBtns[0]!);
-    await waitFor(() => {
-      expect(window.localStorage.getItem(PRIMARY_UI_STORAGE_KEY)).toBe("classic");
-    });
     unmount();
 
+    // Render Classic TopNav + ConfigModule and verify mapped GCUI href + 1-click restore from TopNav popover
     render(
       <DashboardUiProvider>
         <MotionConfig reducedMotion="always">
           <LazyMotion features={domAnimation}>
             <TelemetryProvider>
+              <TopNavContextHarness />
               <ConfigModule />
             </TelemetryProvider>
           </LazyMotion>
@@ -177,15 +287,54 @@ describe("Primary Dashboard UI Selector & Hybrid Sync", () => {
       </DashboardUiProvider>,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Set Stock 04 OBD" }));
+    const gcuiHeaderLink = screen.getByRole("link", { name: /Buka Google Cloud Console UI/i });
+    expect(gcuiHeaderLink.getAttribute("href")).toBe(
+      "/gcui/dashboard?view=diagnostics&unit=MITSUBISHI-STOCK-04&source=sim&scale=12",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Opsi antarmuka dan UI utama/i }));
+    const switchPopoverBtn = await screen.findByRole("button", { name: /Jadikan UI Utama/i });
+    fireEvent.click(switchPopoverBtn);
+    await waitFor(() => {
+      expect(window.localStorage.getItem(PRIMARY_UI_STORAGE_KEY)).toBe("gcui");
+    });
+
     fireEvent.click(screen.getByRole("tab", { name: /02\. Pengaturan & Kalibrasi Tegangan/i }));
     const switchPanel = screen
       .getByText(/Pengaturan Tampilan Dashboard Utama \(UI Utama\)/i)
       .closest("section");
     expect(switchPanel).not.toBeNull();
-    const restoreBtn = within(switchPanel!).getByRole("button", { name: /Jadikan UI Utama/i });
-    fireEvent.click(restoreBtn);
+    expect(
+      within(switchPanel!).getByRole("button", { name: /Sedang Menjadi UI Utama/i }),
+    ).toBeDisabled();
+  }, 25000);
+
+  it("adapts Landing Page visually to active primaryUi, shows Mirage Exceed CVT reference, and allows live switching on /", async () => {
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error("Offline")) as unknown as typeof fetch;
+    window.sessionStorage.setItem(WELCOME_SESSION_KEY, "1");
+
+    const LandingComponent = LandingRoute.options.component as ComponentType;
+    render(
+      <DashboardUiProvider>
+        <LandingComponent />
+      </DashboardUiProvider>,
+    );
+
+    const rootEl = document.querySelector("[data-landing-ui]");
+    expect(rootEl).toHaveAttribute("data-landing-ui", "gcui");
+    expect(screen.getByText(/Mirage Exceed CVT/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Pajero Sport Dakar 4x4/i)).not.toBeInTheDocument();
+
+    // Switch to Classic HMI directly on Landing Page and verify live UI adaptation
+    const makePrimaryBtn = screen.getByRole("button", { name: /Jadikan UI Utama/i });
+    fireEvent.click(makePrimaryBtn);
     await waitFor(() => {
-      expect(window.localStorage.getItem(PRIMARY_UI_STORAGE_KEY)).toBe("gcui");
+      expect(document.querySelector("[data-landing-ui]")).toHaveAttribute(
+        "data-landing-ui",
+        "classic",
+      );
+      expect(window.localStorage.getItem(PRIMARY_UI_STORAGE_KEY)).toBe("classic");
     });
-  }, 20000);
+  });
 });

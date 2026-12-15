@@ -1,8 +1,30 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Cable, CheckCircle2, Cpu, Gauge, Server, Wifi } from "lucide-react";
+import {
+  Cable,
+  Check,
+  CheckCircle2,
+  Cpu,
+  ExternalLink,
+  Gauge,
+  Moon,
+  Server,
+  Sun,
+  Wifi,
+} from "lucide-react";
+import "@/styles/gcui.css";
+import {
+  persistGcuiTheme,
+  readInitialGcuiTheme,
+  type GcuiTheme,
+} from "@/components/gcui/gcui-theme";
 import { LandingWelcomeModal } from "@/components/LandingWelcomeModal";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
-import { getDashboardUiMeta } from "@/lib/dashboard-ui-preference";
+import {
+  DASHBOARD_UI_OPTIONS,
+  getDashboardUiMeta,
+  type DashboardUiId,
+} from "@/lib/dashboard-ui-preference";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { ThemeToggle } from "@/components/hmi/ThemeToggle";
 import { Led } from "@/components/hmi/primitives";
@@ -135,7 +157,7 @@ const BATTERY_SOP_MATRIX: BatterySopTier[] = [
     tone: "emerald",
     statusText: "Kondisi Sehat",
     sampleBay: "Bay A-01",
-    sampleModel: "Pajero Sport Dakar 4x4",
+    sampleModel: "Mirage Exceed CVT",
     sampleVoltage: "12.60 V",
     shuntCurrent: "410 µA",
     sopProcedure:
@@ -210,36 +232,101 @@ const FEATURES = [
   "Bisa dijalankan dengan data simulasi lokal maupun terhubung langsung ke MySQL API",
 ];
 
+const UI_HIGHLIGHTS: Record<DashboardUiId, ReadonlyArray<string>> = {
+  gcui: [
+    "Sidebar 3 kelompok terstruktur dengan pencarian cepat / & Ctrl+K",
+    "Tabel inventaris armada cepat dengan sortir kolom & laci detail unit",
+    "Tema terang default Google Cloud + grafik Cloud Monitoring SVG",
+  ],
+  classic: [
+    "Bilah atas instrumen bengkel dengan akses modul 01-06 langsung",
+    "Peta topologi kelistrikan CAD 2D interaktif dengan mode cetak",
+    "Kartu armada 3-kolom, pengukur OBD-II, & panduan interaktif 42 langkah",
+  ],
+};
+
 function Landing() {
-  const { primaryUi } = useDashboardUi();
+  const {
+    primaryUi,
+    source: uiSource,
+    updatedAt: uiUpdatedAt,
+    isSaving: isSavingUi,
+    setPrimaryUi,
+  } = useDashboardUi();
+  const [gcuiTheme, setGcuiTheme] = useState<GcuiTheme>(() => readInitialGcuiTheme());
+  const [uiSwitchNotice, setUiSwitchNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const isGcuiPrimary = primaryUi === "gcui";
   const primaryMeta = getDashboardUiMeta(primaryUi);
+
+  const handleToggleGcuiTheme = () => {
+    setGcuiTheme((prev) => {
+      const next: GcuiTheme = prev === "light" ? "dark" : "light";
+      persistGcuiTheme(next);
+      return next;
+    });
+  };
+
   const handleOpenDashboard = () => {
     void requestAppFullscreen();
   };
 
+  const handleSetPrimary = async (nextUi: DashboardUiId, label: string) => {
+    const res = await setPrimaryUi(nextUi, { updatedBy: "Landing Page" });
+    setUiSwitchNotice({
+      ok: res.syncedGlobal,
+      text: `${label}: ${res.message}`,
+    });
+  };
+
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-crimson/30">
-      <header className="sticky top-0 z-50 border-b border-hairline bg-background/92 backdrop-blur-md">
+    <div
+      data-landing-ui={primaryUi}
+      {...(isGcuiPrimary ? { "data-gcui-theme": gcuiTheme } : {})}
+      className={cn(
+        "min-h-screen antialiased",
+        isGcuiPrimary
+          ? "gcui-root selection:bg-[var(--gc-active-bg)]"
+          : "bg-background text-foreground selection:bg-crimson/30",
+      )}
+    >
+      <header
+        className={cn(
+          "sticky top-0 z-50 border-b",
+          isGcuiPrimary
+            ? "border-[var(--gc-border)] bg-[var(--gc-surface)]"
+            : "border-hairline bg-background",
+        )}
+      >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
           <Link
             to="/"
             className="flex min-h-[44px] items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Beranda ORION Telemetry"
           >
-            <OrionLogo variant="icon" className="h-8 w-8 shrink-0" />
+            <OrionLogo
+              variant="emblem"
+              {...(isGcuiPrimary ? { theme: gcuiTheme, mode: "svg" as const } : {})}
+              className="h-8 w-8 shrink-0"
+            />
             <div className="flex items-center leading-tight">
-              <span className="font-display text-base font-medium tracking-[0.06em] text-foreground">
+              <span className="font-display text-base font-semibold tracking-tight text-foreground">
                 ORION
               </span>
-              <span className="hidden lg:inline-block border-l border-hairline ml-3 pl-3 text-xs text-muted-foreground">
-                Telemetri Aki &amp; Stock Yard
+              <span
+                className={cn(
+                  "hidden lg:inline-block border-l ml-3 pl-3 text-xs text-muted-foreground",
+                  isGcuiPrimary ? "border-[var(--gc-border)]" : "border-hairline",
+                )}
+              >
+                {isGcuiPrimary ? "Cloud Telemetry · Mitsubishi" : "Telemetri Aki & Stock Yard"}
               </span>
             </div>
           </Link>
 
           <nav
             aria-label="Navigasi utama"
-            className="hidden md:flex items-center gap-4 lg:gap-6 text-sm text-muted-foreground"
+            className="hidden md:flex items-center gap-4 lg:gap-5 text-sm text-muted-foreground"
           >
             <a
               href="#alur"
@@ -252,6 +339,12 @@ function Landing() {
               className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Batas Tegangan
+            </a>
+            <a
+              href="#antarmuka"
+              className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Antarmuka
             </a>
             <a
               href="#operasional"
@@ -268,11 +361,34 @@ function Landing() {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <ThemeToggle />
+            {isGcuiPrimary ? (
+              <button
+                type="button"
+                onClick={handleToggleGcuiTheme}
+                aria-label={gcuiTheme === "light" ? "Aktifkan Mode Gelap" : "Aktifkan Mode Terang"}
+                title={
+                  gcuiTheme === "light" ? "Beralih ke Dark Console" : "Beralih ke Light Console"
+                }
+                className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] cursor-pointer items-center justify-center rounded-[4px] border border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] transition-colors hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gc-primary)]"
+              >
+                {gcuiTheme === "light" ? (
+                  <Moon size={16} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </button>
+            ) : (
+              <ThemeToggle />
+            )}
             <Button
               asChild
               size="sm"
-              className="min-h-[44px] md:min-h-[36px] px-4 text-xs font-medium bg-foreground hover:bg-foreground/90 text-background rounded-[4px] transition-colors"
+              className={cn(
+                "min-h-[44px] md:min-h-[36px] px-4 text-xs font-medium rounded-[4px] transition-colors",
+                isGcuiPrimary
+                  ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
+                  : "bg-foreground hover:bg-foreground/90 text-background",
+              )}
             >
               <Link to="/dashboard" onClick={handleOpenDashboard}>
                 Buka Dashboard
@@ -282,47 +398,59 @@ function Landing() {
         </div>
         <nav
           aria-label="Navigasi bagian seluler"
-          className="flex md:hidden items-center justify-around border-t border-hairline px-2 text-xs text-muted-foreground"
+          className={cn(
+            "flex md:hidden items-center justify-around border-t px-2 text-xs text-muted-foreground whitespace-nowrap",
+            isGcuiPrimary ? "border-[var(--gc-border)]" : "border-hairline",
+          )}
         >
           <a
             href="#alur"
-            className="inline-flex min-h-[44px] items-center px-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] items-center px-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Cara Kerja
           </a>
           <a
             href="#metrik"
-            className="inline-flex min-h-[44px] items-center px-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] items-center px-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Batas Tegangan
+            Tegangan
+          </a>
+          <a
+            href="#antarmuka"
+            className="inline-flex min-h-[44px] items-center px-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Antarmuka
           </a>
           <a
             href="#operasional"
-            className="inline-flex min-h-[44px] items-center px-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] items-center px-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Operasional
           </a>
           <a
             href="/docs/"
-            className="inline-flex min-h-[44px] items-center px-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] items-center px-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Dokumentasi
+            Docs
           </a>
         </nav>
       </header>
 
       <main>
-        <section className="relative isolate flex py-12 sm:py-16 md:min-h-[78dvh] items-center overflow-hidden md:py-20">
+        <section className="relative isolate flex py-12 sm:py-16 md:min-h-[76dvh] items-center overflow-hidden md:py-20">
           <img
             src={yard}
-            alt="Armada SUV Mitsubishi di stock yard Dipo pada malam hari"
+            alt="Armada SUV Mitsubishi di stock yard Dipo"
             width={1920}
             height={1088}
             fetchPriority="high"
             decoding="async"
-            className="absolute inset-0 -z-10 h-full w-full object-cover object-[65%_center]"
+            className={cn(
+              "absolute inset-0 -z-10 h-full w-full object-cover object-[65%_center]",
+              isGcuiPrimary && gcuiTheme === "light" && "opacity-35",
+            )}
           />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/90 to-background/60" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/92 to-background/65" />
           <div
             className="absolute inset-0 -z-10"
             style={{ backgroundImage: "var(--hero-scrim)" }}
@@ -330,6 +458,18 @@ function Landing() {
 
           <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 items-end gap-8">
             <div className="lg:col-span-7">
+              <div
+                className={cn(
+                  "mb-3 inline-flex items-center gap-2 rounded-[4px] border px-2.5 py-1 text-xs font-medium",
+                  isGcuiPrimary
+                    ? "border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] text-[var(--gc-info)]"
+                    : "border-hairline bg-card text-foreground",
+                )}
+              >
+                <Led tone={isGcuiPrimary ? "emerald" : "crimson"} />
+                <span>UI Utama Aktif: {primaryMeta.label}</span>
+              </div>
+
               <h1 className="max-w-3xl font-display text-3xl font-medium leading-[1.08] tracking-[-0.025em] sm:text-5xl lg:text-[52px] text-foreground">
                 Sistem Telemetri &amp; Pemantauan Stok Kendaraan
               </h1>
@@ -342,7 +482,12 @@ function Landing() {
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button
                   asChild
-                  className="min-h-[48px] px-6 text-sm font-medium bg-foreground hover:bg-foreground/90 text-background rounded-[4px] transition-colors"
+                  className={cn(
+                    "min-h-[48px] px-6 text-sm font-medium rounded-[4px] transition-colors",
+                    isGcuiPrimary
+                      ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
+                      : "bg-foreground hover:bg-foreground/90 text-background",
+                  )}
                 >
                   <Link to="/dashboard" onClick={handleOpenDashboard}>
                     Buka Dashboard
@@ -351,9 +496,14 @@ function Landing() {
                 <Button
                   asChild
                   variant="outline"
-                  className="min-h-[48px] px-5 text-sm font-medium border-input bg-card/90 text-foreground hover:bg-secondary rounded-[4px] transition-colors"
+                  className={cn(
+                    "min-h-[48px] px-5 text-sm font-medium rounded-[4px] transition-colors",
+                    isGcuiPrimary
+                      ? "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)] hover:bg-[var(--gc-hover)]"
+                      : "border-input bg-card/90 text-foreground hover:bg-secondary",
+                  )}
                 >
-                  <a href="#alur">Lihat Cara Kerja</a>
+                  <a href="#antarmuka">Pilih Antarmuka</a>
                 </Button>
               </div>
 
@@ -381,8 +531,20 @@ function Landing() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="rounded-[6px] border border-hairline bg-card/92 p-5">
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-hairline">
+              <div
+                className={cn(
+                  "rounded-[6px] border p-5",
+                  isGcuiPrimary
+                    ? "border-[var(--gc-border)] bg-[var(--gc-surface)] shadow-[var(--gc-shadow-sm)]"
+                    : "border-hairline bg-card/95",
+                )}
+              >
+                <div
+                  className={cn(
+                    "flex items-center justify-between gap-2 pb-3 border-b",
+                    isGcuiPrimary ? "border-[var(--gc-border)]" : "border-hairline",
+                  )}
+                >
                   <div className="flex items-center gap-2">
                     <Led tone="emerald" />
                     <span className="text-sm font-medium text-foreground">
@@ -455,7 +617,10 @@ function Landing() {
                     className={cn(
                       "rounded-[6px] border border-hairline bg-card p-5 flex flex-col justify-between transition-colors duration-200 hover:border-input",
                       colSpanClass,
-                      isCoreUnit && "border-t-2 border-t-crimson/80",
+                      isCoreUnit &&
+                        (isGcuiPrimary
+                          ? "border-t-2 border-t-[var(--gc-primary)]"
+                          : "border-t-2 border-t-crimson/80"),
                     )}
                   >
                     <div>
@@ -646,6 +811,144 @@ function Landing() {
           </div>
         </section>
 
+        <section id="antarmuka" className="border-b border-hairline bg-background py-16 md:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-hairline">
+              <div className="max-w-2xl">
+                <span className="label-hmi">Fleksibilitas antarmuka</span>
+                <h2 className="mt-2 font-display text-2xl font-medium tracking-[-0.015em] sm:text-3xl text-foreground">
+                  Dua Antarmuka Dashboard, Satu Data Telemetri
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  Tim IT, manajer stok, dan teknisi bengkel dapat memilih tampilan konsol cloud atau
+                  instrumen HMI klasik tanpa memisahkan database maupun konfigurasi perangkat.
+                </p>
+              </div>
+              <div className="num text-xs text-muted-foreground shrink-0">
+                Sumber preferensi:{" "}
+                <strong className="font-medium text-foreground">
+                  {uiSource === "server"
+                    ? "Global Server MySQL"
+                    : uiSource === "local"
+                      ? "Simpan Lokal Browser"
+                      : "Default Sistem"}
+                </strong>
+                {uiUpdatedAt ? ` · ${uiUpdatedAt}` : ""}
+              </div>
+            </div>
+
+            {uiSwitchNotice && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "mt-6 rounded-[4px] border px-4 py-2.5 text-xs font-medium",
+                  uiSwitchNotice.ok
+                    ? "border-emerald/40 bg-emerald/10 text-emerald"
+                    : "border-amber/40 bg-amber/10 text-amber",
+                )}
+              >
+                {uiSwitchNotice.text}
+              </div>
+            )}
+
+            <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {DASHBOARD_UI_OPTIONS.map((opt) => {
+                const isPrimary = primaryUi === opt.id;
+                const highlights = UI_HIGHLIGHTS[opt.id];
+                return (
+                  <article
+                    key={opt.id}
+                    className={cn(
+                      "rounded-[6px] border p-6 flex flex-col justify-between gap-5 transition-colors",
+                      isPrimary
+                        ? isGcuiPrimary
+                          ? "border-[var(--gc-primary)] bg-[var(--gc-surface)] shadow-[var(--gc-shadow-sm)]"
+                          : "border-crimson/65 bg-card"
+                        : "border-hairline bg-card/85",
+                    )}
+                  >
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+                        <div>
+                          <h3 className="font-display text-lg font-medium text-foreground">
+                            {opt.label}
+                          </h3>
+                          <p className="mt-0.5 num text-xs text-muted-foreground">
+                            {opt.badgeText}
+                          </p>
+                        </div>
+                        {isPrimary ? (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-xs font-medium",
+                              isGcuiPrimary
+                                ? "border-[var(--gc-success-border)] bg-[var(--gc-success-bg)] text-[var(--gc-success)]"
+                                : "border-emerald/40 bg-emerald/15 text-emerald",
+                            )}
+                          >
+                            <Check size={13} aria-hidden="true" />
+                            <span>UI Utama Aktif</span>
+                          </span>
+                        ) : (
+                          <span className="num text-xs text-muted-foreground">{opt.route}</span>
+                        )}
+                      </div>
+
+                      <p className="text-sm leading-relaxed text-muted-foreground">
+                        {opt.description}
+                      </p>
+
+                      <ul className="space-y-2 text-xs text-foreground">
+                        {highlights.map((item) => (
+                          <li key={item} className="flex items-start gap-2.5">
+                            <CheckCircle2
+                              size={15}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                              className="mt-0.5 shrink-0 text-emerald"
+                            />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
+                      <button
+                        type="button"
+                        disabled={isPrimary || isSavingUi}
+                        onClick={() => void handleSetPrimary(opt.id, opt.label)}
+                        className={cn(
+                          "inline-flex min-h-[44px] items-center justify-center rounded-[4px] px-4 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          isPrimary
+                            ? "cursor-default border border-hairline bg-secondary text-foreground/80"
+                            : isGcuiPrimary
+                              ? "cursor-pointer bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)] disabled:cursor-not-allowed disabled:opacity-65"
+                              : "cursor-pointer bg-foreground text-background hover:bg-foreground/90 disabled:cursor-not-allowed disabled:opacity-65",
+                        )}
+                      >
+                        {isPrimary ? "Sedang Menjadi UI Utama" : "Jadikan UI Utama"}
+                      </button>
+
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="min-h-[44px] gap-1.5 rounded-[4px] border-input bg-background px-4 text-xs font-medium text-foreground hover:bg-secondary"
+                      >
+                        <Link to={opt.route} onClick={handleOpenDashboard}>
+                          <span>Buka {opt.shortLabel}</span>
+                          <ExternalLink size={14} aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
         <section id="operasional" className="py-16 md:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-center">
             <div className="md:col-span-7">
@@ -693,7 +996,12 @@ function Landing() {
                 <div className="space-y-3 pt-2">
                   <Button
                     asChild
-                    className="min-h-[44px] w-full justify-center px-5 text-sm font-medium bg-foreground hover:bg-foreground/90 text-background rounded-[4px] transition-colors"
+                    className={cn(
+                      "min-h-[44px] w-full justify-center px-5 text-sm font-medium rounded-[4px] transition-colors",
+                      isGcuiPrimary
+                        ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
+                        : "bg-foreground hover:bg-foreground/90 text-background",
+                    )}
                   >
                     <Link to="/dashboard" onClick={handleOpenDashboard}>
                       Buka Dashboard
@@ -713,7 +1021,11 @@ function Landing() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
-              <OrionLogo variant="icon" className="h-6 w-6 shrink-0" />
+              <OrionLogo
+                variant="emblem"
+                {...(isGcuiPrimary ? { theme: gcuiTheme, mode: "svg" as const } : {})}
+                className="h-6 w-6 shrink-0"
+              />
               <span className="font-display text-xs font-medium tracking-[0.08em] text-foreground">
                 ORION
               </span>
@@ -745,7 +1057,7 @@ function Landing() {
           </p>
         </div>
       </footer>
-      <LandingWelcomeModal />
+      <LandingWelcomeModal uiMode={primaryUi} gcuiTheme={gcuiTheme} />
     </div>
   );
 }

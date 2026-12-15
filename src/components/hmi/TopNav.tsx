@@ -1,11 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   BookOpen,
+  Check,
+  ChevronDown,
   Command,
+  ExternalLink,
   HelpCircle,
+  Home,
   Layers,
   Maximize2,
   Minimize2,
+  Monitor,
   Moon,
   MoreHorizontal,
   PanelsTopLeft,
@@ -19,9 +24,17 @@ import { Link } from "@tanstack/react-router";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { getUnitConnectionState } from "@/data/mockTelemetry";
 import { type GuideTrackId } from "@/data/webGuideSteps";
+import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry, type ModuleId } from "@/context/TelemetryContext";
 import { useTheme } from "@/context/theme-store";
 import { useFullscreen } from "@/hooks/useFullscreen";
+import { useSafeNavigate } from "@/hooks/useSafeNavigate";
+import {
+  buildCrossUiSwitchPath,
+  DASHBOARD_UI_OPTIONS,
+  getCrossUiContextLabel,
+  getDashboardUiMeta,
+} from "@/lib/dashboard-ui-preference";
 import {
   loadCommandPaletteModal,
   loadWebGuideOverlay,
@@ -111,9 +124,14 @@ export function TopNav() {
     lastSyncedAt,
     isOfflineSnapshot,
     pollNow,
+    selected,
+    fleetScale,
     units,
     configs,
   } = useTelemetry();
+
+  const { primaryUi, isSaving: isSavingUi, setPrimaryUi } = useDashboardUi();
+  const { createLinkClickHandler } = useSafeNavigate();
 
   const [alarmArmed, setAlarmArmed] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -123,6 +141,8 @@ export function TopNav() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideMounted, setGuideMounted] = useState(false);
   const [guideTrack, setGuideTrack] = useState<GuideTrackId>("overview");
+  const [uiMenuOpen, setUiMenuOpen] = useState(false);
+  const [uiMenuFeedback, setUiMenuFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const { theme, toggleTheme } = useTheme();
   const isLight = theme === "light";
   const lastChimeRef = useRef<number>(0);
@@ -265,6 +285,17 @@ export function TopNav() {
     onlineCount === 0 && inYardUnits.length > 0
       ? `AP 0/${totalCount} (Sleep)`
       : `AP ${onlineCount}/${totalCount}`;
+
+  const gcuiSwitchHref = buildCrossUiSwitchPath("gcui", {
+    unitId: selected.unit_id,
+    moduleId: activeModule,
+    dataSource,
+    fleetScale,
+  });
+  const targetGcuiLabel = getCrossUiContextLabel("gcui", { moduleId: activeModule });
+  const primaryMeta = getDashboardUiMeta(primaryUi);
+  const alternateUi = primaryUi === "classic" ? "gcui" : "classic";
+  const alternateMeta = getDashboardUiMeta(alternateUi);
 
   return (
     <>
@@ -481,20 +512,160 @@ export function TopNav() {
 
             {/* Secondary flat utility strip */}
             <div className="flex items-center gap-0.5 sm:border-l sm:border-hairline sm:pl-1.5">
-              <Link
-                to="/gcui/dashboard"
-                title="Buka tampilan Google Cloud Console (/gcui/dashboard)"
-                aria-label="Buka Google Cloud Console UI"
-                className="hidden sm:inline-flex min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-transparent px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <PanelsTopLeft
-                  size={16}
-                  strokeWidth={1.5}
-                  className="shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="hidden 2xl:inline whitespace-nowrap">Cloud Console</span>
-              </Link>
+              <div className="hidden sm:inline-flex items-center overflow-hidden rounded-[4px] border border-hairline bg-card/85 divide-x divide-hairline">
+                <a
+                  href={gcuiSwitchHref}
+                  onClick={createLinkClickHandler(gcuiSwitchHref)}
+                  title={`Buka Google Cloud Console (${targetGcuiLabel} · ${selected.bay})`}
+                  aria-label="Buka Google Cloud Console UI"
+                  className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center justify-center gap-1.5 px-2 lg:px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                >
+                  <PanelsTopLeft
+                    size={15}
+                    strokeWidth={1.5}
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="hidden lg:inline whitespace-nowrap">Cloud Console</span>
+                </a>
+                <Popover
+                  open={uiMenuOpen}
+                  onOpenChange={(open) => {
+                    setUiMenuOpen(open);
+                    if (!open) setUiMenuFeedback(null);
+                  }}
+                >
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Opsi antarmuka dan UI utama"
+                      title="Pilih UI Utama atau pindah ke Cloud Console"
+                      className="grid min-h-[44px] min-w-[32px] md:min-h-[36px] md:min-w-[28px] cursor-pointer place-items-center text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    >
+                      <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="end"
+                    className="w-80 rounded-[6px] border-hairline bg-card p-3.5 text-foreground space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
+                      <span className="font-display text-xs font-semibold text-foreground">
+                        Antarmuka Dashboard
+                      </span>
+                      <span className="rounded-[4px] border border-emerald/40 bg-emerald/15 px-2 py-0.5 text-[11px] font-medium text-emerald">
+                        UI Utama: {primaryMeta.shortLabel}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      Membawa unit <strong className="text-foreground">{selected.bay}</strong> (
+                      {selected.unit_id}) ke{" "}
+                      <strong className="text-foreground">{targetGcuiLabel}</strong>.
+                    </p>
+
+                    {uiMenuFeedback && (
+                      <div
+                        role="status"
+                        className={cn(
+                          "rounded-[4px] border px-2.5 py-2 text-[11px]",
+                          uiMenuFeedback.ok
+                            ? "border-emerald/40 bg-emerald/10 text-emerald"
+                            : "border-amber/40 bg-amber/10 text-amber",
+                        )}
+                      >
+                        {uiMenuFeedback.text}
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      {DASHBOARD_UI_OPTIONS.map((opt) => {
+                        const isPrimary = primaryUi === opt.id;
+                        return (
+                          <div
+                            key={opt.id}
+                            className={cn(
+                              "rounded-[4px] border p-2.5 text-xs",
+                              isPrimary
+                                ? "border-crimson/60 bg-crimson/[0.06]"
+                                : "border-hairline bg-background/60",
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-display font-medium text-foreground">
+                                {opt.label}
+                              </span>
+                              {isPrimary && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald">
+                                  <Check size={12} aria-hidden="true" />
+                                  Utama
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isPrimary || isSavingUi}
+                                onClick={async () => {
+                                  const res = await setPrimaryUi(opt.id, {
+                                    ...(live ? { apiUrl } : {}),
+                                    updatedBy: "Classic Header Switcher",
+                                  });
+                                  setUiMenuFeedback({
+                                    ok: res.syncedGlobal,
+                                    text: `${opt.label}: ${res.message}`,
+                                  });
+                                }}
+                                className={cn(
+                                  "min-h-[32px] cursor-pointer rounded-[4px] px-2.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                                  isPrimary
+                                    ? "border border-hairline bg-secondary text-muted-foreground"
+                                    : "bg-foreground text-background hover:bg-foreground/90",
+                                )}
+                              >
+                                {isPrimary ? "UI Utama Aktif" : "Jadikan UI Utama"}
+                              </button>
+                              {opt.id === "gcui" && (
+                                <a
+                                  href={gcuiSwitchHref}
+                                  onClick={createLinkClickHandler(gcuiSwitchHref, () =>
+                                    setUiMenuOpen(false),
+                                  )}
+                                  className="inline-flex min-h-[32px] items-center gap-1 rounded-[4px] border border-input bg-card px-2.5 text-[11px] font-medium text-foreground hover:bg-secondary"
+                                >
+                                  <span>Buka sekarang</span>
+                                  <ExternalLink size={11} aria-hidden="true" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-hairline pt-2 text-[11px]">
+                      <a
+                        href="/"
+                        onClick={createLinkClickHandler("/", () => setUiMenuOpen(false))}
+                        className="inline-flex items-center gap-1 rounded-[4px] px-1.5 py-1 font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      >
+                        <Home size={13} aria-hidden="true" />
+                        <span>Beranda (/)</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUiMenuOpen(false);
+                          setActiveModule("06");
+                        }}
+                        className="cursor-pointer rounded-[4px] px-1.5 py-1 font-medium text-foreground hover:bg-secondary"
+                      >
+                        Pengaturan UI (Menu 06)
+                      </button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
 
               <a
                 href="/docs/"
@@ -608,13 +779,14 @@ export function TopNav() {
                       <span>Docs</span>
                     </a>
 
-                    <Link
-                      to="/gcui/dashboard"
+                    <a
+                      href={gcuiSwitchHref}
+                      onClick={createLinkClickHandler(gcuiSwitchHref)}
                       className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
                     >
                       <PanelsTopLeft size={15} strokeWidth={1.5} aria-hidden="true" />
                       <span>Cloud Console</span>
-                    </Link>
+                    </a>
 
                     {isFullscreenSupported && (
                       <button
@@ -629,6 +801,34 @@ export function TopNav() {
                         )}
                         <span>{isFullscreen ? "Keluar FS" : "Layar Penuh"}</span>
                       </button>
+                    )}
+                  </div>
+
+                  <div className="border-t border-hairline pt-2 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">UI Utama:</span>
+                      <span className="font-medium text-foreground">{primaryMeta.shortLabel}</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isSavingUi}
+                      onClick={async () => {
+                        const res = await setPrimaryUi(alternateUi, {
+                          ...(live ? { apiUrl } : {}),
+                          updatedBy: "Classic Mobile Drawer",
+                        });
+                        setUiMenuFeedback({
+                          ok: res.syncedGlobal,
+                          text: `${alternateMeta.label}: ${res.message}`,
+                        });
+                      }}
+                      className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
+                    >
+                      <Monitor size={15} strokeWidth={1.5} aria-hidden="true" />
+                      <span>Jadikan {alternateMeta.shortLabel} Utama</span>
+                    </button>
+                    {uiMenuFeedback && (
+                      <p className="text-[11px] text-muted-foreground">{uiMenuFeedback.text}</p>
                     )}
                   </div>
 

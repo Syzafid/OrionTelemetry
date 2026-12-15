@@ -1,5 +1,9 @@
-import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Home, Monitor } from "lucide-react";
+import { toast } from "sonner";
+import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { useSafeNavigate } from "@/hooks/useSafeNavigate";
+import { buildCrossUiSwitchPath, getDashboardUiMeta } from "@/lib/dashboard-ui-preference";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
 import {
   Sheet,
@@ -157,7 +161,19 @@ export function GcuiSidebar({
   warmupCount,
   lastSyncTime,
 }: GcuiSidebarProps) {
-  const { dataSource, setDataSource, fleetScale, setFleetScale } = useTelemetry();
+  const { selected, dataSource, setDataSource, apiUrl, fleetScale, setFleetScale } = useTelemetry();
+  const { primaryUi, isSaving: isSavingUi, setPrimaryUi } = useDashboardUi();
+  const { createLinkClickHandler } = useSafeNavigate();
+
+  const classicSwitchHref = buildCrossUiSwitchPath("classic", {
+    unitId: selected.unit_id,
+    gcuiView: activeView,
+    dataSource,
+    fleetScale,
+  });
+  const alternateUi = primaryUi === "gcui" ? "classic" : "gcui";
+  const alternateMeta = getDashboardUiMeta(alternateUi);
+  const primaryMeta = getDashboardUiMeta(primaryUi);
 
   return (
     <>
@@ -177,9 +193,9 @@ export function GcuiSidebar({
           warmupCount={warmupCount}
         />
 
-        <div className="border-t border-[var(--gc-border)] p-2">
+        <div className="space-y-1.5 border-t border-[var(--gc-border)] p-2">
           {!collapsed && (
-            <div className="mb-2 px-2 text-xs text-[var(--gc-ink-muted)]">
+            <div className="mb-1 px-2 text-xs text-[var(--gc-ink-muted)]">
               <p className="truncate font-medium text-[var(--gc-ink-secondary)]">
                 Target: Mitsubishi Mirage
               </p>
@@ -187,6 +203,35 @@ export function GcuiSidebar({
                 {lastSyncTime ? `Sinkronisasi ${lastSyncTime}` : "Siap dipantau"}
               </p>
             </div>
+          )}
+          {collapsed ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <a
+                  href="/"
+                  onClick={createLinkClickHandler("/")}
+                  aria-label="Kembali ke Beranda"
+                  className="gcui-focus flex min-h-[36px] w-full items-center justify-center rounded-[4px] px-2 text-xs font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+                >
+                  <Home className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </TooltipTrigger>
+              <TooltipContent
+                side="right"
+                className="border border-[var(--gc-tooltip-border)] bg-[var(--gc-tooltip-bg)] px-2.5 py-1.5 text-xs text-[var(--gc-tooltip-ink)] shadow-md"
+              >
+                Beranda (/)
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <a
+              href="/"
+              onClick={createLinkClickHandler("/")}
+              className="gcui-focus flex min-h-[36px] w-full items-center gap-2.5 rounded-[4px] px-2.5 text-xs font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+            >
+              <Home className="h-4 w-4 text-[var(--gc-ink-muted)]" aria-hidden="true" />
+              <span>Beranda (/)</span>
+            </a>
           )}
           <button
             type="button"
@@ -291,13 +336,52 @@ export function GcuiSidebar({
               )}
             </div>
 
-            <a
-              href="/classic"
-              className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center justify-between rounded-[4px] px-3 text-xs font-medium"
-            >
-              <span>Buka HMI Klasik (/classic)</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
+            <div className="space-y-2 border-t border-[var(--gc-border)] pt-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[var(--gc-ink-muted)]">UI Utama:</span>
+                <span className="font-medium text-[var(--gc-ink)]">{primaryMeta.shortLabel}</span>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingUi}
+                onClick={async () => {
+                  const res = await setPrimaryUi(alternateUi, {
+                    ...(dataSource === "LIVE_API" ? { apiUrl } : {}),
+                    updatedBy: "GCUI Mobile Drawer",
+                  });
+                  if (res.syncedGlobal) {
+                    toast.success(`${alternateMeta.label} ditetapkan sebagai UI utama global.`);
+                  } else {
+                    toast.info(res.message);
+                  }
+                }}
+                className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center justify-between rounded-[4px] px-3 text-xs font-medium"
+              >
+                <span className="flex items-center gap-2">
+                  <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Jadikan {alternateMeta.shortLabel} Utama</span>
+                </span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2">
+              <a
+                href={classicSwitchHref}
+                onClick={createLinkClickHandler(classicSwitchHref, () => onMobileOpenChange(false))}
+                className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center justify-between rounded-[4px] px-3 text-xs font-medium"
+              >
+                <span>Buka HMI Klasik</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href="/"
+                onClick={createLinkClickHandler("/", () => onMobileOpenChange(false))}
+                className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center justify-between rounded-[4px] px-3 text-xs font-medium"
+              >
+                <span>Beranda Utama (/)</span>
+                <Home className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </SheetContent>
       </Sheet>

@@ -13,15 +13,27 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useFullscreen } from "@/hooks/useFullscreen";
+import type { DashboardUiId } from "@/lib/dashboard-ui-preference";
+import type { GcuiTheme } from "@/components/gcui/gcui-theme";
+import { cn } from "@/lib/utils";
 
 export const WELCOME_SESSION_KEY = "orion_welcome_dismissed_session";
 export const WELCOME_PERSIST_KEY = "orion_welcome_dismissed_forever";
+
+export interface LandingWelcomeModalProps {
+  uiMode?: DashboardUiId | undefined;
+  gcuiTheme?: GcuiTheme | undefined;
+}
 
 /**
  * Welcome dialog displayed once per session on the landing page to inform visitors
  * about the active development stage, default simulation mode, and optional fullscreen view.
  */
-export function LandingWelcomeModal() {
+export function LandingWelcomeModal({
+  uiMode = "classic",
+  gcuiTheme = "light",
+}: LandingWelcomeModalProps = {}) {
+  const isGcui = uiMode === "gcui";
   const { isFullscreen, isSupported, enter } = useFullscreen();
   const [open, setOpen] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
@@ -70,10 +82,21 @@ export function LandingWelcomeModal() {
         if (!nextOpen) dismiss();
       }}
     >
-      <DialogContent className="w-[calc(100%-2rem)] max-w-xl rounded-[6px] border-hairline bg-card p-6 text-foreground shadow-none">
+      <DialogContent
+        {...(isGcui ? { "data-gcui-theme": gcuiTheme } : {})}
+        className={cn(
+          "w-[calc(100%-2rem)] max-w-xl rounded-[6px] border-hairline bg-card p-6 text-foreground shadow-none",
+          isGcui &&
+            "gcui-portal border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)]",
+        )}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4 pr-11">
           <div className="flex items-center gap-3">
-            <OrionLogo variant="icon" className="h-7 w-7 shrink-0" />
+            <OrionLogo
+              variant="emblem"
+              {...(isGcui ? { theme: gcuiTheme, mode: "svg" as const } : {})}
+              className="h-7 w-7 shrink-0"
+            />
             <span className="font-display text-xs font-medium tracking-[0.08em] text-foreground">
               ORION TELEMETRY
             </span>
@@ -166,7 +189,12 @@ export function LandingWelcomeModal() {
               <Button
                 type="button"
                 onClick={handleEnterFullscreen}
-                className="min-h-[44px] gap-2 rounded-[4px] bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
+                className={cn(
+                  "min-h-[44px] gap-2 rounded-[4px] cursor-pointer",
+                  isGcui
+                    ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
+                    : "bg-foreground text-background hover:bg-foreground/90",
+                )}
               >
                 <Maximize2 size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>Aktifkan Layar Penuh</span>
@@ -176,7 +204,12 @@ export function LandingWelcomeModal() {
             <Button
               type="button"
               onClick={dismiss}
-              className="min-h-[44px] rounded-[4px] bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
+              className={cn(
+                "min-h-[44px] rounded-[4px] cursor-pointer",
+                isGcui
+                  ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
+                  : "bg-foreground text-background hover:bg-foreground/90",
+              )}
             >
               Lanjut ke Beranda
             </Button>
