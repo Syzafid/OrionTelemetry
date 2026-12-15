@@ -101,6 +101,9 @@ jobs:
 
           check_http_200 "https://www.oriontelemetry.tech/"
           check_http_200 "https://www.oriontelemetry.tech/dashboard"
+          check_http_200 "https://www.oriontelemetry.tech/classic"
+          check_http_200 "https://www.oriontelemetry.tech/gcui/dashboard"
+          check_http_200 "https://www.oriontelemetry.tech/dipo_api/ui_settings.php"
           check_http_200 "https://www.oriontelemetry.tech/docs/"
           check_http_200 "https://www.oriontelemetry.tech/docs/architecture/data-flow-dfd/"
           check_http_200 "https://www.oriontelemetry.tech/docs/hardware/pcb-v2-blueprint-layout/"

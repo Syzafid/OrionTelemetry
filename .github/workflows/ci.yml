@@ -163,6 +163,8 @@ jobs:
             for (const rel of [
               ".output/public/index.html",
               ".output/public/dashboard/index.html",
+              ".output/public/classic/index.html",
+              ".output/public/gcui/dashboard/index.html",
               ".output/public/docs/index.html",
             ]) {
               const html = fs.readFileSync(rel, "utf8");
@@ -180,6 +182,7 @@ jobs:
               "AddOutputFilterByType DEFLATE",
               "max-age=31536000, immutable",
               "RewriteRule ^docs/?$ /docs/index.html [L]",
+              "RewriteRule ^classic(?:/.*)?$ /classic/index.html [L]",
               "^dipo_api/(?:db\\.php|migrate\\.php|.*\\.sql|\\..*)$ - [F,L]",
             ];
             for (const snippet of requiredHtaccessSnippets) {
@@ -209,6 +212,7 @@ jobs:
               "get_data.php",
               "get_live_status.php",
               "simpan_data.php",
+              "ui_settings.php",
               "update_config.php",
               "export_csv.php",
               "export_excel.php",
