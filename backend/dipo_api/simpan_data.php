@@ -426,6 +426,21 @@ try {
           AND `event_type` = :etype
     ");
 
+    $stmtOpenExit = $pdo->prepare("
+        SELECT `id`, `event_epoch`
+        FROM `movement_events`
+        WHERE `unit_id` = :uid
+          AND `event_type` = 'EXIT_YARD'
+          AND `returned` IS NULL
+        ORDER BY `event_epoch` DESC, `id` DESC
+        LIMIT 1
+    ");
+
+    $stmtDelMoveById = $pdo->prepare("
+        DELETE FROM `movement_events`
+        WHERE `id` = :id
+    ");
+
     $newestValidZoneRec = null;
     $prevContiguousUnit = null;
     $prevContiguousBoot = null;
@@ -491,6 +506,7 @@ try {
                 && (int)$rec['seq'] === ($prevContiguousSeq + 1)
             ) {
                 $fromZone = $prevContiguousZone;
+                $fromBoot = $prevContiguousBoot;
             } else {
                 $stmtPred->execute([
                     ':uid' => $rec['unit_id'],
@@ -501,6 +517,9 @@ try {
                 $predRow = $stmtPred->fetch();
                 $fromZone = ($predRow && in_array((string)$predRow['net_zone'], $validZones, true))
                     ? (string)$predRow['net_zone']
+                    : null;
+                $fromBoot = ($predRow && isset($predRow['boot']))
+                    ? (int)$predRow['boot']
                     : null;
             }
 
@@ -513,52 +532,69 @@ try {
                 $toZone = $z;
 
                 if ($fromZone === 'YARD' && ($toZone === 'TECH_HOTSPOT' || $toZone === 'OFFLINE')) {
-                    $exitEpoch = ($rec['zone_exit_epoch'] > 0
-                        && $rec['zone_exit_epoch'] <= $rec['ts_epoch']
-                        && ($rec['ts_epoch'] - $rec['zone_exit_epoch']) <= 620)
-                        ? (int)$rec['zone_exit_epoch']
-                        : (int)$rec['ts_epoch'];
+                    $isColdBootUnconfirmedOffline = ($toZone === 'OFFLINE')
+                        && ($fromBoot !== null)
+                        && ((int)$rec['boot'] !== $fromBoot)
+                        && ((int)$rec['zone_exit_epoch'] === 0);
 
-                    $evId = sprintf('MV-%s-%d-%d-OUT', substr(md5($rec['unit_id']), 0, 6), $rec['boot'], $rec['seq']);
-                    $stmtMove->execute([
-                        ':id'            => $evId,
-                        ':unit_id'       => $rec['unit_id'],
-                        ':event_type'    => 'EXIT_YARD',
-                        ':from_zone'     => 'YARD',
-                        ':to_zone'       => $toZone,
-                        ':event_epoch'   => $exitEpoch,
-                        ':boot_id'       => $rec['boot'],
-                        ':seq_no'        => $rec['seq'],
-                        ':v_bat'         => $rec['v_bat'],
-                        ':rpm'           => max(0, $rec['rpm']),
-                        ':speed_kmh'     => $rec['speed_kmh'],
-                        ':departed'      => date('Y-m-d H:i:s', max(1, $exitEpoch)),
-                        ':returned'      => null,
-                        ':away_min'      => null,
-                        ':debounce_hits' => 3,
-                        ':tag'           => null,
-                    ]);
+                    if (!$isColdBootUnconfirmedOffline) {
+                        $exitEpoch = ($rec['zone_exit_epoch'] > 0
+                            && $rec['zone_exit_epoch'] <= $rec['ts_epoch']
+                            && ($rec['ts_epoch'] - $rec['zone_exit_epoch']) <= 620)
+                            ? (int)$rec['zone_exit_epoch']
+                            : (int)$rec['ts_epoch'];
+
+                        $evId = sprintf('MV-%s-%d-%d-OUT', substr(md5($rec['unit_id']), 0, 6), $rec['boot'], $rec['seq']);
+                        $stmtMove->execute([
+                            ':id'            => $evId,
+                            ':unit_id'       => $rec['unit_id'],
+                            ':event_type'    => 'EXIT_YARD',
+                            ':from_zone'     => 'YARD',
+                            ':to_zone'       => $toZone,
+                            ':event_epoch'   => $exitEpoch,
+                            ':boot_id'       => $rec['boot'],
+                            ':seq_no'        => $rec['seq'],
+                            ':v_bat'         => $rec['v_bat'],
+                            ':rpm'           => max(0, $rec['rpm']),
+                            ':speed_kmh'     => $rec['speed_kmh'],
+                            ':departed'      => date('Y-m-d H:i:s', max(1, $exitEpoch)),
+                            ':returned'      => null,
+                            ':away_min'      => null,
+                            ':debounce_hits' => 3,
+                            ':tag'           => null,
+                        ]);
+                    }
                 } elseif (($fromZone === 'TECH_HOTSPOT' || $fromZone === 'OFFLINE') && $toZone === 'YARD') {
                     $enterEpoch = (int)$rec['ts_epoch'];
-                    $evId = sprintf('MV-%s-%d-%d-IN', substr(md5($rec['unit_id']), 0, 6), $rec['boot'], $rec['seq']);
-                    $stmtMove->execute([
-                        ':id'            => $evId,
-                        ':unit_id'       => $rec['unit_id'],
-                        ':event_type'    => 'ENTER_YARD',
-                        ':from_zone'     => $fromZone,
-                        ':to_zone'       => 'YARD',
-                        ':event_epoch'   => $enterEpoch,
-                        ':boot_id'       => $rec['boot'],
-                        ':seq_no'        => $rec['seq'],
-                        ':v_bat'         => $rec['v_bat'],
-                        ':rpm'           => max(0, $rec['rpm']),
-                        ':speed_kmh'     => $rec['speed_kmh'],
-                        ':departed'      => date('Y-m-d H:i:s', max(1, $enterEpoch)),
-                        ':returned'      => date('Y-m-d H:i:s', max(1, $enterEpoch)),
-                        ':away_min'      => null,
-                        ':debounce_hits' => 2,
-                        ':tag'           => null,
-                    ]);
+                    $stmtOpenExit->execute([':uid' => $rec['unit_id']]);
+                    $openExit = $stmtOpenExit->fetch();
+                    $isSubMinuteGlitch = $openExit
+                        && $enterEpoch >= (int)$openExit['event_epoch']
+                        && ($enterEpoch - (int)$openExit['event_epoch']) < 60;
+
+                    if ($isSubMinuteGlitch) {
+                        $stmtDelMoveById->execute([':id' => (string)$openExit['id']]);
+                    } else {
+                        $evId = sprintf('MV-%s-%d-%d-IN', substr(md5($rec['unit_id']), 0, 6), $rec['boot'], $rec['seq']);
+                        $stmtMove->execute([
+                            ':id'            => $evId,
+                            ':unit_id'       => $rec['unit_id'],
+                            ':event_type'    => 'ENTER_YARD',
+                            ':from_zone'     => $fromZone,
+                            ':to_zone'       => 'YARD',
+                            ':event_epoch'   => $enterEpoch,
+                            ':boot_id'       => $rec['boot'],
+                            ':seq_no'        => $rec['seq'],
+                            ':v_bat'         => $rec['v_bat'],
+                            ':rpm'           => max(0, $rec['rpm']),
+                            ':speed_kmh'     => $rec['speed_kmh'],
+                            ':departed'      => date('Y-m-d H:i:s', max(1, $enterEpoch)),
+                            ':returned'      => date('Y-m-d H:i:s', max(1, $enterEpoch)),
+                            ':away_min'      => null,
+                            ':debounce_hits' => 2,
+                            ':tag'           => null,
+                        ]);
+                    }
                 }
             }
 

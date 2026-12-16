@@ -272,7 +272,11 @@ export function TopNav() {
         ? "amber"
         : "emerald";
   const apToneClass =
-    apTone === "crimson" ? "text-crimson" : apTone === "amber" ? "text-amber" : "text-emerald";
+    apTone === "crimson"
+      ? "text-crimson"
+      : apTone === "amber"
+        ? "text-amber"
+        : "text-muted-foreground";
 
   const apLabel =
     onlineCount === 0
@@ -336,7 +340,6 @@ export function TopNav() {
                 <span className="num text-foreground inline 2xl:hidden whitespace-nowrap">
                   {apLabelMobile}
                 </span>
-                <Led tone={apTone} />
               </div>
               <div
                 className="hidden xl:flex items-center gap-1.5 border-l border-hairline pl-2.5 num whitespace-nowrap"
@@ -390,7 +393,7 @@ export function TopNav() {
                 title={live ? "Kembali ke simulator sandbox" : "Polling live API setiap 3 detik"}
                 className="flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1.5 px-2 sm:px-2.5 py-1.5 num text-xs font-medium text-foreground whitespace-nowrap transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
-                <Led tone={statusTone} />
+                {live && apiStatus !== "CONNECTING" && !isOfflineSnapshot && <Led tone="emerald" />}
                 <m.span
                   key={
                     live
@@ -728,7 +731,7 @@ export function TopNav() {
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2 text-xs">
                     <span className="flex items-center gap-1.5 num text-foreground">
-                      <Led tone={apTone} />
+                      {apTone !== "emerald" && <Led tone={apTone} />}
                       {apLabelMobile}
                     </span>
                     <span className="num text-muted-foreground">

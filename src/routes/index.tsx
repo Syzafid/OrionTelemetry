@@ -28,7 +28,6 @@ import {
 } from "@/lib/dashboard-ui-preference";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { ThemeToggle } from "@/components/hmi/ThemeToggle";
-import { Led } from "@/components/hmi/primitives";
 import { Button } from "@/components/ui/button";
 import { requestAppFullscreen } from "@/hooks/useFullscreen";
 import { cn } from "@/lib/utils";
@@ -214,8 +213,8 @@ const EDGE_FAILSAFE_SPECS = [
 
 const SOP_TONE_STYLES: Record<"emerald" | "amber" | "crimson", { text: string; badge: string }> = {
   emerald: {
-    text: "text-emerald",
-    badge: "border-emerald/40 text-emerald bg-emerald/10",
+    text: "text-foreground",
+    badge: "border-hairline text-muted-foreground bg-secondary/70",
   },
   amber: {
     text: "text-amber",
@@ -576,12 +575,9 @@ function Landing() {
                   )}
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Led tone="emerald" />
-                      <span className="truncate text-sm font-medium text-foreground">
-                        Bay A-01 · Mirage Exceed CVT
-                      </span>
-                    </div>
+                    <span className="block truncate text-sm font-medium text-foreground">
+                      Bay A-01 · Mirage Exceed CVT
+                    </span>
                     <p className="mt-0.5 num text-xs text-muted-foreground">
                       MITSUBISHI-STOCK-01 ·{" "}
                       <span className="whitespace-nowrap">Node ORION v2.0</span>
@@ -591,8 +587,8 @@ function Landing() {
                     className={cn(
                       "shrink-0 rounded-[4px] border px-2 py-0.5 num text-xs font-medium",
                       isGcuiPrimary
-                        ? "border-[var(--gc-success-border)] bg-[var(--gc-success-bg)] text-[var(--gc-success)]"
-                        : "border-emerald/40 bg-emerald/15 text-emerald",
+                        ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[var(--gc-ink)]"
+                        : "border-hairline bg-secondary/70 text-foreground",
                     )}
                   >
                     12.60 V
@@ -809,7 +805,6 @@ function Landing() {
                     >
                       <div className="lg:col-span-3">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Led tone={row.tone} />
                           <span className="font-display text-sm font-medium text-foreground">
                             {row.level}
                           </span>

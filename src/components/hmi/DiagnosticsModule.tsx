@@ -586,7 +586,7 @@ export function DiagnosticsModule() {
                   : "border-hairline bg-secondary/80 text-foreground",
               )}
             >
-              <Led tone={conn.isOnline ? "emerald" : "dim"} />
+              {conn.isOnline && <Led tone="emerald" />}
               {conn.badgeText}
             </span>
             {(selected.last_seen || conn.lastSeenSec !== null) && (
@@ -714,7 +714,7 @@ export function DiagnosticsModule() {
                   <Activity
                     size={14}
                     aria-hidden="true"
-                    className={isActive ? "text-emerald" : "text-muted-foreground"}
+                    className={isActive ? "text-foreground" : "text-muted-foreground"}
                   />
                 )}
                 {tab.id === "EMISSIONS" && (
@@ -725,7 +725,7 @@ export function DiagnosticsModule() {
                       isActive
                         ? milActive
                           ? "text-crimson"
-                          : "text-emerald"
+                          : "text-foreground"
                         : "text-muted-foreground"
                     }
                   />
@@ -734,7 +734,7 @@ export function DiagnosticsModule() {
                   <BatteryCharging
                     size={14}
                     aria-hidden="true"
-                    className={isActive ? "text-amber" : "text-muted-foreground"}
+                    className={isActive && isBatLow ? "text-amber" : "text-muted-foreground"}
                   />
                 )}
                 <span>{label}</span>
@@ -748,14 +748,10 @@ export function DiagnosticsModule() {
           <span
             className={cn(
               "font-semibold flex items-center gap-1.5",
-              !conn.isOnline
-                ? "text-muted-foreground"
-                : sleeping
-                  ? "text-muted-foreground"
-                  : "text-emerald",
+              !conn.isOnline || sleeping ? "text-muted-foreground" : "text-emerald",
             )}
           >
-            <Led tone={!conn.isOnline || sleeping ? "dim" : "emerald"} />
+            {conn.isOnline && !sleeping && <Led tone="emerald" />}
             {!conn.isOnline ? conn.badgeText : sleeping ? "STANDBY / KUNCI OFF" : "LIVE CAN AKTIF"}
           </span>
         </div>
@@ -774,8 +770,13 @@ export function DiagnosticsModule() {
               <span className="label-hmi text-xs font-semibold text-foreground">
                 Sensor PCB Real-Time (Aktif 24/7 Meski Mesin OFF)
               </span>
-              <span className="num inline-flex items-center gap-1.5 text-xs font-semibold text-emerald">
-                <Led tone={conn.isOnline ? "emerald" : "dim"} />
+              <span
+                className={cn(
+                  "num inline-flex items-center gap-1.5 text-xs font-semibold",
+                  conn.isOnline ? "text-emerald" : "text-muted-foreground",
+                )}
+              >
+                {conn.isOnline && <Led tone="emerald" />}
                 {conn.isOnline ? "REAL-TIME" : conn.badgeText} · {selected.last_seen ?? "Siaga"}
               </span>
             </div>
@@ -1528,13 +1529,13 @@ export function DiagnosticsModule() {
                 <div
                   className={cn(
                     "num text-2xl sm:text-3xl font-semibold",
-                    isBatCrit ? "text-crimson" : t.v_bat < 12.3 ? "text-amber" : "text-emerald",
+                    isBatCrit ? "text-crimson" : t.v_bat < 12.3 ? "text-amber" : "text-foreground",
                   )}
                 >
                   {t.v_bat.toFixed(2)}
                   <span className="ml-1 text-sm font-normal text-muted-foreground">V</span>
                 </div>
-                <Led tone={isBatCrit ? "crimson" : t.v_bat < 12.3 ? "amber" : "emerald"} />
+                {(isBatCrit || t.v_bat < 12.3) && <Led tone={isBatCrit ? "crimson" : "amber"} />}
               </div>
             </div>
 
@@ -1573,7 +1574,7 @@ export function DiagnosticsModule() {
                 <span
                   className={cn(
                     "font-semibold",
-                    t.can_ok === false ? "text-crimson" : "text-emerald",
+                    t.can_ok === false ? "text-crimson" : "text-foreground",
                   )}
                 >
                   {t.can_ok === false ? "TWAI CAN LOOPBACK FAULT" : "TWAI TRANSCEIVER 500 KBPS OK"}
@@ -1603,18 +1604,12 @@ export function DiagnosticsModule() {
                           ? "border-crimson/50 bg-crimson/10 text-crimson"
                           : w.liveStatus === "WARN"
                             ? "border-amber/50 bg-amber/10 text-amber"
-                            : "border-emerald/50 bg-emerald/10 text-emerald",
+                            : "border-hairline bg-secondary/50 text-foreground",
                       )}
                     >
-                      <Led
-                        tone={
-                          w.liveStatus === "FAULT"
-                            ? "crimson"
-                            : w.liveStatus === "WARN"
-                              ? "amber"
-                              : "emerald"
-                        }
-                      />
+                      {(w.liveStatus === "FAULT" || w.liveStatus === "WARN") && (
+                        <Led tone={w.liveStatus === "FAULT" ? "crimson" : "amber"} />
+                      )}
                       {w.statusLabel}
                     </span>
                   </div>
@@ -1670,16 +1665,16 @@ export function DiagnosticsModule() {
                           <span
                             className={cn(
                               "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
-                              badgeTone === "emerald"
-                                ? "border-emerald/50 bg-emerald/10 text-emerald"
-                                : badgeTone === "crimson"
-                                  ? "border-crimson/50 bg-crimson/10 text-crimson"
-                                  : badgeTone === "amber"
-                                    ? "border-amber/50 bg-amber/10 text-amber"
-                                    : "border-hairline bg-secondary/50 text-foreground",
+                              badgeTone === "crimson"
+                                ? "border-crimson/50 bg-crimson/10 text-crimson"
+                                : badgeTone === "amber"
+                                  ? "border-amber/50 bg-amber/10 text-amber"
+                                  : "border-hairline bg-secondary/50 text-foreground",
                             )}
                           >
-                            <Led tone={badgeTone} />
+                            {(badgeTone === "crimson" || badgeTone === "amber") && (
+                              <Led tone={badgeTone} />
+                            )}
                             {w.statusLabel}
                           </span>
                         </td>

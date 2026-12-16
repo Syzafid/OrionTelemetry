@@ -302,6 +302,21 @@ static uint32_t obdEngineTxId       = 0;
 static bool     obdVinQueried       = false;
 static char     detectedEcuVin[20]  = "";
 
+uint32_t parseSleepModeSeconds(const String &mode) {
+  if (mode.equalsIgnoreCase("6 Hours")) return 21600UL;
+  if (mode.equalsIgnoreCase("1 Hour")) return 3600UL;
+  if (mode.equalsIgnoreCase("30 Minutes")) return 1800UL;
+  if (mode.equalsIgnoreCase("5 Minutes")) return 300UL;
+  long parsed = mode.toInt();
+  return (parsed > 0) ? (uint32_t)parsed : 300UL;
+}
+
+uint32_t getZoneMissStaleWindowSec() {
+  uint32_t sleepSec = parseSleepModeSeconds(cfgSleepMode);
+  uint32_t dyn = (sleepSec * 7UL) / 2UL;
+  return (dyn > 620UL) ? dyn : 620UL;
+}
+
 // =================== NVS PERSISTENCE (CONFIG, BOOT & SEQ) ====================
 void initAndLoadNvsState() {
   // 1. Pulihkan konfigurasi kalibrasi & operasional dari NVS
@@ -1304,11 +1319,12 @@ void evaluateNetworkZone(const TelemetryItem &pkt, uint8_t &outZone, uint8_t &ou
   // 3x miss scan atau 2x miss + pergerakan speed) tidak dapat selesai pada siklus bangun pertama
   // karena counter basi di-reset ke 0. Ini adalah trade-off yang diterima secara sengaja untuk
   // memastikan integritas data terhadap kendaraan yang ditarik (towing) saat mesin mati.
-  if (rtcFirstMissEpoch > 0 && pkt.ts_epoch > rtcFirstMissEpoch && (pkt.ts_epoch - rtcFirstMissEpoch) > 620UL) {
+  uint32_t staleWindowSec = getZoneMissStaleWindowSec();
+  if (rtcFirstMissEpoch > 0 && pkt.ts_epoch > rtcFirstMissEpoch && (pkt.ts_epoch - rtcFirstMissEpoch) > staleWindowSec) {
     rtcYardMissCount  = 0;
     rtcFirstMissEpoch = 0;
     yardRecoveryCount = 0;
-    Serial.println("[ZONE] Stale miss counter reset (>620s expired)");
+    Serial.printf("[ZONE] Stale miss counter reset (>%lus expired)\n", (unsigned long)staleWindowSec);
   }
 
   // 2. Optimasi Tanpa Scan Saat Terhubung ke Gudang (Zero-Scan Yard Hold)
@@ -1332,11 +1348,11 @@ void evaluateNetworkZone(const TelemetryItem &pkt, uint8_t &outZone, uint8_t &ou
   }
 
   // 3. Kembalikan zona yang telah dievaluasi oleh background scan (0ms latency, bebas blocking)
-  // B.1 & B.2: Kalkulasi lag relatif terhadap pendingFirstMissEpoch saat record pertama zona luar dibuat
-  outZone = (rtcCurrentZone != NET_ZONE_UNKNOWN) ? rtcCurrentZone : NET_ZONE_OFFLINE;
+  // Cold boot tetap melaporkan UNKNOWN sebelum 3x miss terverifikasi agar tidak memicu EXIT_YARD palsu.
+  outZone = rtcCurrentZone;
   if (pendingFirstMissEpoch > 0 && (outZone == NET_ZONE_OFFLINE || outZone == NET_ZONE_TECH)) {
     uint32_t lagSec = (pkt.ts_epoch > pendingFirstMissEpoch) ? (pkt.ts_epoch - pendingFirstMissEpoch) : 0UL;
-    if (lagSec > 620UL) {
+    if (lagSec > staleWindowSec) {
       outLagSteps = 0;
     } else {
       uint32_t steps = lagSec / 20UL; // floor division
@@ -1439,6 +1455,53 @@ void updateAsyncWifiScan() {
     lastZoneEvalMs   = millis();
 
     // Jalankan Logika Debounce & Hysteresis State Machine (Aturan 1, 2, 3)
+    if (rtcCurrentZone == NET_ZONE_UNKNOWN) {
+      if (yardRssi >= -85) {
+        setZone(NET_ZONE_YARD, "Cold Boot Yard Confirmed");
+        rtcYardMissCount      = 0;
+        rtcFirstMissEpoch     = 0;
+        pendingFirstMissEpoch = 0;
+        yardRecoveryCount     = 0;
+        rtcYardHitCount       = 0;
+        if (WiFi.status() != WL_CONNECTED && wifiConnState == CONN_IDLE) {
+          const char* connectSsid = lastSeenYardSsid.length() > 0 ? lastSeenYardSsid.c_str() : wifiYardSsid.c_str();
+          startWifiConnectNonBlocking(CONN_CONNECTING_YARD, connectSsid, wifiYardPass.c_str());
+        }
+        return;
+      }
+      if (WiFi.status() == WL_CONNECTED && isSsidMatch(WiFi.SSID(), wifiTechSsid)) {
+        setZone(NET_ZONE_TECH, "Cold Boot Tech Confirmed");
+        rtcYardMissCount      = 0;
+        rtcFirstMissEpoch     = 0;
+        pendingFirstMissEpoch = 0;
+        yardRecoveryCount     = 0;
+        rtcYardHitCount       = 0;
+        return;
+      }
+      yardRecoveryCount = 0;
+      rtcYardMissCount++;
+      if (rtcYardMissCount == 1 || rtcFirstMissEpoch == 0) {
+        rtcFirstMissEpoch = scanFinishedEpoch;
+      }
+      if (techRssi > -90 && WiFi.status() != WL_CONNECTED && wifiConnState == CONN_IDLE) {
+        const char* connectSsid = lastSeenTechSsid.length() > 0 ? lastSeenTechSsid.c_str() : wifiTechSsid.c_str();
+        startWifiConnectNonBlocking(CONN_CONNECTING_TECH, connectSsid, wifiTechPass.c_str());
+      }
+      bool exitConfirmed = (rtcYardMissCount >= 3) || (rtcYardMissCount >= 2 && lastKnownSpeed > 0);
+      Serial.printf("[ZONE COLD DEBOUNCE] Yard SSID miss #%u/3 (RSSI=%d dBm, speed=%u km/h) -> %s\n",
+                    rtcYardMissCount, yardRssi, (unsigned)lastKnownSpeed,
+                    exitConfirmed ? "OFFLINE DISAHKAN" : "TAHAN UNKNOWN");
+      if (exitConfirmed) {
+        pendingFirstMissEpoch = rtcFirstMissEpoch;
+        setZone(NET_ZONE_OFFLINE, "Cold Boot Offline Confirmed (3x Miss)");
+        rtcFirstMissEpoch = 0;
+        rtcYardMissCount  = 0;
+        rtcYardHitCount   = 0;
+        yardRecoveryCount = 0;
+      }
+      return;
+    }
+
     if (rtcCurrentZone == NET_ZONE_YARD) {
       if (yardRssi >= -85) {
         // C.1 Anti-Flapping Gerbang:
@@ -2071,8 +2134,11 @@ void setup() {
         setZone(NET_ZONE_TECH, "Cold Boot Tech Connected");
         Serial.printf("[WIFI COLD BOOT] Terhubung ke Hotspot Teknisi '%s' -> NET_ZONE_TECH\n", WiFi.SSID().c_str());
       } else {
-        setZone(NET_ZONE_OFFLINE, "Cold Boot Offline");
-        Serial.println("[WIFI COLD BOOT] Hotspot Teknisi tidak tersedia -> NET_ZONE_OFFLINE");
+        // Jangan langsung set OFFLINE pada 1x scan cold boot agar reset tidak memicu EXIT_YARD palsu 5 detik.
+        rtcCurrentZone    = NET_ZONE_UNKNOWN;
+        rtcYardMissCount  = 1;
+        rtcFirstMissEpoch = 0;
+        Serial.println("[WIFI COLD BOOT] SSID Gudang absen pada scan #1 -> tahan UNKNOWN sampai 3x miss terverifikasi");
       }
     }
   } else if (rtcCurrentZone == NET_ZONE_YARD) {

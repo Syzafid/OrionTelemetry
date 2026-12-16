@@ -1109,7 +1109,6 @@ export function FleetModule() {
                         PREDICTION_BADGE_STYLE[prediction.tone],
                       )}
                     >
-                      <Led tone={prediction.tone} />
                       <span>{formatPredictionStatusId(prediction.statusText)}</span>
                     </span>
                     <span className="text-muted-foreground">
@@ -1200,7 +1199,6 @@ export function FleetModule() {
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap">
                         <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                          <Led tone={tone} />
                           <span>BAY {u.bay}</span>
                         </div>
                         <div className="text-xs text-muted-foreground">{u.unit_id}</div>
@@ -1216,7 +1214,12 @@ export function FleetModule() {
                         <div className="flex items-center gap-2.5">
                           <HmiSparkline points={data} critV={crit} tone={tone} />
                           <div>
-                            <div className={cn("text-sm font-semibold", `text-${tone}`)}>
+                            <div
+                              className={cn(
+                                "text-sm font-semibold",
+                                tone === "emerald" ? "text-foreground" : `text-${tone}`,
+                              )}
+                            >
                               {fmtV(t.v_bat)} V
                             </div>
                             <div className="text-xs text-muted-foreground">
@@ -1234,7 +1237,6 @@ export function FleetModule() {
                             PREDICTION_BADGE_STYLE[prediction.tone],
                           )}
                         >
-                          <Led tone={prediction.tone} />
                           <span>{formatPredictionStatusId(prediction.statusText)}</span>
                         </span>
                       </td>
@@ -1399,7 +1401,12 @@ export function FleetModule() {
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className={cn("num text-xl font-semibold leading-none", `text-${tone}`)}>
+                    <div
+                      className={cn(
+                        "num text-xl font-semibold leading-none",
+                        tone === "emerald" ? "text-foreground" : `text-${tone}`,
+                      )}
+                    >
                       {fmtV(t.v_bat)}{" "}
                       <span className="text-xs font-normal text-muted-foreground">V</span>
                     </div>
@@ -1415,7 +1422,7 @@ export function FleetModule() {
                             : "border-hairline bg-secondary/80 text-muted-foreground",
                         )}
                       >
-                        <Led tone={conn.isOnline ? "emerald" : "dim"} />
+                        {conn.isOnline && <Led tone="emerald" />}
                         {conn.badgeText}
                       </span>
                     </div>
@@ -1437,7 +1444,7 @@ export function FleetModule() {
                   {/* Group Left: Alert Banner, Stopwatch, OLS Forecast, and 24-Hour Curve */}
                   <div className="space-y-2 min-w-0">
                     {isCritical ? (
-                      <div className="flex items-start gap-2 rounded-[4px] border border-crimson/50 bg-crimson/10 px-3 py-2">
+                      <div className="flex items-start gap-2 rounded-[4px] border border-crimson/40 bg-crimson/5 px-3 py-2">
                         <AlertTriangle
                           size={15}
                           className="mt-0.5 shrink-0 text-crimson"
@@ -1449,14 +1456,14 @@ export function FleetModule() {
                               ? `Alarm Kritis & ECU Fault (${t.dtc})`
                               : `Alarm Voltase Kritis (< ${fmtV(crit)} V)`}
                           </div>
-                          <div className="num mt-0.5 text-xs text-muted-foreground">
+                          <div className="num mt-0.5 text-xs text-foreground/85">
                             Risiko sulfasi sel timbal-asam. Prioritaskan pemanasan mesin alternator
                             10 menit.
                           </div>
                         </div>
                       </div>
                     ) : isWarmup ? (
-                      <div className="flex items-start gap-2 rounded-[4px] border border-emerald/50 bg-emerald/10 px-3 py-2">
+                      <div className="flex items-start gap-2 rounded-[4px] border border-emerald/40 bg-emerald/5 px-3 py-2">
                         <BadgeCheck
                           size={15}
                           className="mt-0.5 shrink-0 text-emerald"
@@ -1466,17 +1473,16 @@ export function FleetModule() {
                           <div className="num text-xs font-semibold tracking-wide text-emerald">
                             Pemanasan Mesin Alternator Aktif
                           </div>
-                          <div className="num mt-0.5 text-xs text-muted-foreground">
+                          <div className="num mt-0.5 text-xs text-foreground/85">
                             Alternator ({fmtV(t.v_bat)} V) sedang memulihkan muatan baterai.
                           </div>
                         </div>
                       </div>
                     ) : isWarning ? (
-                      <div className="flex items-center gap-2 rounded-[4px] border border-amber/40 bg-amber/10 px-3 py-2">
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber" />
-                        <span className="num text-xs text-amber">
-                          Peringatan: Voltase mendekati ambang kritis ({fmtV(crit)} V). Jadwalkan
-                          pemanasan.
+                      <div className="flex items-center gap-2 rounded-[4px] border border-amber/40 bg-amber/5 px-3 py-2">
+                        <span className="num text-xs text-foreground/90">
+                          <strong className="font-semibold text-amber">Peringatan:</strong> Voltase
+                          mendekati ambang kritis ({fmtV(crit)} V). Jadwalkan pemanasan.
                         </span>
                       </div>
                     ) : null}
@@ -1556,14 +1562,7 @@ export function FleetModule() {
                             ({prediction.tempCompensatedSocPct}% SOC)
                           </span>
                         </span>
-                        <span
-                          className={cn(
-                            "font-medium",
-                            prediction.thermalFactor > 1.35
-                              ? "text-amber"
-                              : "text-muted-foreground",
-                          )}
-                        >
+                        <span className="font-medium text-muted-foreground">
                           Beban Termal: {prediction.thermalFactor.toFixed(2)}x @{" "}
                           {t.rtc_temp_c.toFixed(1)}&deg;C
                         </span>
@@ -1650,7 +1649,7 @@ export function FleetModule() {
                         label="Arus Tidur"
                         value={t.engine_on ? "BYPASS" : t.shunt_sleep_ua}
                         unit={t.engine_on ? "" : "µA"}
-                        tone={!t.engine_on && t.shunt_sleep_ua > 450 ? "amber" : "dim"}
+                        tone={!t.engine_on && t.shunt_sleep_ua > 550 ? "amber" : "dim"}
                       />
                       <Stat
                         label="Durasi Bangun"
@@ -1676,7 +1675,12 @@ export function FleetModule() {
                     >
                       <div className="flex items-center justify-between gap-2 text-muted-foreground">
                         <span>Status Unit:</span>
-                        <span className={cn("font-semibold truncate", `text-${tone}`)}>
+                        <span
+                          className={cn(
+                            "font-semibold truncate",
+                            tone === "emerald" ? "text-foreground" : `text-${tone}`,
+                          )}
+                        >
                           {formatUnitStatusLabel(u.status_label, t.v_bat, crit, t.engine_on)}
                         </span>
                       </div>
@@ -1685,7 +1689,9 @@ export function FleetModule() {
                         <span
                           className={cn(
                             "font-semibold",
-                            t.can_ok === false || t.dtc_cnt > 0 ? "text-crimson" : "text-emerald",
+                            t.can_ok === false || t.dtc_cnt > 0
+                              ? "text-crimson"
+                              : "text-foreground",
                           )}
                         >
                           {t.can_ok === false ? "CAN FAULT" : "CAN OK"} ·{" "}
@@ -2077,7 +2083,7 @@ function PdiCertificateModal({
                 ) : (
                   <Copy size={12} strokeWidth={1.5} aria-hidden="true" />
                 )}
-                <span>{deepLinkCopied ? "URL Tersalin!" : "Salin URL Deep-Link"}</span>
+                <span>{deepLinkCopied ? "URL Tersalin" : "Salin URL Deep-Link"}</span>
               </button>
             </div>
 

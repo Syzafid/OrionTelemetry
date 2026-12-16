@@ -82,9 +82,19 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                       : "border-input text-muted-foreground hover:bg-card/60 hover:text-foreground",
                   )}
                 >
-                  <Led tone={tn} />
                   <span>{u.bay}</span>
-                  <span className="text-muted-foreground">({fmtV(u.telemetry.v_bat)}V)</span>
+                  <span
+                    className={cn(
+                      "text-xs",
+                      tn === "crimson"
+                        ? "text-crimson"
+                        : tn === "amber"
+                          ? "text-amber"
+                          : "text-muted-foreground",
+                    )}
+                  >
+                    ({fmtV(u.telemetry.v_bat)}V)
+                  </span>
                 </button>
               );
             })}
@@ -139,8 +149,17 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <div className="flex items-center gap-1.5">
-                <Led tone={tone} />
-                <span className="num text-xs font-medium text-foreground">
+                {tone !== "emerald" && <Led tone={tone} />}
+                <span
+                  className={cn(
+                    "num text-xs font-medium",
+                    tone === "crimson"
+                      ? "text-crimson"
+                      : tone === "amber"
+                        ? "text-amber"
+                        : "text-foreground",
+                  )}
+                >
                   {formatUnitStatusLabel(
                     selected.status_label,
                     t.v_bat,
@@ -157,7 +176,7 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                     : "border-hairline bg-secondary/80 text-muted-foreground",
                 )}
               >
-                <Led tone={conn.isOnline ? "emerald" : "dim"} />
+                {conn.isOnline && <Led tone="emerald" />}
                 {conn.lastSeenSec !== null && conn.isOnline
                   ? `LIVE / ONLINE (${conn.lastSeenSec}s)`
                   : conn.badgeText}
@@ -250,7 +269,7 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
         <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-hairline bg-card/95 px-4 py-2.5 num text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5">
-              <Led tone={t.engine_on ? "emerald" : "dim"} />
+              {t.engine_on && <Led tone="emerald" />}
               <span className="font-medium text-foreground">
                 Mesin: {t.engine_on ? "Menyala" : "Mati (Standby)"}
               </span>
@@ -260,12 +279,11 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
               <span
                 className={cn(
                   "font-medium",
-                  selected.in_yard
-                    ? "text-emerald"
-                    : selected.telemetry?.net_zone === "TECH_HOTSPOT" ||
-                        selected.net_zone === "TECH_HOTSPOT"
-                      ? "text-emerald"
-                      : "text-amber",
+                  selected.in_yard ||
+                    selected.telemetry?.net_zone === "TECH_HOTSPOT" ||
+                    selected.net_zone === "TECH_HOTSPOT"
+                    ? "text-foreground"
+                    : "text-amber",
                 )}
               >
                 {selected.in_yard
@@ -391,7 +409,7 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                           : "border-hairline bg-secondary/70 text-muted-foreground",
                       )}
                     >
-                      <Led tone={uConn.isOnline ? "emerald" : "dim"} />
+                      {uConn.isOnline && <Led tone="emerald" />}
                       {uConn.badgeText}
                     </span>
                   </div>
@@ -401,7 +419,12 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                   <div className="text-xs text-muted-foreground">{u.trim}</div>
                   <div className="mt-2 flex flex-col gap-1 border-t border-hairline/60 pt-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className={cn("num text-xs font-medium", `text-${tn}`)}>
+                      <span
+                        className={cn(
+                          "num text-xs font-medium",
+                          tn === "emerald" ? "text-foreground" : `text-${tn}`,
+                        )}
+                      >
                         {formatUnitStatusLabel(
                           u.status_label,
                           u.telemetry.v_bat,

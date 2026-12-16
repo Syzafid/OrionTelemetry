@@ -827,7 +827,7 @@ export function ComponentNodeInspector({
                   >
                     <td className="py-2 pr-2 font-medium text-foreground/90 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
-                        <Led tone={r.tone} />
+                        {r.tone !== "dim" && r.tone !== "emerald" && <Led tone={r.tone} />}
                         <span>{r.channelId}</span>
                       </div>
                     </td>
@@ -1133,7 +1133,7 @@ export function ComponentNodeInspector({
                       "rounded-[4px] px-1.5 py-0.5 text-xs font-semibold",
                       isCanFault
                         ? "bg-crimson/15 text-crimson border border-crimson/30"
-                        : "bg-emerald/15 text-emerald border border-emerald/30",
+                        : "bg-secondary/70 text-foreground border border-hairline",
                     )}
                   >
                     {isCanFault ? "CAN BUS FAULT" : "CAN HIGH-SPEED OK"}
@@ -1152,7 +1152,7 @@ export function ComponentNodeInspector({
                   <div
                     className={cn(
                       "text-sm font-semibold mt-0.5",
-                      t.can_ok === false ? "text-crimson" : "text-emerald",
+                      t.can_ok === false ? "text-crimson" : "text-foreground",
                     )}
                   >
                     {t.can_ok === false ? "BUS / LOOPBACK FAULT" : "LOOPBACK / BUS OK"}
@@ -1164,7 +1164,7 @@ export function ComponentNodeInspector({
                   <div
                     className={cn(
                       "text-sm font-semibold mt-0.5",
-                      isCanFault ? "text-crimson" : "text-emerald",
+                      isCanFault ? "text-crimson" : "text-foreground",
                     )}
                   >
                     {t.dtc} ({t.dtc_cnt} Kode)

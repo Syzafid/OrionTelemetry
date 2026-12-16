@@ -187,6 +187,8 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/Tag operasional untuk perjalanan/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Status Deteksi")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tercatat Otomatis")).not.toBeInTheDocument();
   }, 35000);
 
   it("formats telemetry presenters, sanitizes sentinel RSSI, and keeps critV visible in chart Y domain", () => {

@@ -355,7 +355,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                         ? "danger"
                         : pred.tone === "amber"
                           ? "warning"
-                          : "success"
+                          : "neutral"
                     }
                   />
                 </div>
@@ -514,7 +514,10 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                               {sub.reading}
                             </p>
                           </div>
-                          <GcuiStatusPill label={sub.status} tone={sub.tone} />
+                          <GcuiStatusPill
+                            label={sub.status}
+                            tone={sub.tone === "success" ? "neutral" : sub.tone}
+                          />
                         </button>
                       </li>
                     );

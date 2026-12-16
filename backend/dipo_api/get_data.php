@@ -18,6 +18,7 @@ $pdo = require __DIR__ . '/db.php';
 // Disetel 10 detik untuk mengakomodasi 5 detik siklus kirim nominal ESP32
 // ditambah jitter scan WiFi background blocking (14 channel x 250ms = ~3.5 detik).
 const ONLINE_THRESHOLD_SEC = 10;
+const MIN_VALID_TRIP_SEC = 60;
 
 function isValidObdLogRow(array $r): bool {
     return !empty($r['engine_on'])
@@ -383,6 +384,7 @@ try {
     // Task 1.2: Hitung durasi di luar dengan guard lonjakan jam RTC->NTP & honor kolom returned historis
     $pairedMoves = [];
     $movementPairs = [];
+    $glitchMoveIds = [];
     $allMoves = [];
     $movesLoaded = false;
     $maxValidTripGapSec = 30 * 86400; // Lonjakan epoch > 30 hari menandakan jam RTC awal belum sinkron NTP
@@ -438,6 +440,10 @@ try {
                     $durasiSec = ($depTs !== false && $retTs !== false && $retTs >= $depTs)
                         ? (int)($retTs - $depTs)
                         : (isset($m['away_min']) && $m['away_min'] !== null ? max(0, (int)$m['away_min'] * 60) : 0);
+                    if ($durasiSec < MIN_VALID_TRIP_SEC) {
+                        $glitchMoveIds[$id] = true;
+                        continue;
+                    }
                     $movementPairs[] = [
                         'unit_id'            => $uid,
                         'exit_id'            => $id,
@@ -518,6 +524,12 @@ try {
                         $now
                     );
                     $resolvedTag = $tagVal ?? $prevExit['tag'];
+                    if ($durasiSec < MIN_VALID_TRIP_SEC) {
+                        $glitchMoveIds[$prevExit['id']] = true;
+                        $glitchMoveIds[$id] = true;
+                        unset($pendingExitByUnit[$uid]);
+                        continue;
+                    }
                     $movementPairs[] = [
                         'unit_id'            => $uid,
                         'exit_id'            => $prevExit['id'],
@@ -630,6 +642,9 @@ try {
     $movementsList = [];
     foreach ($movementRows as $m) {
         $id = (string)$m['id'];
+        if (isset($glitchMoveIds[$id])) {
+            continue;
+        }
         $durSec = isset($pairedMoves[$id]['durasi_di_luar_sec']) ? $pairedMoves[$id]['durasi_di_luar_sec'] : null;
         $masihDiLuar = isset($pairedMoves[$id]['masih_di_luar']) ? $pairedMoves[$id]['masih_di_luar'] : false;
         $clkAdjusted = !empty($pairedMoves[$id]['clock_adjusted']);

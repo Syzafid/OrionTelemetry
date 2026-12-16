@@ -228,7 +228,10 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                           {unit.unit_id}
                         </p>
                       </button>
-                      <GcuiStatusPill label={pillLabel} tone={pillTone} />
+                      <GcuiStatusPill
+                        label={pillLabel}
+                        tone={category === "HEALTHY" && !isWarming ? "neutral" : pillTone}
+                      />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3 text-xs">
@@ -362,7 +365,10 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                           </span>
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap">
-                          <GcuiStatusPill label={pillLabel} tone={pillTone} />
+                          <GcuiStatusPill
+                            label={pillLabel}
+                            tone={category === "HEALTHY" && !isWarming ? "neutral" : pillTone}
+                          />
                         </td>
                         <td className="px-3 py-3 text-right gcui-mono font-medium whitespace-nowrap">
                           <div>{unit.telemetry.v_bat.toFixed(2)} V</div>

@@ -498,7 +498,9 @@ export function CommandPaletteModal({
                               {isFocused && <FocusHighlight />}
                               <div className="relative min-w-0">
                                 <div className="flex items-center gap-2 font-display text-xs font-semibold text-foreground">
-                                  <Led tone={item.tone ?? "emerald"} />
+                                  {(item.tone === "crimson" || item.tone === "amber") && (
+                                    <Led tone={item.tone} />
+                                  )}
                                   <span className="truncate">{item.title}</span>
                                 </div>
                                 <div className="num mt-0.5 text-xs text-muted-foreground truncate">
@@ -513,7 +515,7 @@ export function CommandPaletteModal({
                                       ? "border-crimson/50 bg-crimson/15 text-crimson"
                                       : item.tone === "amber"
                                         ? "border-amber/50 bg-amber/15 text-amber"
-                                        : "border-emerald/40 bg-emerald/10 text-emerald",
+                                        : "border-hairline bg-secondary/70 text-foreground",
                                   )}
                                 >
                                   {item.badge}

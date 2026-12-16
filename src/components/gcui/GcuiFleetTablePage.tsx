@@ -247,14 +247,14 @@ export function GcuiFleetTablePage({
           const u = row.original;
           const cat = classifyUnitHealthCategory(u, configs[u.unit_id]?.crit_v ?? 11.8);
           const tone: GcuiTone =
-            cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warning" : "success";
+            cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warning" : "neutral";
           const label =
             cat === "CRITICAL" ? "Kritis Aki" : cat === "WARNING" ? "Perhatian" : "Sehat";
           return (
             <GcuiStatusPill
               label={label}
               tone={tone}
-              icon={cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warn" : "check"}
+              icon={cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warn" : "none"}
             />
           );
         },
@@ -391,7 +391,7 @@ export function GcuiFleetTablePage({
               <GcuiStatusPill
                 label={conn.badgeText}
                 tone={conn.isOnline ? "success" : "neutral"}
-                icon={conn.isOnline ? "radio" : "dot"}
+                icon={conn.isOnline ? "dot" : "none"}
               />
               <span className="block gcui-mono text-xs text-[var(--gc-ink-muted)]">
                 {rssiInfo.value} · {resolveZoneKey(u)}
@@ -856,8 +856,8 @@ export function GcuiFleetTablePage({
                       </div>
                       <GcuiStatusPill
                         label={healthLabel}
-                        tone={tone}
-                        icon={cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warn" : "check"}
+                        tone={cat === "HEALTHY" ? "neutral" : tone}
+                        icon={cat === "CRITICAL" ? "danger" : cat === "WARNING" ? "warn" : "none"}
                       />
                     </div>
 

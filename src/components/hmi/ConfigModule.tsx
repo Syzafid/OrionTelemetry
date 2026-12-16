@@ -547,21 +547,21 @@ export function ConfigModule() {
                       <Cpu
                         size={14}
                         aria-hidden="true"
-                        className={active ? "text-emerald" : "text-muted-foreground"}
+                        className={active ? "text-foreground" : "text-muted-foreground"}
                       />
                     )}
                     {tab.id === "CALIBRATION" && (
                       <Sliders
                         size={14}
                         aria-hidden="true"
-                        className={active ? "text-emerald" : "text-muted-foreground"}
+                        className={active ? "text-foreground" : "text-muted-foreground"}
                       />
                     )}
                     {tab.id === "AUDIT" && (
                       <History
                         size={14}
                         aria-hidden="true"
-                        className={active ? "text-emerald" : "text-muted-foreground"}
+                        className={active ? "text-foreground" : "text-muted-foreground"}
                       />
                     )}
                     <span>{displayLabel}</span>
@@ -596,7 +596,7 @@ export function ConfigModule() {
                     : "border-hairline bg-secondary/70 text-foreground",
                 )}
               >
-                <Led tone={conn.isOnline ? "emerald" : "dim"} />
+                {conn.isOnline && <Led tone="emerald" />}
                 {conn.badgeText}
               </span>
 
@@ -605,7 +605,7 @@ export function ConfigModule() {
                   "inline-flex min-h-[32px] items-center rounded-[4px] border px-2 py-1 text-xs font-semibold",
                   cfg.pending_ack
                     ? "border-amber/60 bg-amber/15 text-amber"
-                    : "border-emerald/40 bg-emerald/10 text-emerald",
+                    : "border-hairline bg-secondary/70 text-foreground",
                 )}
               >
                 {cfg.pending_ack ? "ACK Tertunda" : "NVS Sinkron"}
@@ -1068,7 +1068,7 @@ export function ConfigModule() {
                                   : "border-hairline bg-secondary/50 text-muted-foreground",
                               )}
                             >
-                              <Led tone={uConn.isOnline ? "emerald" : "dim"} />
+                              {uConn.isOnline && <Led tone="emerald" />}
                               {uConn.badgeText}
                             </span>
 
@@ -1680,13 +1680,13 @@ export function ConfigModule() {
               <div className="grid grid-cols-2 gap-2 rounded-[4px] border border-hairline bg-background/40 p-3 text-center">
                 <div>
                   <div className="label-hmi text-xs">Koefisien Slope (m)</div>
-                  <div className="num mt-1 font-mono text-sm font-semibold text-emerald">
+                  <div className="num mt-1 font-mono text-sm font-semibold text-foreground">
                     {fit.slope.toFixed(7)}
                   </div>
                 </div>
                 <div>
                   <div className="label-hmi text-xs">Offset Koreksi (c)</div>
-                  <div className="num mt-1 font-mono text-sm font-semibold text-emerald">
+                  <div className="num mt-1 font-mono text-sm font-semibold text-foreground">
                     {fit.offset.toFixed(4)} V
                   </div>
                 </div>
@@ -1702,7 +1702,7 @@ export function ConfigModule() {
                       className={cn(
                         "num rounded-[4px] border px-2 py-0.5 text-xs font-semibold",
                         residualAudit.sopPass
-                          ? "border-emerald/40 bg-emerald/10 text-emerald"
+                          ? "border-hairline bg-secondary/70 text-foreground"
                           : "border-amber/50 bg-amber/10 text-amber",
                       )}
                     >
@@ -1724,7 +1724,7 @@ export function ConfigModule() {
                             item.residualMv === null
                               ? "text-muted-foreground"
                               : Math.abs(item.residualMv) <= 15
-                                ? "text-emerald"
+                                ? "text-foreground"
                                 : "text-amber",
                           )}
                         >
@@ -1826,7 +1826,7 @@ export function ConfigModule() {
                             {opt.label}
                           </span>
                           {isPrimary ? (
-                            <span className="rounded-[4px] border border-emerald/50 bg-emerald/15 px-2 py-0.5 text-xs font-semibold text-emerald">
+                            <span className="rounded-[4px] border border-hairline bg-secondary/70 px-2 py-0.5 text-xs font-semibold text-foreground">
                               UI Utama Aktif
                             </span>
                           ) : (

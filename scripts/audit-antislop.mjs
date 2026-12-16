@@ -28,7 +28,8 @@ function isUiComponentFile(rel) {
   return (
     (rel.startsWith("src/components/gcui/") ||
       rel.startsWith("src/components/hmi/") ||
-      rel.startsWith("src/routes/")) &&
+      rel.startsWith("src/routes/") ||
+      rel === "src/components/LandingWelcomeModal.tsx") &&
     /\.(ts|tsx)$/.test(rel)
   );
 }
@@ -132,10 +133,55 @@ for (const absPath of guardTargets) {
     if (AI_SLOP_EMOJI_RE.test(line)) {
       addFailure("slop-emoji", `${rel}:${lineNo}`, "Contains decorative AI-slop emoji.");
     }
+
+    // 9. Static Landing/Welcome LED dots and offline dim LEDs
+    if (
+      (rel === "src/routes/index.tsx" || rel === "src/components/LandingWelcomeModal.tsx") &&
+      /<Led\b/.test(line)
+    ) {
+      addFailure(
+        "no-static-landing-led",
+        `${rel}:${lineNo}`,
+        "Landing or Welcome modal must not render decorative <Led> dots.",
+      );
+    }
+
+    if (/<Led\b[^>]*["']dim["']/.test(line)) {
+      addFailure(
+        "no-dim-led",
+        `${rel}:${lineNo}`,
+        'Must not render offline <Led tone="dim" />; render dots only for live/active signals.',
+      );
+    }
+
+    // 10. Hype exclamation marks in UI copy
+    if (/!!|(?:Tersalin|Terpenuhi)!/.test(line)) {
+      addFailure(
+        "no-slop-exclamation",
+        `${rel}:${lineNo}`,
+        "Contains celebratory exclamation mark in UI copy.",
+      );
+    }
   });
 }
 
-// 9. Font token contracts
+// 11. GcuiKpiCard must not reintroduce decorative corner TONE_DOT
+const gcuiPrimPath = path.join(ROOT, "src", "components", "gcui", "GcuiPrimitives.tsx");
+if (fs.existsSync(gcuiPrimPath)) {
+  const gcuiPrim = fs.readFileSync(gcuiPrimPath, "utf8");
+  const kpiBlockMatch = gcuiPrim.match(
+    /export function GcuiKpiCard[\s\S]*?\nexport function GcuiCard/,
+  );
+  if (kpiBlockMatch && /TONE_DOT/.test(kpiBlockMatch[0])) {
+    addFailure(
+      "no-kpi-corner-dot",
+      "src/components/gcui/GcuiPrimitives.tsx",
+      "GcuiKpiCard must not render decorative corner TONE_DOT indicators.",
+    );
+  }
+}
+
+// 12. Font token contracts
 const hmiCss = fs.readFileSync(path.join(ROOT, "src", "styles.css"), "utf8");
 if (!hmiCss.includes("Space Grotesk") || !hmiCss.includes("JetBrains Mono")) {
   addFailure("font-contract", "src/styles.css", "Must configure Space Grotesk and JetBrains Mono.");

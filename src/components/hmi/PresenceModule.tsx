@@ -201,7 +201,7 @@ export function PresenceModule() {
             <ShieldAlert
               size={18}
               strokeWidth={1.5}
-              className={cn("shrink-0", guardEval.active ? "text-amber" : "text-emerald")}
+              className={cn("shrink-0", guardEval.active ? "text-amber" : "text-muted-foreground")}
               aria-hidden="true"
             />
             <div className="min-w-0">
@@ -212,7 +212,6 @@ export function PresenceModule() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 num text-xs">
-            <Led tone={guardEval.active ? "amber" : "emerald"} />
             <span className="hidden sm:inline font-medium">
               {guardEval.active
                 ? "Proteksi Aktif (Keberangkatan Ditahan)"
@@ -334,7 +333,7 @@ export function PresenceModule() {
                   : "border-hairline bg-secondary/80 text-foreground",
               )}
             >
-              <Led tone={conn.isOnline ? "emerald" : "dim"} />
+              {conn.isOnline && <Led tone="emerald" />}
               {conn.badgeText}
             </span>
             {(selected.last_seen || conn.lastSeenSec !== null) && (
@@ -499,10 +498,7 @@ export function PresenceModule() {
 
           {used > 20 && (
             <div className="mt-2.5 flex items-center justify-between rounded-[4px] border border-amber/40 bg-amber/5 p-2 num text-xs text-amber">
-              <span className="flex items-center gap-1.5">
-                <Led tone="amber" />
-                Spillover Flash Non-Volatil Tier-2
-              </span>
+              <span>Spillover Flash Non-Volatil Tier-2</span>
               <span className="font-semibold">+{used - 20} rekaman di LittleFS</span>
             </div>
           )}
@@ -518,13 +514,12 @@ export function PresenceModule() {
                   </span>
                 </div>
               ) : conn.isOnline ? (
-                <span className="flex items-center gap-1.5 text-xs font-medium text-emerald">
+                <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                   <Led tone="emerald" />
                   Streaming Langsung (Antrean Kosong)
                 </span>
               ) : (
-                <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                  <Led tone="dim" />
+                <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   Antrean Kosong ({conn.badgeText})
                 </span>
               )}
@@ -819,8 +814,7 @@ export function PresenceModule() {
                         <div>
                           <span className="text-muted-foreground block text-xs">Kembali:</span>
                           {row.isStillAway ? (
-                            <span className="inline-flex items-center gap-1.5 text-amber font-semibold">
-                              <Led tone="amber" />
+                            <span className="inline-flex items-center text-amber font-semibold">
                               Masih di Luar
                             </span>
                           ) : (
@@ -887,8 +881,7 @@ export function PresenceModule() {
                           </td>
                           <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">
                             {row.isStillAway ? (
-                              <span className="inline-flex items-center gap-1.5 text-amber font-semibold">
-                                <Led tone="amber" />
+                              <span className="inline-flex items-center text-amber font-semibold">
                                 Masih di Luar
                               </span>
                             ) : (
@@ -907,7 +900,7 @@ export function PresenceModule() {
                               {row.durationLabel}
                             </span>
                           </td>
-                          <td className="num py-2.5 pr-3 text-xs text-emerald whitespace-nowrap">
+                          <td className="num py-2.5 pr-3 text-xs text-muted-foreground whitespace-nowrap">
                             {row.debounceText}
                           </td>
                         </m.tr>
@@ -1022,8 +1015,7 @@ export function PresenceModule() {
                           </td>
                           <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">
                             {rawStatus.isStillAway ? (
-                              <span className="inline-flex items-center gap-1.5 text-amber font-semibold">
-                                <Led tone="amber" />
+                              <span className="inline-flex items-center text-amber font-semibold">
                                 {rawStatus.label}
                               </span>
                             ) : (
@@ -1031,7 +1023,7 @@ export function PresenceModule() {
                             )}
                           </td>
                           <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">{durLabel}</td>
-                          <td className="num py-2.5 pr-3 text-xs text-emerald whitespace-nowrap">
+                          <td className="num py-2.5 pr-3 text-xs text-muted-foreground whitespace-nowrap">
                             {resolveRawDebounceLabel(e)}
                           </td>
                         </tr>

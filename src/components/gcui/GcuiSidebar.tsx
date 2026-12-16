@@ -112,10 +112,10 @@ function SidebarNavContent({
                   {!collapsed && badgeCount > 0 && (
                     <span
                       className={cn(
-                        "gcui-mono inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-medium",
+                        "gcui-mono shrink-0 text-xs font-medium",
                         item.id === "fleet"
-                          ? "bg-[var(--gc-danger-bg)] text-[var(--gc-danger)]"
-                          : "bg-[var(--gc-warning-bg)] text-[var(--gc-warning)]",
+                          ? "text-[var(--gc-danger)]"
+                          : "text-[var(--gc-ink-muted)]",
                       )}
                     >
                       {badgeCount}
@@ -207,7 +207,7 @@ export function GcuiSidebar({
                 <span className="truncate font-medium text-[var(--gc-ink)]">
                   Bay {selected.bay}
                 </span>
-                <span className="gcui-mono shrink-0 font-medium text-[var(--gc-primary)]">
+                <span className="gcui-mono shrink-0 font-medium text-[var(--gc-ink)]">
                   {selected.telemetry.v_bat.toFixed(2)} V
                 </span>
               </div>

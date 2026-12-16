@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
-  ArrowRight,
   ChevronRight,
   FileSpreadsheet,
   Plus,
@@ -457,7 +456,6 @@ export function GcuiOverviewPage({
                 className="gcui-focus inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-[var(--gc-primary)] hover:underline lg:min-h-[32px]"
               >
                 <span>Antrean</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             }
           >
@@ -485,10 +483,7 @@ export function GcuiOverviewPage({
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
                             <AlertTriangle
-                              className={cn(
-                                "h-4 w-4 shrink-0",
-                                isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-warning)]",
-                              )}
+                              className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]"
                               aria-hidden="true"
                             />
                             <span className="truncate text-xs font-medium text-[var(--gc-ink)] group-hover:text-[var(--gc-primary)]">
@@ -570,7 +565,7 @@ export function GcuiOverviewPage({
                         )}
                       </td>
                       <td className="px-4 py-2.5 text-right gcui-mono">{z.total}</td>
-                      <td className="px-4 py-2.5 text-right gcui-mono text-[var(--gc-success)]">
+                      <td className="px-4 py-2.5 text-right gcui-mono text-[var(--gc-ink)]">
                         {z.online}
                       </td>
                       <td className="px-4 py-2.5">
@@ -628,7 +623,6 @@ export function GcuiOverviewPage({
                 className="gcui-focus inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-[var(--gc-primary)] hover:underline lg:min-h-[32px]"
               >
                 <span>Lihat semua log</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             }
           >
@@ -647,7 +641,7 @@ export function GcuiOverviewPage({
                             ? "danger"
                             : log.severity === "WARN"
                               ? "warning"
-                              : "info"
+                              : "neutral"
                         }
                         icon="none"
                       />

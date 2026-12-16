@@ -169,7 +169,7 @@ export function VehicleTopologyMap({
       <div className="mb-3 flex flex-col gap-2 border-b border-hairline pb-2 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex items-center gap-2 rounded-[4px] border border-hairline bg-background px-3 py-1 num text-xs font-medium text-foreground">
-            <Led tone={overallTone} />
+            {overallTone !== "emerald" && <Led tone={overallTone} />}
             <span>Topologi Kelistrikan Mitsubishi {unit.model}</span>
           </div>
           <span className="num hidden text-xs text-muted-foreground sm:inline truncate">
@@ -203,7 +203,9 @@ export function VehicleTopologyMap({
                     : "border-input text-muted-foreground hover:bg-card hover:text-foreground",
                 )}
               >
-                {item.tone && <Led tone={item.tone} />}
+                {item.tone && item.tone !== "dim" && item.tone !== "emerald" && (
+                  <Led tone={item.tone} />
+                )}
                 <span>{item.label}</span>
               </button>
             );
@@ -1217,7 +1219,9 @@ export function VehicleTopologyMap({
 
       <div className="mt-3 flex items-center justify-between gap-2 rounded-[4px] border border-hairline bg-background/90 px-3 py-2 sm:hidden num">
         <div className="flex items-center gap-2 min-w-0">
-          <Led tone={activeProbeMeta.tone} />
+          {activeProbeMeta.tone !== "dim" && activeProbeMeta.tone !== "emerald" && (
+            <Led tone={activeProbeMeta.tone} />
+          )}
           <div className="min-w-0">
             <div className="text-xs font-medium text-foreground truncate">
               {activeProbeMeta.title}

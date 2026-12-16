@@ -131,6 +131,9 @@ export function resolveRawEventStatus(ev: MovementEvent): { isStillAway: boolean
   return { isStillAway: true, label: "Di Luar Yard" };
 }
 
+/** Minimum outside trip duration (seconds) required to filter out sub-minute Wi-Fi/reboot glitches. */
+export const MIN_VALID_TRIP_DURATION_SEC = 60;
+
 /**
  * Unifies raw EXIT_YARD / ENTER_YARD records and backend `movement_pairs` into crisp per-trip rows.
  */
@@ -142,36 +145,43 @@ export function buildMovementTripRows(
   const rawById = new Map(movement.map((m) => [m.id, m]));
 
   if (isLiveApi && movementPairs.length > 0) {
-    return movementPairs.map((pair) => {
-      const rawExit = rawById.get(pair.exit_id);
-      const rawEnter = pair.enter_id ? rawById.get(pair.enter_id) : undefined;
-      const fromZ = pair.from_zone ?? rawExit?.from_zone ?? "YARD";
-      const toZ = pair.to_zone ?? rawExit?.to_zone ?? "OFFLINE";
-      const retFromZ = pair.return_from_zone ?? rawEnter?.from_zone ?? toZ;
-      const zoneRoute = pair.masih_di_luar
-        ? `${fromZ} -> ${toZ}`
-        : retFromZ !== toZ
-          ? `${fromZ} -> ${toZ}/${retFromZ} -> YARD`
-          : `${fromZ} -> ${toZ} -> YARD`;
+    return movementPairs
+      .filter(
+        (pair) =>
+          pair.masih_di_luar ||
+          typeof pair.durasi_di_luar_sec !== "number" ||
+          pair.durasi_di_luar_sec >= MIN_VALID_TRIP_DURATION_SEC,
+      )
+      .map((pair) => {
+        const rawExit = rawById.get(pair.exit_id);
+        const rawEnter = pair.enter_id ? rawById.get(pair.enter_id) : undefined;
+        const fromZ = pair.from_zone ?? rawExit?.from_zone ?? "YARD";
+        const toZ = pair.to_zone ?? rawExit?.to_zone ?? "OFFLINE";
+        const retFromZ = pair.return_from_zone ?? rawEnter?.from_zone ?? toZ;
+        const zoneRoute = pair.masih_di_luar
+          ? `${fromZ} -> ${toZ}`
+          : retFromZ !== toZ
+            ? `${fromZ} -> ${toZ}/${retFromZ} -> YARD`
+            : `${fromZ} -> ${toZ} -> YARD`;
 
-      const hits = pair.debounce_hits ?? rawExit?.debounce_hits ?? 3;
-      const tag = rawEnter?.tag ?? rawExit?.tag ?? pair.tag ?? null;
-      const clockAdjusted = Boolean(pair.clock_adjusted);
+        const hits = pair.debounce_hits ?? rawExit?.debounce_hits ?? 3;
+        const tag = rawEnter?.tag ?? rawExit?.tag ?? pair.tag ?? null;
+        const clockAdjusted = Boolean(pair.clock_adjusted);
 
-      return {
-        id: pair.exit_id,
-        pairedId: pair.enter_id && pair.enter_id !== pair.exit_id ? pair.enter_id : null,
-        unit_id: pair.unit_id,
-        exitTime: pair.exit_time,
-        returnTime: pair.enter_time,
-        isStillAway: Boolean(pair.masih_di_luar),
-        durationLabel: formatTripDuration(pair.durasi_di_luar_sec, null, clockAdjusted),
-        clockAdjusted,
-        zoneRoute,
-        debounceText: `${hits}/3 keluar`,
-        tag,
-      };
-    });
+        return {
+          id: pair.exit_id,
+          pairedId: pair.enter_id && pair.enter_id !== pair.exit_id ? pair.enter_id : null,
+          unit_id: pair.unit_id,
+          exitTime: pair.exit_time,
+          returnTime: pair.enter_time,
+          isStillAway: Boolean(pair.masih_di_luar),
+          durationLabel: formatTripDuration(pair.durasi_di_luar_sec, null, clockAdjusted),
+          clockAdjusted,
+          zoneRoute,
+          debounceText: `${hits}/3 keluar`,
+          tag,
+        };
+      });
   }
 
   return movement
@@ -184,17 +194,28 @@ export function buildMovementTripRows(
       const clockAdjusted = Boolean(ev.clock_adjusted);
 
       return {
-        id: ev.id,
-        pairedId: null,
-        unit_id: ev.unit_id,
-        exitTime: ev.departed,
-        returnTime: rawStatus.isStillAway ? null : rawStatus.label,
-        isStillAway: rawStatus.isStillAway,
-        durationLabel: formatTripDuration(ev.durasi_di_luar_sec, ev.away_min, clockAdjusted),
-        clockAdjusted,
-        zoneRoute,
-        debounceText: resolveRawDebounceLabel(ev),
-        tag: ev.tag,
+        rawDurationSec: typeof ev.durasi_di_luar_sec === "number" ? ev.durasi_di_luar_sec : null,
+        row: {
+          id: ev.id,
+          pairedId: null,
+          unit_id: ev.unit_id,
+          exitTime: ev.departed,
+          returnTime: rawStatus.isStillAway ? null : rawStatus.label,
+          isStillAway: rawStatus.isStillAway,
+          durationLabel: formatTripDuration(ev.durasi_di_luar_sec, ev.away_min, clockAdjusted),
+          clockAdjusted,
+          zoneRoute,
+          debounceText: resolveRawDebounceLabel(ev),
+          tag: ev.tag,
+        },
       };
-    });
+    })
+    .filter(
+      (item) =>
+        !isLiveApi ||
+        item.row.isStillAway ||
+        item.rawDurationSec === null ||
+        item.rawDurationSec >= MIN_VALID_TRIP_DURATION_SEC,
+    )
+    .map((item) => item.row);
 }

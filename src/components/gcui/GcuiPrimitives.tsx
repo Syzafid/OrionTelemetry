@@ -104,13 +104,14 @@ export function GcuiStatusPill({
       case "radio":
         return <Radio className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
       case "dot":
-      default:
         return (
           <span
             aria-hidden="true"
             className={cn("h-2 w-2 shrink-0 rounded-full", TONE_DOT[tone])}
           />
         );
+      default:
+        return null;
     }
   })();
 
@@ -162,12 +163,6 @@ export function GcuiKpiCard({
     <>
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-[var(--gc-ink-muted)]">{label}</span>
-        {tone !== "neutral" && (
-          <span
-            aria-hidden="true"
-            className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", TONE_DOT[tone])}
-          />
-        )}
       </div>
       <div className="mt-2 flex items-baseline gap-1.5">
         <span className="gcui-mono text-2xl font-medium tracking-tight text-[var(--gc-ink)]">

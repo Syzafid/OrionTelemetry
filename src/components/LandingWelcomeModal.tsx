@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Maximize2 } from "lucide-react";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
-import { Led } from "@/components/hmi/primitives";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -97,11 +96,13 @@ export function LandingWelcomeModal({
               {...(isGcui ? { theme: gcuiTheme, mode: "svg" as const } : {})}
               className="h-7 w-7 shrink-0"
             />
-            <span className="font-display text-xs font-medium tracking-[0.08em] text-foreground">
+            <span className="font-display text-xs font-medium text-foreground">
               ORION TELEMETRY
             </span>
           </div>
-          <span className="num text-xs font-medium text-amber">Tahap Pengembangan · Web</span>
+          <span className="num text-xs font-medium text-muted-foreground">
+            Tahap Pengembangan · Web
+          </span>
         </div>
 
         <DialogHeader className="space-y-2 text-left">
@@ -117,12 +118,9 @@ export function LandingWelcomeModal({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-[4px] border border-hairline bg-secondary/60 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Led tone="dim" />
-                <span className="font-display text-sm font-medium text-foreground">
-                  Mode Simulasi
-                </span>
-              </div>
+              <span className="font-display text-sm font-medium text-foreground">
+                Mode Simulasi
+              </span>
               <span className="num text-xs text-muted-foreground">12 Unit Contoh</span>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
@@ -133,13 +131,10 @@ export function LandingWelcomeModal({
 
           <div className="rounded-[4px] border border-hairline bg-secondary/60 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Led tone="emerald" />
-                <span className="font-display text-sm font-medium text-foreground">
-                  Mode Live API
-                </span>
-              </div>
-              <span className="num text-xs text-emerald">Polling 3 dtk</span>
+              <span className="font-display text-sm font-medium text-foreground">
+                Mode Live API
+              </span>
+              <span className="num text-xs text-muted-foreground">Polling 3 dtk</span>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
               Bisa diaktifkan dari bilah atas dashboard saat perangkat ESP32 dan server MySQL lokal

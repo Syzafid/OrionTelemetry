@@ -124,13 +124,13 @@ export function GcuiUnitDrawer({
           <div className="flex flex-wrap items-center gap-2 pr-8">
             <GcuiStatusPill
               label={healthLabel}
-              tone={healthTone}
-              icon={health === "CRITICAL" ? "danger" : health === "WARNING" ? "warn" : "check"}
+              tone={health === "HEALTHY" ? "neutral" : healthTone}
+              icon={health === "CRITICAL" ? "danger" : health === "WARNING" ? "warn" : "none"}
             />
             <GcuiStatusPill
               label={conn.badgeText}
               tone={conn.isOnline ? "success" : "neutral"}
-              icon={conn.isOnline ? "radio" : "dot"}
+              icon={conn.isOnline ? "dot" : "none"}
             />
             {isWarming && (
               <GcuiStatusPill label="Sedang Pemanasan (Otomatis)" tone="info" icon="radio" />

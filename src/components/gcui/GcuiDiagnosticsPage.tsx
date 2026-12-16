@@ -223,8 +223,8 @@ export function GcuiDiagnosticsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <GcuiStatusPill
             label={t.can_ok ? "CAN Transceiver: OK" : "CAN Transceiver: Gangguan"}
-            tone={t.can_ok ? "success" : "danger"}
-            icon={t.can_ok ? "check" : "danger"}
+            tone={t.can_ok ? "neutral" : "danger"}
+            icon={t.can_ok ? "none" : "danger"}
           />
           <GcuiStatusPill
             label={effectiveMilOn ? "Check Engine MIL: MENYALA" : "Check Engine MIL: MATI"}
@@ -232,7 +232,7 @@ export function GcuiDiagnosticsPage() {
           />
           <GcuiStatusPill
             label={`Jumlah DTC: ${effectiveDtcCnt}`}
-            tone={effectiveDtcCnt > 0 ? "danger" : "success"}
+            tone={effectiveDtcCnt > 0 ? "danger" : "neutral"}
             mono
           />
           <GcuiStatusPill
@@ -250,7 +250,7 @@ export function GcuiDiagnosticsPage() {
             <GcuiStatusPill
               label={conn.isOnline ? "Live Real-Time" : conn.badgeText}
               tone={conn.isOnline ? "success" : "neutral"}
-              icon={conn.isOnline ? "radio" : "dot"}
+              icon={conn.isOnline ? "dot" : "none"}
             />
           }
         >
@@ -287,7 +287,7 @@ export function GcuiDiagnosticsPage() {
                     : "Mesin OFF · Belum Ada Riwayat"
               }
               tone={obd.mode === "LIVE" ? "success" : isLastKnown ? "info" : "neutral"}
-              icon={obd.mode === "LIVE" ? "radio" : "dot"}
+              icon={obd.mode === "LIVE" ? "dot" : "none"}
             />
           }
         >
@@ -339,7 +339,7 @@ export function GcuiDiagnosticsPage() {
           {dtcCodes.length === 0 ? (
             <div className="p-6">
               <GcuiEmptyState
-                icon={<ShieldCheck className="h-7 w-7 text-[var(--gc-success)]" />}
+                icon={<ShieldCheck className="h-7 w-7 text-[var(--gc-ink-muted)]" />}
                 title="Tidak ada kode gangguan DTC aktif"
                 description="ECU melaporkan nol kesalahan mesin pada pembacaan OBD-II terakhir"
               />
@@ -433,7 +433,7 @@ export function GcuiDiagnosticsPage() {
                     onClick={() => injectDtc(selected.unit_id, null)}
                     className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs lg:min-h-[34px]"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--gc-success)]" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--gc-ink-muted)]" />
                     <span>Bersihkan</span>
                   </button>
                 </div>

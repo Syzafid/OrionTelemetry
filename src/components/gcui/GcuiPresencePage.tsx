@@ -62,8 +62,8 @@ export function GcuiPresencePage() {
           action={
             <GcuiStatusPill
               label={guardEval.active ? "Guard Aktif" : "Siaga Normal"}
-              tone={guardEval.active ? "warning" : "success"}
-              icon={guardEval.active ? "warn" : "check"}
+              tone={guardEval.active ? "warning" : "neutral"}
+              icon={guardEval.active ? "warn" : "none"}
             />
           }
         />
@@ -140,7 +140,7 @@ export function GcuiPresencePage() {
             {tripRows.length === 0 ? (
               <div className="p-6">
                 <GcuiEmptyState
-                  icon={<ShieldCheck className="h-7 w-7 text-[var(--gc-success)]" />}
+                  icon={<ShieldCheck className="h-7 w-7 text-[var(--gc-ink-muted)]" />}
                   title="Belum ada pergerakan keluar gudang"
                   description="Semua unit kendaraan masih terdeteksi berada di area parkiran gudang"
                 />
@@ -199,7 +199,6 @@ export function GcuiPresencePage() {
                       <th className="px-4 py-2.5">Waktu Keluar</th>
                       <th className="px-4 py-2.5">Waktu Kembali</th>
                       <th className="px-4 py-2.5 text-right">Durasi</th>
-                      <th className="px-4 py-2.5">Status Deteksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--gc-border)]">
@@ -228,12 +227,6 @@ export function GcuiPresencePage() {
                         </td>
                         <td className="px-4 py-2.5 text-right gcui-mono whitespace-nowrap">
                           {formatGcuiDuration(row.durationLabel)}
-                        </td>
-                        <td className="px-4 py-2.5 whitespace-nowrap">
-                          <GcuiStatusPill
-                            label={row.isStillAway ? "Di Luar Yard" : "Tercatat Otomatis"}
-                            tone={row.isStillAway ? "warning" : "success"}
-                          />
                         </td>
                       </tr>
                     ))}
@@ -308,7 +301,7 @@ export function GcuiPresencePage() {
                             ? "danger"
                             : log.severity === "WARN"
                               ? "warning"
-                              : "info"
+                              : "neutral"
                         }
                         icon="none"
                       />
@@ -351,7 +344,7 @@ export function GcuiPresencePage() {
                                 ? "danger"
                                 : log.severity === "WARN"
                                   ? "warning"
-                                  : "info"
+                                  : "neutral"
                             }
                             icon="none"
                           />

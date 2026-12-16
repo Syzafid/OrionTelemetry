@@ -338,8 +338,8 @@ export function GcuiConfigPage() {
               actions={
                 <GcuiStatusPill
                   label={currentCfg.pending_ack ? "Menunggu ESP32" : "Tersinkronisasi"}
-                  tone={currentCfg.pending_ack ? "warning" : "success"}
-                  icon={currentCfg.pending_ack ? "warn" : "check"}
+                  tone={currentCfg.pending_ack ? "warning" : "neutral"}
+                  icon={currentCfg.pending_ack ? "warn" : "none"}
                 />
               }
             >
@@ -353,7 +353,7 @@ export function GcuiConfigPage() {
                   ) : (
                     <>
                       <CheckCircle2
-                        className="h-4 w-4 text-[var(--gc-success)]"
+                        className="h-4 w-4 text-[var(--gc-ink-muted)]"
                         aria-hidden="true"
                       />
                       <span>Konfigurasi terakhir sudah diterima dan diterapkan di NVS node</span>
@@ -509,7 +509,7 @@ export function GcuiConfigPage() {
                         className={cn(
                           "gcui-mono font-medium",
                           calFit.rSquared >= 0.99
-                            ? "text-[var(--gc-success)]"
+                            ? "text-[var(--gc-ink)]"
                             : "text-[var(--gc-danger)]",
                         )}
                       >
@@ -572,7 +572,7 @@ export function GcuiConfigPage() {
                                 !validRow
                                   ? "text-[var(--gc-ink-muted)]"
                                   : absErr <= 30
-                                    ? "text-[var(--gc-success)]"
+                                    ? "text-[var(--gc-ink)]"
                                     : "text-[var(--gc-warning)]",
                               )}
                             >
@@ -745,7 +745,7 @@ export function GcuiConfigPage() {
                               {opt.label}
                             </span>
                             {isPrimary ? (
-                              <GcuiStatusPill label="UI Utama Aktif" tone="success" />
+                              <GcuiStatusPill label="UI Utama Aktif" tone="neutral" />
                             ) : (
                               <span className="gcui-mono text-xs text-[var(--gc-ink-muted)]">
                                 {opt.route}

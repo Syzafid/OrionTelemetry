@@ -4,6 +4,7 @@ import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import { TelemetryProvider, useTelemetry } from "@/context/TelemetryContext";
 import { PresenceModule } from "@/components/hmi/PresenceModule";
 import {
+  buildMovementTripRows,
   evaluateMassDisconnectGuard,
   formatTripDuration,
   resolveRawDebounceLabel,
@@ -134,6 +135,65 @@ describe("Menu 05 Presence Analytics (Pure Logic)", () => {
       isStillAway: true,
       label: "Di Luar Yard",
     });
+  });
+
+  it("filters out closed < 60s Wi-Fi/cold-boot glitches in LIVE_API movement trip rows", () => {
+    const glitchAndValid = buildMovementTripRows(
+      [],
+      [
+        {
+          exit_id: "MV-GLITCH-5S-OUT",
+          exit_epoch: 1797222202,
+          enter_id: "MV-GLITCH-5S-IN",
+          enter_epoch: 1797222207,
+          unit_id: "MITSUBISHI-STOCK-01",
+          exit_time: "2026-12-14 11:23:22",
+          enter_time: "2026-12-14 11:23:27",
+          durasi_di_luar_sec: 5,
+          masih_di_luar: false,
+          clock_adjusted: false,
+          from_zone: "YARD",
+          to_zone: "OFFLINE",
+          debounce_hits: 3,
+          tag: null,
+        },
+        {
+          exit_id: "MV-REAL-OUT",
+          exit_epoch: 1797222000,
+          enter_id: "MV-REAL-IN",
+          enter_epoch: 1797222480,
+          unit_id: "MITSUBISHI-STOCK-01",
+          exit_time: "2026-12-14 11:20:00",
+          enter_time: "2026-12-14 11:28:00",
+          durasi_di_luar_sec: 480,
+          masih_di_luar: false,
+          clock_adjusted: false,
+          from_zone: "YARD",
+          to_zone: "TECH_HOTSPOT",
+          debounce_hits: 3,
+          tag: null,
+        },
+        {
+          exit_id: "MV-ACTIVE-OUT",
+          exit_epoch: 1797222600,
+          enter_id: null,
+          enter_epoch: null,
+          unit_id: "MITSUBISHI-STOCK-01",
+          exit_time: "2026-12-14 11:30:00",
+          enter_time: null,
+          durasi_di_luar_sec: 12,
+          masih_di_luar: true,
+          clock_adjusted: false,
+          from_zone: "YARD",
+          to_zone: "OFFLINE",
+          debounce_hits: 3,
+          tag: null,
+        },
+      ],
+      true,
+    );
+
+    expect(glitchAndValid.map((r) => r.id)).toEqual(["MV-REAL-OUT", "MV-ACTIVE-OUT"]);
   });
 });
 

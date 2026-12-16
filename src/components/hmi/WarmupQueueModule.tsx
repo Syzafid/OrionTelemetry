@@ -351,7 +351,7 @@ export function WarmupQueueModule() {
       >
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <Thermometer className="text-emerald shrink-0" size={16} aria-hidden="true" />
+            <Thermometer className="text-muted-foreground shrink-0" size={16} aria-hidden="true" />
             <span className="font-display text-xs font-semibold text-foreground">
               Pemantauan Pemanasan Mesin (SOP 10 Menit Mitsubishi)
             </span>
@@ -363,17 +363,15 @@ export function WarmupQueueModule() {
 
         <div className="flex flex-wrap items-center gap-2 num text-xs">
           <div className="flex items-center gap-1.5 rounded-[4px] border border-hairline bg-secondary/50 px-2.5 py-1">
-            <Led tone={warmingCount > 0 ? "emerald" : "dim"} />
+            {warmingCount > 0 && <Led tone="emerald" />}
             <span className="text-muted-foreground">Sedang Nyala:</span>
             <span className="font-semibold text-foreground">{warmingCount} Unit</span>
           </div>
           <div className="flex items-center gap-1.5 rounded-[4px] border border-hairline bg-secondary/50 px-2.5 py-1">
-            <Led tone={verifiedCount > 0 ? "emerald" : "dim"} />
             <span className="text-muted-foreground">&ge; {ALT_VERIFY_V.toFixed(2)}V OK:</span>
-            <span className="font-semibold text-emerald">{verifiedCount} Unit</span>
+            <span className="font-semibold text-foreground">{verifiedCount} Unit</span>
           </div>
           <div className="flex items-center gap-1.5 rounded-[4px] border border-hairline bg-secondary/50 px-2.5 py-1">
-            <Led tone={pendingQueue.length > 0 ? "amber" : "dim"} />
             <span className="text-muted-foreground">Menunggu:</span>
             <span
               className={cn(
@@ -410,11 +408,9 @@ export function WarmupQueueModule() {
           }}
           renderPillContent={(u) => {
             const uWarm = isUnitWarmingUp(u, ALT_VERIFY_V);
-            const uCrit = configs[u.unit_id]?.crit_v ?? 11.8;
-            const tn = unitTone(u, uCrit);
             return (
               <>
-                <Led tone={uWarm ? "emerald" : tn} />
+                {uWarm && <Led tone="emerald" />}
                 <span>{u.bay}</span>
                 <span className="text-xs text-muted-foreground">({fmtV(u.telemetry.v_bat)}V)</span>
                 {uWarm && <span className="text-xs font-semibold text-emerald">RUN</span>}
@@ -442,7 +438,7 @@ export function WarmupQueueModule() {
                       : "border-hairline bg-secondary/70 text-muted-foreground",
                   )}
                 >
-                  <Led tone={conn.isOnline ? "emerald" : "dim"} />
+                  {conn.isOnline && <Led tone="emerald" />}
                   {conn.badgeText}
                 </span>
                 <span
@@ -453,7 +449,7 @@ export function WarmupQueueModule() {
                       : "border-hairline bg-secondary/60 text-muted-foreground",
                   )}
                 >
-                  <Led tone={isEngineOn ? "emerald" : "dim"} />
+                  {isEngineOn && <Led tone="emerald" />}
                   {isEngineOn ? "MESIN MENYALA (RUN - ALTERNATOR AKTIF)" : "STANDBY (KONTAK MATI)"}
                 </span>
               </div>
@@ -540,7 +536,7 @@ export function WarmupQueueModule() {
                         className="mt-0.5 shrink-0 text-emerald"
                       />
                       <span>
-                        <strong>SOP 10 Menit Terpenuhi!</strong> Alternator telah mengisi baterai
+                        <strong>SOP 10 Menit Terpenuhi.</strong> Alternator telah mengisi baterai
                         optimal selama {formatWarmupMmSs(elapsedSec)} pada tegangan {fmtV(t.v_bat)}
                         V. Target tercapai, mesin sudah dapat dimatikan.
                       </span>
@@ -673,7 +669,7 @@ export function WarmupQueueModule() {
               <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex min-h-[44px] md:min-h-[36px] items-center gap-1.5 rounded-[4px] border border-hairline bg-secondary/40 px-3 py-1.5 num text-xs text-muted-foreground">
-                    <Led tone={isEngineOn ? "emerald" : "dim"} />
+                    {isEngineOn && <Led tone="emerald" />}
                     <span>
                       {isEngineOn
                         ? isAlternatorVerified

@@ -324,7 +324,7 @@ export function GcuiTopBar({
                 <GcuiStatusPill
                   label={syncLabel}
                   tone={syncTone}
-                  icon={dataSource === "LIVE_API" ? "radio" : "dot"}
+                  icon={dataSource === "LIVE_API" ? "dot" : "none"}
                   mono
                 />
               </button>
@@ -536,12 +536,12 @@ export function GcuiTopBar({
               <CommandGroup heading="Unit Kendaraan">
                 {units.map((u) => {
                   const cat = classifyUnitHealthCategory(u, configs[u.unit_id]?.crit_v ?? 11.8);
-                  const dotColor =
+                  const voltageClass =
                     cat === "CRITICAL"
-                      ? "bg-[var(--gc-danger)]"
+                      ? "text-[var(--gc-danger)]"
                       : cat === "WARNING"
-                        ? "bg-[var(--gc-warning)]"
-                        : "bg-[var(--gc-success)]";
+                        ? "text-[var(--gc-warning)]"
+                        : "text-[var(--gc-ink-secondary)]";
                   return (
                     <CommandItem
                       key={u.unit_id}
@@ -555,9 +555,9 @@ export function GcuiTopBar({
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span
                           aria-hidden="true"
-                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--gc-surface-alt)]"
+                          className="gcui-mono inline-flex h-6 min-w-[38px] shrink-0 items-center justify-center rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-1 text-xs font-medium text-[var(--gc-ink-secondary)]"
                         >
-                          <span className={cn("h-2.5 w-2.5 rounded-full", dotColor)} />
+                          {u.bay}
                         </span>
                         <div className="min-w-0">
                           <p className="truncate font-medium text-[var(--gc-ink)]">
@@ -568,7 +568,7 @@ export function GcuiTopBar({
                           </p>
                         </div>
                       </div>
-                      <span className="gcui-mono shrink-0 text-xs font-medium text-[var(--gc-ink-secondary)]">
+                      <span className={cn("gcui-mono shrink-0 text-xs font-medium", voltageClass)}>
                         {u.telemetry.v_bat.toFixed(2)} V
                       </span>
                     </CommandItem>
