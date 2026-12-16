@@ -19,6 +19,42 @@ $pdo = require __DIR__ . '/db.php';
 // ditambah jitter scan WiFi background blocking (14 channel x 250ms = ~3.5 detik).
 const ONLINE_THRESHOLD_SEC = 10;
 
+function isValidObdLogRow(array $r): bool {
+    return !empty($r['engine_on'])
+        || ((int)($r['rpm'] ?? 0) > 0)
+        || ((int)($r['temp_c'] ?? 0) > 0)
+        || ((float)($r['fuel_pct'] ?? 0.0) > 0.0)
+        || ((int)($r['map_kpa'] ?? 0) > 0)
+        || ((float)($r['ecu_v'] ?? 0.0) > 0.0);
+}
+
+function formatObdSnapshot(array $r): array {
+    $rawTemp = isset($r['temp_c']) ? (int)$r['temp_c'] : 0;
+    return [
+        'recorded_at'  => isset($r['created_at']) ? (string)$r['created_at'] : date('Y-m-d H:i:s'),
+        'ts_epoch'     => isset($r['ts_epoch']) ? (int)$r['ts_epoch'] : 0,
+        'rpm'          => max(0, (int)($r['rpm'] ?? 0)),
+        'temp_c'       => $rawTemp > -40 ? max(0, $rawTemp) : 0,
+        'speed_kmh'    => (int)($r['speed_kmh'] ?? 0),
+        'iat_c'        => (int)($r['iat_c'] ?? 0),
+        'map_kpa'      => (int)($r['map_kpa'] ?? 0),
+        'load_pct'     => (float)($r['load_pct'] ?? 0.0),
+        'tps_pct'      => (float)($r['tps_pct'] ?? 0.0),
+        'ign_deg'      => (float)($r['ign_deg'] ?? 0.0),
+        'maf_gs'       => (float)($r['maf_gs'] ?? 0.0),
+        'run_time_s'   => (int)($r['run_time_s'] ?? 0),
+        'fuel_pct'     => (float)($r['fuel_pct'] ?? 0.0),
+        'fuel_rate_lh' => (float)($r['fuel_rate_lh'] ?? 0.0),
+        'o2_v'         => (float)($r['o2_v'] ?? 0.0),
+        'stft_pct'     => (float)($r['stft_pct'] ?? 0.0),
+        'mil_on'       => !empty($r['mil_on']),
+        'ecu_v'        => (float)($r['ecu_v'] ?? 0.0),
+        'dist_clr_km'  => (int)($r['dist_clr_km'] ?? 0),
+        'dtc_cnt'      => (int)($r['dtc_cnt'] ?? 0),
+        'dtc'          => isset($r['dtc']) && (string)$r['dtc'] !== '' ? (string)$r['dtc'] : 'NONE',
+    ];
+}
+
 $reqMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $isHead = ($reqMethod === 'HEAD');
 if ($reqMethod !== 'GET' && !$isHead) {
@@ -148,10 +184,23 @@ try {
     $timedOutRatio = $totalVehicles > 0 ? (count($timedOutUnits) / $totalVehicles) : 0;
     $isMassDisconnect = ($timedOutRatio >= 0.66 && count($timedOutUnits) >= 2);
 
+    $stmtLastObd = $pdo->prepare("
+        SELECT `rpm`, `temp_c`, `speed_kmh`, `iat_c`, `map_kpa`, `load_pct`, `tps_pct`,
+               `ign_deg`, `maf_gs`, `run_time_s`, `fuel_pct`, `fuel_rate_lh`,
+               `o2_v`, `stft_pct`, `mil_on`, `ecu_v`, `dist_clr_km`,
+               `dtc_cnt`, `dtc`, `ts_epoch`, `created_at`
+        FROM `telemetry_logs`
+        WHERE `unit_id` = :uid
+          AND (`engine_on` = 1 OR `rpm` > 0 OR `temp_c` > 0 OR `fuel_pct` > 0 OR `map_kpa` > 0 OR `ecu_v` > 0)
+        ORDER BY `created_at` DESC, `id` DESC
+        LIMIT 1
+    ");
+
     $formattedUnits = [];
 
     foreach ($unitsData as $item) {
         $v = $item['vehicle'];
+        $uid = (string)$v['unit_id'];
         $log = $item['log'];
         $isTimedOut = $item['isTimedOut'];
 
@@ -203,22 +252,22 @@ try {
                 'rtc_temp_c'      => $hasVehLiveSeq && isset($v['rtc_temp_c']) ? (float)$v['rtc_temp_c'] : (float)$log['rtc_temp_c'],
                 'adc_raw_mv'      => $hasVehLiveSeq && isset($v['adc_raw_mv']) ? (int)$v['adc_raw_mv'] : (int)$log['adc_raw_mv'],
                 'shunt_sleep_ua'  => (int)$log['shunt_sleep_ua'],
-                // 15 Parameter OBD-II Read-Only (Mode 0x01 / Mode 0x03 / 0x07)
-                'speed_kmh'       => $hasVehLiveSeq && isset($v['speed_kmh']) ? (int)$v['speed_kmh'] : (int)($log['speed_kmh'] ?? 0),
-                'iat_c'           => $hasVehLiveSeq && isset($v['iat_c']) ? (int)$v['iat_c'] : (int)($log['iat_c'] ?? 0),
-                'map_kpa'         => $hasVehLiveSeq && isset($v['map_kpa']) ? (int)$v['map_kpa'] : (int)($log['map_kpa'] ?? 0),
-                'load_pct'        => $hasVehLiveSeq && isset($v['load_pct']) ? (float)$v['load_pct'] : (float)($log['load_pct'] ?? 0.0),
-                'tps_pct'         => $hasVehLiveSeq && isset($v['tps_pct']) ? (float)$v['tps_pct'] : (float)($log['tps_pct'] ?? 0.0),
-                'ign_deg'         => $hasVehLiveSeq && isset($v['ign_deg']) ? (float)$v['ign_deg'] : (float)($log['ign_deg'] ?? 0.0),
-                'maf_gs'          => $hasVehLiveSeq && isset($v['maf_gs']) ? (float)$v['maf_gs'] : (float)($log['maf_gs'] ?? 0.0),
-                'run_time_s'      => $hasVehLiveSeq && isset($v['run_time_s']) ? (int)$v['run_time_s'] : (int)($log['run_time_s'] ?? 0),
-                'fuel_pct'        => $hasVehLiveSeq && isset($v['fuel_pct']) ? (float)$v['fuel_pct'] : (float)($log['fuel_pct'] ?? 0.0),
-                'fuel_rate_lh'    => $hasVehLiveSeq && isset($v['fuel_rate_lh']) ? (float)$v['fuel_rate_lh'] : (float)($log['fuel_rate_lh'] ?? 0.0),
-                'o2_v'            => $hasVehLiveSeq && isset($v['o2_v']) ? (float)$v['o2_v'] : (float)($log['o2_v'] ?? 0.0),
-                'stft_pct'        => $hasVehLiveSeq && isset($v['stft_pct']) ? (float)$v['stft_pct'] : (float)($log['stft_pct'] ?? 0.0),
-                'mil_on'          => $hasVehLiveSeq && isset($v['mil_on']) ? (bool)$v['mil_on'] : !empty($log['mil_on']),
-                'ecu_v'           => $hasVehLiveSeq && isset($v['ecu_v']) ? (float)$v['ecu_v'] : (float)($log['ecu_v'] ?? 0.0),
-                'dist_clr_km'     => $hasVehLiveSeq && isset($v['dist_clr_km']) ? (int)$v['dist_clr_km'] : (int)($log['dist_clr_km'] ?? 0),
+                // 15 Parameter OBD-II Read-Only (Mode 0x01 / Mode 0x03 / 0x07) - strictly from latest packet
+                'speed_kmh'       => (int)($log['speed_kmh'] ?? 0),
+                'iat_c'           => (int)($log['iat_c'] ?? 0),
+                'map_kpa'         => (int)($log['map_kpa'] ?? 0),
+                'load_pct'        => (float)($log['load_pct'] ?? 0.0),
+                'tps_pct'         => (float)($log['tps_pct'] ?? 0.0),
+                'ign_deg'         => (float)($log['ign_deg'] ?? 0.0),
+                'maf_gs'          => (float)($log['maf_gs'] ?? 0.0),
+                'run_time_s'      => (int)($log['run_time_s'] ?? 0),
+                'fuel_pct'        => (float)($log['fuel_pct'] ?? 0.0),
+                'fuel_rate_lh'    => (float)($log['fuel_rate_lh'] ?? 0.0),
+                'o2_v'            => (float)($log['o2_v'] ?? 0.0),
+                'stft_pct'        => (float)($log['stft_pct'] ?? 0.0),
+                'mil_on'          => !empty($log['mil_on']),
+                'ecu_v'           => (float)($log['ecu_v'] ?? 0.0),
+                'dist_clr_km'     => (int)($log['dist_clr_km'] ?? 0),
             ];
         } else {
             // Fallback nominal jika belum ada log masuk
@@ -272,6 +321,26 @@ try {
             $connectionBadge = $inYard ? 'OFFLINE / DEEP SLEEP' : 'OFFLINE / OUT OF YARD';
         }
 
+        $lastObdRow = null;
+        $recentUnitRows = $rawHistoryByUnit[$uid] ?? [];
+        for ($i = count($recentUnitRows) - 1; $i >= 0; $i--) {
+            if (isValidObdLogRow($recentUnitRows[$i])) {
+                $lastObdRow = $recentUnitRows[$i];
+                break;
+            }
+        }
+        if ($lastObdRow === null) {
+            try {
+                $stmtLastObd->execute([':uid' => $uid]);
+                $fetchedObd = $stmtLastObd->fetch();
+                if ($fetchedObd) {
+                    $lastObdRow = $fetchedObd;
+                }
+            } catch (Exception $ignored) {
+                // Non-blocking last OBD lookup
+            }
+        }
+
         $formattedUnits[] = [
             'unit_id'              => (string)$v['unit_id'],
             'bay'                  => (string)$v['bay'],
@@ -290,6 +359,7 @@ try {
             'connection_badge'     => $connectionBadge,
             'online_threshold_sec' => ONLINE_THRESHOLD_SEC,
             'buffer_used'          => (int)$v['buffer_used'],
+            'last_obd_snapshot'    => $lastObdRow ? formatObdSnapshot($lastObdRow) : null,
             'telemetry'            => $telemetry,
         ];
     }

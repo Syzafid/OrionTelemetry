@@ -1,8 +1,8 @@
 import { AlertCircle, CheckCircle2, Info, ShieldCheck } from "lucide-react";
 import { useTelemetry } from "@/context/TelemetryContext";
-import type { SimState } from "@/data/mockTelemetry";
-import { formatRunTimeCompact } from "@/lib/obd-diagnostics";
-import { describeDtcCode } from "./gcui-formatters";
+import { getUnitConnectionState, type SimState } from "@/data/mockTelemetry";
+import { formatRunTimeCompact, resolveObdDisplayState } from "@/lib/obd-diagnostics";
+import { describeDtcCode, formatGcuiRssi } from "./gcui-formatters";
 import {
   GcuiCard,
   GcuiEmptyState,
@@ -18,8 +18,50 @@ export function GcuiDiagnosticsPage() {
   const { units, selected, selectUnit, dataSource, simulate, injectDtc } = useTelemetry();
 
   const t = selected.telemetry;
+  const conn = getUnitConnectionState(selected);
+  const obd = resolveObdDisplayState(selected);
+  const obdVals = obd.values;
+  const isLastKnown = obd.mode === "LAST_KNOWN";
   const isMirage = selected.model.toUpperCase().includes("MIRAGE");
-  const engineOff = !t.engine_on;
+  const rssiInfo = formatGcuiRssi(t.rssi, conn.isOnline);
+
+  const liveNodeMetrics: ReadonlyArray<{
+    label: string;
+    value: string;
+    unit: string;
+    note: string;
+  }> = [
+    {
+      label: "V_BAT Terminal Aki",
+      value: `${t.v_bat.toFixed(2)}`,
+      unit: "V",
+      note: "Langsung dari pin aki · 24/7",
+    },
+    {
+      label: "ADC Mentah GPIO34",
+      value: `${t.adc_raw_mv}`,
+      unit: "mV",
+      note: "Pembagi tegangan presisi",
+    },
+    {
+      label: "Suhu RTC DS3231",
+      value: `${t.rtc_temp_c.toFixed(1)}`,
+      unit: "°C",
+      note: "Kompensasi termal 24/7",
+    },
+    {
+      label: "Arus Siaga Shunt R5",
+      value: `${t.shunt_sleep_ua}`,
+      unit: "µA",
+      note: "Konsumsi tidur node",
+    },
+    {
+      label: "Sinyal Wi-Fi RSSI",
+      value: rssiInfo.value,
+      unit: "",
+      note: rssiInfo.note,
+    },
+  ];
 
   const metricGroups: ReadonlyArray<{
     title: string;
@@ -36,23 +78,23 @@ export function GcuiDiagnosticsPage() {
       items: [
         {
           label: "Putaran Mesin (RPM)",
-          value: engineOff ? "--" : `${t.rpm}`,
-          unit: engineOff ? "Mesin mati" : "rpm",
+          value: obdVals ? `${obdVals.rpm}` : "--",
+          unit: obdVals ? "rpm" : "Mesin mati",
         },
         {
           label: "Suhu Coolant",
-          value: engineOff ? "--" : `${t.temp_c}`,
-          unit: engineOff ? "Mesin mati" : "°C",
+          value: obdVals ? `${obdVals.temp_c}` : "--",
+          unit: obdVals ? "°C" : "Mesin mati",
         },
         {
           label: "Tekanan Intake (MAP)",
-          value: engineOff ? "--" : `${t.map_kpa ?? 0}`,
-          unit: engineOff ? "Mesin mati" : "kPa",
+          value: obdVals ? `${obdVals.map_kpa}` : "--",
+          unit: obdVals ? "kPa" : "Mesin mati",
         },
         {
           label: "Suhu Udara Masuk (IAT)",
-          value: engineOff ? "--" : `${t.iat_c ?? 0}`,
-          unit: engineOff ? "Mesin mati" : "°C",
+          value: obdVals ? `${obdVals.iat_c}` : "--",
+          unit: obdVals ? "°C" : "Mesin mati",
         },
       ],
     },
@@ -61,32 +103,29 @@ export function GcuiDiagnosticsPage() {
       items: [
         {
           label: "Beban Mesin",
-          value: engineOff ? "--" : `${(t.load_pct ?? 0).toFixed(1)}`,
-          unit: engineOff ? "Mesin mati" : "%",
-          pct: engineOff ? undefined : (t.load_pct ?? 0),
-          tone: (t.load_pct ?? 0) > 80 ? "warning" : "info",
+          value: obdVals ? `${obdVals.load_pct.toFixed(1)}` : "--",
+          unit: obdVals ? "%" : "Mesin mati",
+          pct: obdVals ? obdVals.load_pct : undefined,
+          tone: obdVals && obdVals.load_pct > 80 ? "warning" : "info",
         },
         {
           label: "Posisi Throttle (TPS)",
-          value: engineOff ? "--" : `${(t.tps_pct ?? 0).toFixed(1)}`,
-          unit: engineOff ? "Mesin mati" : "%",
-          pct: engineOff ? undefined : (t.tps_pct ?? 0),
+          value: obdVals ? `${obdVals.tps_pct.toFixed(1)}` : "--",
+          unit: obdVals ? "%" : "Mesin mati",
+          pct: obdVals ? obdVals.tps_pct : undefined,
           tone: "info",
         },
         {
           label: "Level Tangki BBM",
-          value: engineOff && (t.fuel_pct ?? 0) === 0 ? "--" : `${(t.fuel_pct ?? 0).toFixed(1)}`,
-          unit: engineOff && (t.fuel_pct ?? 0) === 0 ? "Mesin mati" : "%",
-          pct:
-            engineOff && (t.fuel_pct ?? 0) === 0
-              ? undefined
-              : Math.min(100, Math.max(0, t.fuel_pct ?? 0)),
-          tone: (t.fuel_pct ?? 0) < 20 ? "warning" : "success",
+          value: obdVals ? `${obdVals.fuel_pct.toFixed(1)}` : "--",
+          unit: obdVals ? "%" : "Mesin mati",
+          pct: obdVals ? Math.min(100, Math.max(0, obdVals.fuel_pct)) : undefined,
+          tone: obdVals && obdVals.fuel_pct < 20 ? "warning" : "success",
         },
         {
           label: "Laju BBM (Estimasi)",
-          value: engineOff ? "--" : `${(t.fuel_rate_lh ?? 0).toFixed(2)}`,
-          unit: engineOff ? "Mesin mati" : "L/jam",
+          value: obdVals ? `${obdVals.fuel_rate_lh.toFixed(2)}` : "--",
+          unit: obdVals ? "L/jam" : "Mesin mati",
         },
       ],
     },
@@ -95,35 +134,39 @@ export function GcuiDiagnosticsPage() {
       items: [
         {
           label: "Tegangan ECU (PID 42)",
-          value: engineOff ? "--" : `${(t.ecu_v ?? 0).toFixed(2)}`,
-          unit: engineOff ? "Mesin mati" : "V",
+          value: obdVals ? `${obdVals.ecu_v.toFixed(2)}` : "--",
+          unit: obdVals ? "V" : "Mesin mati",
         },
         {
           label: "Sudut Pengapian",
-          value: engineOff ? "--" : `${(t.ign_deg ?? 0).toFixed(1)}`,
-          unit: engineOff ? "Mesin mati" : "°",
+          value: obdVals ? `${obdVals.ign_deg.toFixed(1)}` : "--",
+          unit: obdVals ? "°" : "Mesin mati",
         },
         {
           label: "Kecepatan Kendaraan",
-          value: engineOff ? "--" : `${t.speed_kmh ?? 0}`,
-          unit: engineOff ? "Mesin mati" : "km/jam",
+          value: obdVals ? `${obdVals.speed_kmh}` : "--",
+          unit: obdVals ? "km/jam" : "Mesin mati",
         },
         {
           label: "Durasi Mesin Hidup",
-          value: engineOff ? "--" : formatRunTimeCompact(t.run_time_s ?? 0),
-          unit: engineOff ? "Mesin mati" : "",
+          value: obdVals ? formatRunTimeCompact(obdVals.run_time_s) : "--",
+          unit: obdVals ? "" : "Mesin mati",
         },
       ],
     },
   ];
 
-  const dtcCodes =
-    t.dtc && t.dtc !== "NONE"
-      ? t.dtc
-          .split(",")
-          .map((c) => c.trim())
-          .filter(Boolean)
-      : [];
+  const effectiveMilOn = Boolean(t.mil_on) || t.dtc_cnt > 0 || Boolean(obdVals?.mil_on);
+  const effectiveDtcCnt = t.dtc_cnt > 0 ? t.dtc_cnt : (obdVals?.dtc_cnt ?? 0);
+  const effectiveDistClr = obdVals ? obdVals.dist_clr_km : (t.dist_clr_km ?? 0);
+  const effectiveDtcRaw =
+    t.dtc && t.dtc !== "NONE" ? t.dtc : obdVals?.dtc && obdVals.dtc !== "NONE" ? obdVals.dtc : "";
+  const dtcCodes = effectiveDtcRaw
+    ? effectiveDtcRaw
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean)
+    : [];
 
   return (
     <div className="flex flex-col">
@@ -155,12 +198,24 @@ export function GcuiDiagnosticsPage() {
               ? "Komunikasi CAN Transceiver Bermasalah"
               : t.engine_on
                 ? "Bus CAN Aktif · Mesin Menyala"
-                : "Bus CAN Siaga (Read-Only · Kunci Kontak OFF)"
+                : isLastKnown
+                  ? "Mesin OFF · Menampilkan Data Terakhir ECU"
+                  : "Bus CAN Siaga (Read-Only · Kunci Kontak OFF)"
           }
           message={
-            isMirage
-              ? "Profil Mesin 3A92 1.2L aktif: menggunakan estimasi Speed-Density (MAP + IAT) dan penguncian alamat fisik ECU 0x7E8 agar aman terhadap modul ETACS Mirage."
-              : "Transceiver SN65HVD230 menggunakan filter perangkat keras ISO 15765-4 khusus respons ECU tanpa perintah tulis ke bus kendaraan."
+            t.can_ok === false
+              ? isLastKnown
+                ? `Periksa sambungan jalur pin CAN-H (GPIO21) / CAN-L (GPIO22) atau transceiver SN65HVD230 di slot OBD-II. Data terakhir ECU (${obd.recordedAtLabel}) tetap ditampilkan.`
+                : "Periksa sambungan jalur pin CAN-H (GPIO21) / CAN-L (GPIO22) atau transceiver SN65HVD230 di slot OBD-II."
+              : t.engine_on
+                ? isMirage
+                  ? "Profil Mesin 3A92 1.2L aktif: menggunakan estimasi Speed-Density (MAP + IAT) dan penguncian alamat fisik ECU 0x7E8 agar aman terhadap modul ETACS Mirage."
+                  : "Transceiver SN65HVD230 menggunakan filter perangkat keras ISO 15765-4 khusus respons ECU tanpa perintah tulis ke bus kendaraan."
+                : isLastKnown
+                  ? `Kunci kontak saat ini OFF. Seluruh 12 parameter OBD-II Mode 01 mempertahankan pembacaan terakhir ECU (${obd.recordedAtLabel}), sedangkan sensor node PCB tetap diperbarui secara real-time.`
+                  : isMirage
+                    ? "Profil Mesin 3A92 1.2L siaga (kunci OFF): Mode 01 menampilkan tanda pisah (--) hingga kontak ON, sedangkan sensor node PCB tetap aktif 24/7."
+                    : "ECU dalam kondisi siaga (kunci OFF): Mode 01 menampilkan tanda pisah (--) hingga kontak ON, sedangkan sensor node PCB tetap aktif 24/7."
           }
         />
 
@@ -172,25 +227,69 @@ export function GcuiDiagnosticsPage() {
             icon={t.can_ok ? "check" : "danger"}
           />
           <GcuiStatusPill
-            label={t.mil_on ? "Check Engine MIL: MENYALA" : "Check Engine MIL: MATI"}
-            tone={t.mil_on ? "danger" : "neutral"}
+            label={effectiveMilOn ? "Check Engine MIL: MENYALA" : "Check Engine MIL: MATI"}
+            tone={effectiveMilOn ? "danger" : "neutral"}
           />
           <GcuiStatusPill
-            label={`Jumlah DTC: ${t.dtc_cnt}`}
-            tone={t.dtc_cnt > 0 ? "danger" : "success"}
+            label={`Jumlah DTC: ${effectiveDtcCnt}`}
+            tone={effectiveDtcCnt > 0 ? "danger" : "success"}
             mono
           />
           <GcuiStatusPill
-            label={`Jarak Sejak Reset: ${t.dist_clr_km ?? 0} km`}
+            label={`Jarak Sejak Reset: ${obdVals ? `${effectiveDistClr} km` : "--"}`}
             tone="neutral"
             mono
           />
         </div>
 
+        {/* Independent 24/7 Real-Time Node PCB Sensors */}
+        <GcuiCard
+          title="Sensor Real-Time Node (Aktif 24/7)"
+          subtitle={`Pembacaan langsung PCB ORION meski mesin OFF · Pembaruan terakhir: ${selected.last_seen}`}
+          actions={
+            <GcuiStatusPill
+              label={conn.isOnline ? "Live Real-Time" : conn.badgeText}
+              tone={conn.isOnline ? "success" : "neutral"}
+              icon={conn.isOnline ? "radio" : "dot"}
+            />
+          }
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {liveNodeMetrics.map((m) => (
+              <div
+                key={m.label}
+                className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3 space-y-1"
+              >
+                <p className="text-xs font-medium text-[var(--gc-ink-muted)]">{m.label}</p>
+                <p className="flex items-baseline gap-1.5">
+                  <span className="gcui-mono text-lg font-medium text-[var(--gc-ink)]">
+                    {m.value}
+                  </span>
+                  {m.unit && <span className="text-xs text-[var(--gc-ink-muted)]">{m.unit}</span>}
+                </p>
+                <p className="text-xs text-[var(--gc-ink-muted)]">{m.note}</p>
+              </div>
+            ))}
+          </div>
+        </GcuiCard>
+
         {/* 3 Grouped Parameter Sub-Sections */}
         <GcuiCard
           title="Parameter Mesin Real-Time (OBD-II Mode 01)"
           subtitle={`${selected.model} ${selected.trim} · VIN ${selected.vin}`}
+          actions={
+            <GcuiStatusPill
+              label={
+                obd.mode === "LIVE"
+                  ? "Live ECU · Real-Time"
+                  : isLastKnown
+                    ? `Data Terakhir · ${obd.recordedAtLabel}`
+                    : "Mesin OFF · Belum Ada Riwayat"
+              }
+              tone={obd.mode === "LIVE" ? "success" : isLastKnown ? "info" : "neutral"}
+              icon={obd.mode === "LIVE" ? "radio" : "dot"}
+            />
+          }
         >
           <div className="space-y-5">
             {metricGroups.map((grp) => (
@@ -214,6 +313,11 @@ export function GcuiDiagnosticsPage() {
                       {typeof m.pct === "number" && (
                         <GcuiProgressBar value={m.pct} tone={m.tone ?? "info"} label={m.label} />
                       )}
+                      {isLastKnown && (
+                        <p className="text-xs text-[var(--gc-ink-muted)]">
+                          Terakhir · {obd.recordedTimeShort}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -225,7 +329,11 @@ export function GcuiDiagnosticsPage() {
         {/* DTC Table with Localized Descriptor */}
         <GcuiCard
           title="Kode Gangguan Diagnostik (DTC Mode 03)"
-          subtitle="Pemeriksaan read-only tanpa menghapus riwayat ECU secara paksa"
+          subtitle={
+            isLastKnown
+              ? `Pembacaan read-only terakhir pada ${obd.recordedAtLabel} tanpa menghapus riwayat ECU secara paksa`
+              : "Pemeriksaan read-only tanpa menghapus riwayat ECU secara paksa"
+          }
           noPadding
         >
           {dtcCodes.length === 0 ? (

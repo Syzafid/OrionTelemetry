@@ -1,4 +1,4 @@
-import type { TelemetryPayload, VehicleUnit } from "@/data/mockTelemetry";
+import type { ObdLastSnapshot, TelemetryPayload, VehicleUnit } from "@/data/mockTelemetry";
 
 const NUM_KEYS = [
   "seq",
@@ -91,6 +91,62 @@ function mergeUnit(u: VehicleUnit, patch: PayloadPatch): VehicleUnit {
   return nextTelemetry === u.telemetry ? u : { ...u, telemetry: nextTelemetry };
 }
 
+function numOr(raw: unknown, fallback = 0): number {
+  return typeof raw === "number" && Number.isFinite(raw) ? raw : fallback;
+}
+
+function sanitizeObdSnapshot(raw: unknown): ObdLastSnapshot | null {
+  const rec = asRecord(raw);
+  if (!rec) return null;
+  const recordedAt = typeof rec["recorded_at"] === "string" ? rec["recorded_at"].trim() : "";
+  if (!recordedAt) return null;
+  const tsEpochRaw = rec["ts_epoch"];
+  return {
+    recorded_at: recordedAt,
+    ...(typeof tsEpochRaw === "number" && Number.isFinite(tsEpochRaw)
+      ? { ts_epoch: tsEpochRaw }
+      : {}),
+    rpm: Math.max(0, numOr(rec["rpm"])),
+    temp_c: Math.max(0, numOr(rec["temp_c"])),
+    speed_kmh: Math.max(0, numOr(rec["speed_kmh"])),
+    iat_c: numOr(rec["iat_c"]),
+    map_kpa: Math.max(0, numOr(rec["map_kpa"])),
+    load_pct: numOr(rec["load_pct"]),
+    tps_pct: numOr(rec["tps_pct"]),
+    ign_deg: numOr(rec["ign_deg"]),
+    maf_gs: numOr(rec["maf_gs"]),
+    run_time_s: Math.max(0, numOr(rec["run_time_s"])),
+    fuel_pct: numOr(rec["fuel_pct"]),
+    fuel_rate_lh: numOr(rec["fuel_rate_lh"]),
+    o2_v: numOr(rec["o2_v"]),
+    stft_pct: numOr(rec["stft_pct"]),
+    mil_on: Boolean(rec["mil_on"]),
+    ecu_v: numOr(rec["ecu_v"]),
+    dist_clr_km: Math.max(0, numOr(rec["dist_clr_km"])),
+    dtc_cnt: Math.max(0, numOr(rec["dtc_cnt"])),
+    dtc: typeof rec["dtc"] === "string" && rec["dtc"].trim() ? rec["dtc"].trim() : "NONE",
+  };
+}
+
+function isSameObdSnapshot(
+  a: ObdLastSnapshot | null | undefined,
+  b: ObdLastSnapshot | null | undefined,
+): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return (
+    a.recorded_at === b.recorded_at &&
+    a.rpm === b.rpm &&
+    a.temp_c === b.temp_c &&
+    a.fuel_pct === b.fuel_pct &&
+    a.ecu_v === b.ecu_v &&
+    a.run_time_s === b.run_time_s &&
+    a.dist_clr_km === b.dist_clr_km &&
+    a.dtc_cnt === b.dtc_cnt &&
+    a.dtc === b.dtc
+  );
+}
+
 function mergeUnitRecord(u: VehicleUnit, rec: Record<string, unknown>): VehicleUnit {
   const telemetry = asRecord(rec["telemetry"]);
   const nextTelemetry = telemetry
@@ -103,18 +159,29 @@ function mergeUnitRecord(u: VehicleUnit, rec: Record<string, unknown>): VehicleU
       ? Math.max(0, Math.min(5000, Math.floor(rawBuffer)))
       : u.buffer_used;
 
+  const nextObdSnapshot =
+    "last_obd_snapshot" in rec ? sanitizeObdSnapshot(rec["last_obd_snapshot"]) : null;
+  const obdChanged = !isSameObdSnapshot(u.last_obd_snapshot ?? null, nextObdSnapshot);
+
   const uRecord = u as unknown as Record<string, unknown>;
   const metaPatch: Record<string, unknown> = {};
   let hasMetaChanges = false;
   for (const k of Object.keys(rec)) {
-    if (k === "telemetry" || k === "unit_id" || k === "buffer_used") continue;
+    if (k === "telemetry" || k === "unit_id" || k === "buffer_used" || k === "last_obd_snapshot") {
+      continue;
+    }
     if (uRecord[k] !== rec[k]) {
       metaPatch[k] = rec[k];
       hasMetaChanges = true;
     }
   }
 
-  if (nextTelemetry === u.telemetry && sanitizedBuffer === u.buffer_used && !hasMetaChanges) {
+  if (
+    nextTelemetry === u.telemetry &&
+    sanitizedBuffer === u.buffer_used &&
+    !obdChanged &&
+    !hasMetaChanges
+  ) {
     return u;
   }
 
@@ -122,6 +189,7 @@ function mergeUnitRecord(u: VehicleUnit, rec: Record<string, unknown>): VehicleU
     ...u,
     ...metaPatch,
     buffer_used: sanitizedBuffer,
+    last_obd_snapshot: obdChanged ? nextObdSnapshot : (u.last_obd_snapshot ?? null),
     telemetry: nextTelemetry,
   };
 }

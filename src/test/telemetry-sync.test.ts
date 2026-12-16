@@ -233,6 +233,7 @@ describe("applyRemoteUpdate (live API merge)", () => {
         unit_id: u.unit_id,
         bay: u.bay,
         buffer_used: u.buffer_used,
+        last_obd_snapshot: u.last_obd_snapshot ?? null,
         telemetry: { v_bat: u.telemetry.v_bat, boot: u.telemetry.boot },
       })),
     };
@@ -251,6 +252,7 @@ describe("applyRemoteUpdate (live API merge)", () => {
         unit_id: u.unit_id,
         bay: u.bay,
         buffer_used: u.buffer_used,
+        last_obd_snapshot: u.last_obd_snapshot ?? null,
         telemetry: {
           v_bat: u.unit_id === TARGET ? u.telemetry.v_bat - 0.15 : u.telemetry.v_bat,
         },
@@ -379,5 +381,97 @@ describe("applyRemoteUpdate (live API merge)", () => {
     expect(added?.model).toBe("XFORCE");
     expect(added?.telemetry.v_bat).toBe(11.72);
     expect(added?.telemetry.sync_ssid).toBe("POCOF6");
+  });
+
+  it("hydrates, preserves reference equality, and clears last_obd_snapshot honestly", () => {
+    const before = clone();
+    const snapshot = {
+      recorded_at: "2026-12-16 09:30:00",
+      ts_epoch: 1797413400,
+      rpm: 840,
+      temp_c: 88,
+      speed_kmh: 0,
+      iat_c: 39,
+      map_kpa: 32,
+      load_pct: 22.5,
+      tps_pct: 14.2,
+      ign_deg: 9.5,
+      maf_gs: 3.15,
+      run_time_s: 365,
+      fuel_pct: 68.5,
+      fuel_rate_lh: 0.92,
+      o2_v: 0.64,
+      stft_pct: -1.6,
+      mil_on: false,
+      ecu_v: 13.95,
+      dist_clr_km: 1420,
+      dtc_cnt: 0,
+      dtc: "NONE",
+    };
+
+    const hydrated = applyRemoteUpdate(
+      before,
+      {
+        units: [
+          {
+            unit_id: UNITS[0]!.unit_id,
+            last_obd_snapshot: snapshot,
+            telemetry: { ...UNITS[0]!.telemetry, v_bat: 12.55 },
+          },
+        ],
+      },
+      UNITS[0]!.unit_id,
+    );
+    expect(hydrated).not.toBe(before);
+    expect(hydrated[0]!.last_obd_snapshot).toEqual(snapshot);
+
+    // Repeating identical last_obd_snapshot keeps exact reference
+    const repeated = applyRemoteUpdate(
+      hydrated,
+      {
+        units: [
+          {
+            unit_id: UNITS[0]!.unit_id,
+            last_obd_snapshot: { ...snapshot },
+            telemetry: { ...UNITS[0]!.telemetry, v_bat: 12.55 },
+          },
+        ],
+      },
+      UNITS[0]!.unit_id,
+    );
+    expect(repeated).toBe(hydrated);
+
+    // Explicitly clearing via null clears any seeded simulator snapshot
+    const clearedExplicit = applyRemoteUpdate(
+      hydrated,
+      {
+        units: [
+          {
+            unit_id: UNITS[0]!.unit_id,
+            last_obd_snapshot: null,
+            telemetry: { ...UNITS[0]!.telemetry, v_bat: 12.55 },
+          },
+        ],
+      },
+      UNITS[0]!.unit_id,
+    );
+    expect(clearedExplicit).not.toBe(hydrated);
+    expect(clearedExplicit[0]!.last_obd_snapshot).toBeNull();
+
+    // Omitting last_obd_snapshot on full server unit record also clears local mock seed
+    const clearedOmitted = applyRemoteUpdate(
+      hydrated,
+      {
+        units: [
+          {
+            unit_id: UNITS[0]!.unit_id,
+            telemetry: { ...UNITS[0]!.telemetry, v_bat: 12.55 },
+          },
+        ],
+      },
+      UNITS[0]!.unit_id,
+    );
+    expect(clearedOmitted).not.toBe(hydrated);
+    expect(clearedOmitted[0]!.last_obd_snapshot).toBeNull();
   });
 });

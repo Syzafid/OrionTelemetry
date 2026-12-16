@@ -71,6 +71,30 @@ export interface TelemetryPayload {
   dist_clr_km?: number;
 }
 
+export interface ObdLastSnapshot {
+  recorded_at: string;
+  ts_epoch?: number;
+  rpm: number;
+  temp_c: number;
+  speed_kmh: number;
+  iat_c: number;
+  map_kpa: number;
+  load_pct: number;
+  tps_pct: number;
+  ign_deg: number;
+  maf_gs: number;
+  run_time_s: number;
+  fuel_pct: number;
+  fuel_rate_lh: number;
+  o2_v: number;
+  stft_pct: number;
+  mil_on: boolean;
+  ecu_v: number;
+  dist_clr_km: number;
+  dtc_cnt: number;
+  dtc: string;
+}
+
 export type SimState = "STANDBY" | "WARMUP" | "CRITICAL" | "DEPARTED";
 
 export interface VehicleUnit {
@@ -91,6 +115,7 @@ export interface VehicleUnit {
   connection_badge?: string;
   online_threshold_sec?: number;
   buffer_used: number; // rtcRingBuffer occupied slots
+  last_obd_snapshot?: ObdLastSnapshot | null;
   telemetry: TelemetryPayload;
 }
 
@@ -279,6 +304,29 @@ export const UNITS: VehicleUnit[] = [
     state: "STANDBY",
     in_yard: true,
     buffer_used: 3,
+    last_obd_snapshot: {
+      recorded_at: "2026-12-15 08:15:00",
+      ts_epoch: 1797322500,
+      rpm: 820,
+      temp_c: 86,
+      speed_kmh: 0,
+      iat_c: 36,
+      map_kpa: 34,
+      load_pct: 21.4,
+      tps_pct: 14.1,
+      ign_deg: 12.0,
+      maf_gs: 3.18,
+      run_time_s: 615,
+      fuel_pct: 74.5,
+      fuel_rate_lh: 0.96,
+      o2_v: 0.68,
+      stft_pct: 1.2,
+      mil_on: false,
+      ecu_v: 14.12,
+      dist_clr_km: 1420,
+      dtc_cnt: 0,
+      dtc: "NONE",
+    },
     telemetry: {
       unit_id: "MITSUBISHI-STOCK-01",
       boot: 41,
@@ -1216,6 +1264,35 @@ export function applySimState(u: VehicleUnit, s: SimState): VehicleUnit {
   const t = { ...u.telemetry };
   let label = u.status_label;
   let in_yard = true;
+  let nextObdSnapshot = u.last_obd_snapshot ?? null;
+  const nowSql = new Date().toISOString().replace("T", " ").slice(0, 19);
+
+  if (u.telemetry.engine_on && s !== "WARMUP") {
+    nextObdSnapshot = {
+      recorded_at: nowSql,
+      ts_epoch: Math.floor(Date.now() / 1000),
+      rpm: u.telemetry.rpm,
+      temp_c: u.telemetry.temp_c,
+      speed_kmh: u.telemetry.speed_kmh ?? 0,
+      iat_c: u.telemetry.iat_c ?? 0,
+      map_kpa: u.telemetry.map_kpa ?? 0,
+      load_pct: u.telemetry.load_pct ?? 0,
+      tps_pct: u.telemetry.tps_pct ?? 0,
+      ign_deg: u.telemetry.ign_deg ?? 0,
+      maf_gs: u.telemetry.maf_gs ?? 0,
+      run_time_s: u.telemetry.run_time_s ?? 0,
+      fuel_pct: u.telemetry.fuel_pct ?? 0,
+      fuel_rate_lh: u.telemetry.fuel_rate_lh ?? 0,
+      o2_v: u.telemetry.o2_v ?? 0,
+      stft_pct: u.telemetry.stft_pct ?? 0,
+      mil_on: Boolean(u.telemetry.mil_on),
+      ecu_v: u.telemetry.ecu_v ?? 0,
+      dist_clr_km: u.telemetry.dist_clr_km ?? 0,
+      dtc_cnt: u.telemetry.dtc_cnt,
+      dtc: u.telemetry.dtc,
+    };
+  }
+
   const fuelPct = t.fuel_pct ?? 74.5;
   const distClrKm = t.dist_clr_km ?? 1420;
   const milOn = (t.dtc_cnt ?? 0) > 0;
@@ -1280,6 +1357,29 @@ export function applySimState(u: VehicleUnit, s: SimState): VehicleUnit {
         ecu_v: 14.15,
         dist_clr_km: distClrKm,
       });
+      nextObdSnapshot = {
+        recorded_at: nowSql,
+        ts_epoch: Math.floor(Date.now() / 1000),
+        rpm: 850,
+        temp_c: 82,
+        speed_kmh: 0,
+        iat_c: 34,
+        map_kpa: 35,
+        load_pct: 21.8,
+        tps_pct: 14.2,
+        ign_deg: 12.0,
+        maf_gs: 3.28,
+        run_time_s: 180,
+        fuel_pct: fuelPct,
+        fuel_rate_lh: 1.09,
+        o2_v: 0.62,
+        stft_pct: 0.8,
+        mil_on: milOn,
+        ecu_v: 14.15,
+        dist_clr_km: distClrKm,
+        dtc_cnt: t.dtc_cnt,
+        dtc: t.dtc,
+      };
       label = "Engine Warm-up Active";
       break;
     case "CRITICAL":
@@ -1319,6 +1419,7 @@ export function applySimState(u: VehicleUnit, s: SimState): VehicleUnit {
     state: s,
     status_label: label,
     in_yard,
+    last_obd_snapshot: nextObdSnapshot,
     telemetry: t,
     buffer_used: s === "DEPARTED" ? Math.max(u.buffer_used, 17) : u.buffer_used,
   };

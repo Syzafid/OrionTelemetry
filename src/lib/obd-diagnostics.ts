@@ -1,10 +1,150 @@
 import {
   WARMUP_SESSION,
   WIRING,
+  type ObdLastSnapshot,
   type PiggybackConfig,
   type VehicleUnit,
   type VoltagePoint,
 } from "@/data/mockTelemetry";
+
+export type ObdReadMode = "LIVE" | "LAST_KNOWN" | "NO_HISTORY";
+
+export type ObdValuesSnapshot = Omit<ObdLastSnapshot, "recorded_at" | "ts_epoch">;
+
+export interface ResolvedObdState {
+  mode: ObdReadMode;
+  isLive: boolean;
+  hasData: boolean;
+  recordedAtRaw: string | null;
+  recordedAtLabel: string;
+  recordedTimeShort: string;
+  values: ObdValuesSnapshot | null;
+}
+
+const MONTHS_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+] as const;
+
+/** Formats SQL/ISO timestamp (`YYYY-MM-DD HH:mm:ss`) into concise Indonesian log labels. */
+export function formatObdTimestampId(raw: string | null | undefined): {
+  full: string;
+  short: string;
+} {
+  const s = (raw ?? "").trim();
+  if (!s) {
+    return { full: "Belum tercatat", short: "--" };
+  }
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})(?::\d{2})?/);
+  if (m) {
+    const year = m[1]!;
+    const monthIdx = Number(m[2]) - 1;
+    const day = Number(m[3]);
+    const hhmm = m[4]!;
+    const mon = MONTHS_ID[monthIdx] ?? m[2]!;
+    return {
+      full: `${day} ${mon} ${year}, ${hhmm} WIB`,
+      short: `${hhmm} WIB`,
+    };
+  }
+  return { full: s, short: s.slice(0, 16) };
+}
+
+/**
+ * Resolves Mode 01 OBD-II presentation honestly without masking last-known ECU history:
+ * - `LIVE`: ignition ON / ECU active now -> displays real-time telemetry.
+ * - `LAST_KNOWN`: ignition OFF + valid server/local `last_obd_snapshot` -> displays last recorded Mode 01 values + log timestamp.
+ * - `NO_HISTORY`: ignition OFF + never received active ECU telemetry -> displays `--` / standby.
+ */
+export function resolveObdDisplayState(unit: VehicleUnit): ResolvedObdState {
+  const t = unit.telemetry;
+  if (t.engine_on || t.rpm > 0) {
+    const formatted = formatObdTimestampId(unit.last_seen ?? null);
+    return {
+      mode: "LIVE",
+      isLive: true,
+      hasData: true,
+      recordedAtRaw: unit.last_seen ?? null,
+      recordedAtLabel: unit.last_seen ? `Live (${formatted.short})` : "Live Real-Time",
+      recordedTimeShort: "Live",
+      values: {
+        rpm: Math.max(0, t.rpm),
+        temp_c: t.temp_c > -40 ? Math.max(0, t.temp_c) : 0,
+        speed_kmh: t.speed_kmh ?? 0,
+        iat_c: t.iat_c ?? 0,
+        map_kpa: t.map_kpa ?? 0,
+        load_pct: t.load_pct ?? 0,
+        tps_pct: t.tps_pct ?? 0,
+        ign_deg: t.ign_deg ?? 0,
+        maf_gs: t.maf_gs ?? 0,
+        run_time_s: t.run_time_s ?? 0,
+        fuel_pct: t.fuel_pct ?? 0,
+        fuel_rate_lh: t.fuel_rate_lh ?? 0,
+        o2_v: t.o2_v ?? 0,
+        stft_pct: t.stft_pct ?? 0,
+        mil_on: Boolean(t.mil_on) || t.dtc_cnt > 0,
+        ecu_v: t.ecu_v ?? 0,
+        dist_clr_km: t.dist_clr_km ?? 0,
+        dtc_cnt: t.dtc_cnt,
+        dtc: t.dtc,
+      },
+    };
+  }
+
+  const snap = unit.last_obd_snapshot;
+  if (snap) {
+    const formatted = formatObdTimestampId(snap.recorded_at);
+    return {
+      mode: "LAST_KNOWN",
+      isLive: false,
+      hasData: true,
+      recordedAtRaw: snap.recorded_at,
+      recordedAtLabel: formatted.full,
+      recordedTimeShort: formatted.short,
+      values: {
+        rpm: Math.max(0, snap.rpm),
+        temp_c: snap.temp_c > -40 ? Math.max(0, snap.temp_c) : 0,
+        speed_kmh: snap.speed_kmh,
+        iat_c: snap.iat_c,
+        map_kpa: snap.map_kpa,
+        load_pct: snap.load_pct,
+        tps_pct: snap.tps_pct,
+        ign_deg: snap.ign_deg,
+        maf_gs: snap.maf_gs,
+        run_time_s: snap.run_time_s,
+        fuel_pct: snap.fuel_pct,
+        fuel_rate_lh: snap.fuel_rate_lh,
+        o2_v: snap.o2_v,
+        stft_pct: snap.stft_pct,
+        mil_on: Boolean(snap.mil_on) || snap.dtc_cnt > 0,
+        ecu_v: snap.ecu_v,
+        dist_clr_km: snap.dist_clr_km,
+        dtc_cnt: snap.dtc_cnt,
+        dtc: snap.dtc,
+      },
+    };
+  }
+
+  return {
+    mode: "NO_HISTORY",
+    isLive: false,
+    hasData: false,
+    recordedAtRaw: null,
+    recordedAtLabel: "Belum ada riwayat ECU",
+    recordedTimeShort: "--",
+    values: null,
+  };
+}
 
 export interface GaugeGeometry {
   baseArcPath: string;

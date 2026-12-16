@@ -4,7 +4,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import { TelemetryProvider, useTelemetry } from "@/context/TelemetryContext";
 import { DiagnosticsModule } from "@/components/hmi/DiagnosticsModule";
-import { computeGaugeGeometry, resolveWiringRows } from "@/lib/obd-diagnostics";
+import {
+  computeGaugeGeometry,
+  formatObdTimestampId,
+  resolveObdDisplayState,
+  resolveWiringRows,
+  type ObdReadMode,
+  type ObdValuesSnapshot,
+  type ResolvedObdState,
+} from "@/lib/obd-diagnostics";
 import { UNITS } from "@/data/mockTelemetry";
 
 vi.mock("recharts", async (importOriginal) => {
@@ -168,6 +176,7 @@ describe("Menu 04 DiagnosticsModule (OBD-II Honesty, Accessibility & Pure Helper
         units: [
           {
             ...UNITS[0]!,
+            last_obd_snapshot: null,
             status_label: "Standby (Deep Sleep)",
             state: "STANDBY",
             in_yard: true,
@@ -218,7 +227,7 @@ describe("Menu 04 DiagnosticsModule (OBD-II Honesty, Accessibility & Pure Helper
     fireEvent.click(screen.getByRole("button", { name: "Switch Live Test" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/2026-11-18 17:18:41/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/2026-11-18 17:18:41/i).length).toBeGreaterThan(0);
     });
 
     // Sandbox test controls & fake warmup curve must not appear in LIVE_API
@@ -299,5 +308,139 @@ describe("Menu 04 DiagnosticsModule (OBD-II Honesty, Accessibility & Pure Helper
     fireEvent.click(screen.getByRole("tab", { name: /02\. Emisi, BBM & DTC/i }));
     expect(screen.getByText(/Kapasitas OEM 42L \(Bensin\)/i)).toBeInTheDocument();
     expect(screen.getByText(/21\.0 Liter/i)).toBeInTheDocument();
+  }, 15000);
+
+  it("resolves LIVE, LAST_KNOWN, and NO_HISTORY OBD-II display states deterministically", () => {
+    expect(formatObdTimestampId("2026-11-18 14:20:00")).toEqual({
+      full: "18 Nov 2026, 14:20 WIB",
+      short: "14:20 WIB",
+    });
+    expect(formatObdTimestampId(null)).toEqual({
+      full: "Belum tercatat",
+      short: "--",
+    });
+
+    const mirageWithHistory: ResolvedObdState = resolveObdDisplayState(UNITS[0]!);
+    const expectedLastKnownMode: ObdReadMode = "LAST_KNOWN";
+    expect(mirageWithHistory.mode).toBe(expectedLastKnownMode);
+    expect(mirageWithHistory.hasData).toBe(true);
+    expect(mirageWithHistory.recordedAtLabel).toBe("15 Des 2026, 08:15 WIB");
+    const snapValues: ObdValuesSnapshot | null = mirageWithHistory.values;
+    expect(snapValues?.rpm).toBe(820);
+
+    const standbyNoHistory = resolveObdDisplayState(UNITS[1]!);
+    expect(standbyNoHistory.mode).toBe("NO_HISTORY");
+    expect(standbyNoHistory.hasData).toBe(false);
+    expect(standbyNoHistory.values).toBeNull();
+
+    const runningUnit = UNITS.find((u) => u.telemetry.engine_on) ?? {
+      ...UNITS[1]!,
+      telemetry: { ...UNITS[1]!.telemetry, engine_on: true, rpm: 920 },
+    };
+    const activeUnit = resolveObdDisplayState(runningUnit);
+    expect(activeUnit.mode).toBe("LIVE");
+    expect(activeUnit.isLive).toBe(true);
+    expect(activeUnit.values?.rpm).toBeGreaterThan(0);
+  });
+
+  it("displays last-known OBD-II Mode 01 values with log timestamp while updating 24/7 PCB sensors live", async () => {
+    const historyPts = Array.from({ length: 6 }, (_, i) => ({
+      t: `14:${String(20 + i).padStart(2, "0")}:00`,
+      v: 12.48,
+      rpm: 0,
+      temp_c: 0,
+      engine_on: false,
+    }));
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: "OK",
+        units: [
+          {
+            ...UNITS[0]!,
+            unit_id: "MITSUBISHI-STOCK-01",
+            online_status: "ONLINE",
+            connection_badge: "LIVE / ONLINE",
+            last_seen: "2026-11-18 17:18:41",
+            last_obd_snapshot: {
+              recorded_at: "2026-11-18 14:20:00",
+              ts_epoch: 1794986400,
+              rpm: 840,
+              temp_c: 88,
+              speed_kmh: 0,
+              iat_c: 39,
+              map_kpa: 32,
+              load_pct: 22.5,
+              tps_pct: 14.2,
+              ign_deg: 9.5,
+              maf_gs: 3.15,
+              run_time_s: 365,
+              fuel_pct: 68.5,
+              fuel_rate_lh: 0.92,
+              o2_v: 0.64,
+              stft_pct: -1.6,
+              mil_on: false,
+              ecu_v: 13.95,
+              dist_clr_km: 1420,
+              dtc_cnt: 0,
+              dtc: "NONE",
+            },
+            telemetry: {
+              ...UNITS[0]!.telemetry,
+              v_bat: 12.48,
+              adc_raw_mv: 2295,
+              rtc_temp_c: 29.4,
+              shunt_sleep_ua: 68,
+              rssi: -58,
+              engine_on: false,
+              crit_alert: false,
+              rpm: 0,
+              temp_c: 0,
+              fuel_pct: 0,
+              ecu_v: 0,
+              dist_clr_km: 0,
+              run_time_s: 0,
+            },
+          },
+        ],
+        configs: {},
+        history: { "MITSUBISHI-STOCK-01": historyPts },
+        movement: [],
+        audit_logs: [],
+        tickets: [],
+      }),
+    }) as unknown as typeof fetch;
+
+    renderDiagnostics(true);
+    fireEvent.click(screen.getByRole("button", { name: "Switch Live Test" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/DATA TERAKHIR · 18 Nov 2026, 14:20 WIB/i)).toBeInTheDocument();
+    });
+
+    // Ignition status stays STANDBY / KUNCI OFF while live 24/7 PCB sensors update in real time
+    expect(screen.getByText(/STANDBY \/ KUNCI OFF/i)).toBeInTheDocument();
+    expect(screen.getByText("12.48 V")).toBeInTheDocument();
+    expect(screen.getByText("29.4 °C")).toBeInTheDocument();
+    expect(screen.getByText("2295 mV")).toBeInTheDocument();
+
+    // Gauges and Mode 01 cards preserve last-known ECU values from 14:20 WIB
+    expect(screen.getByRole("img", { name: /Putaran \(Bensin\): 840 RPM/i })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Suhu Coolant: 88 °C/i })).toBeInTheDocument();
+    expect(screen.getByText("06m 05d")).toBeInTheDocument();
+
+    // Tab 02 shows last-known Fuel Level + timestamp instead of STANDBY (CAN Off)
+    fireEvent.click(screen.getByRole("tab", { name: /02\. Emisi, BBM & DTC/i }));
+    expect(screen.queryByText(/STANDBY \(CAN Off\)/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Terekam 18 Nov 2026, 14:20 WIB/i)).toBeInTheDocument();
+    expect(screen.getByText("68.5")).toBeInTheDocument();
+
+    // Tab 03 shows last-known ECU Voltage & Dist Clr alongside REAL-TIME badges on PCB cards
+    fireEvent.click(screen.getByRole("tab", { name: /03\. Kelistrikan & Pinout CAN/i }));
+    expect(screen.getByText("1.420")).toBeInTheDocument();
+    expect(screen.getByText("13.95")).toBeInTheDocument();
+    expect(screen.getAllByText("REAL-TIME").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("12.48")).toBeInTheDocument();
   }, 15000);
 });

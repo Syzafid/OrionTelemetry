@@ -156,9 +156,17 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     expect(
       await screen.findByRole("heading", { name: "Diagnostik OBD-II" }, { timeout: 10000 }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Sensor Real-Time Node (Aktif 24/7)")).toBeInTheDocument();
     expect(screen.getByText("Mesin & Pembakaran")).toBeInTheDocument();
     expect(screen.getByText("Beban, Throttle & Bahan Bakar")).toBeInTheDocument();
     expect(screen.getByText("Kelistrikan ECU & Pengapian")).toBeInTheDocument();
+    // Mirage default unit shows last recorded ECU snapshot + timestamp while engine is OFF
+    expect(screen.getByText("Data Terakhir · 15 Des 2026, 08:15 WIB")).toBeInTheDocument();
+    expect(screen.getByText("820")).toBeInTheDocument();
+
+    // Unit without prior ECU history (MITSUBISHI-STOCK-02) shows Mesin mati masking
+    const unitSelect = screen.getByLabelText("Pilih unit diagnostik OBD-II");
+    fireEvent.change(unitSelect, { target: { value: "MITSUBISHI-STOCK-02" } });
     expect(screen.getAllByText("Mesin mati").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "+P0102" }));

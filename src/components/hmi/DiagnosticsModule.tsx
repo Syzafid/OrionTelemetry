@@ -33,11 +33,12 @@ import {
   buildDiagnosticsTrendSeries,
   computeGaugeGeometry,
   formatRunTimeCompact,
+  resolveObdDisplayState,
   resolveWiringRows,
   type DiagnosticsChartPoint,
 } from "@/lib/obd-diagnostics";
 import { formatDurationCompact, getVehicleElectricalProfile } from "@/lib/vehicle-topology";
-import { describeDtcCode } from "@/lib/telemetry-formatters";
+import { describeDtcCode, formatRssiSafe } from "@/lib/telemetry-formatters";
 import { useChartIntroOnly } from "./motion-bits";
 import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
 import { Led, Panel } from "./primitives";
@@ -222,13 +223,25 @@ export function DiagnosticsModule() {
 
   const isLiveApi = dataSource === "LIVE_API";
   const t = selected.telemetry;
-  const hasDtc = t.dtc !== "NONE" || t.dtc_cnt > 0;
-  const dtc = hasDtc ? DTC_LIBRARY[t.dtc] : null;
   const sleeping = !t.engine_on;
+  const obd = resolveObdDisplayState(selected);
+  const obdVals = obd.values;
+  const hasObdData = obd.hasData;
+  const isLastKnownObd = obd.mode === "LAST_KNOWN";
+  const effectiveDtcCode =
+    t.dtc && t.dtc !== "NONE"
+      ? t.dtc
+      : obdVals?.dtc && obdVals.dtc !== "NONE"
+        ? obdVals.dtc
+        : "NONE";
+  const effectiveDtcCnt = t.dtc_cnt > 0 ? t.dtc_cnt : (obdVals?.dtc_cnt ?? 0);
+  const hasDtc = effectiveDtcCode !== "NONE" || effectiveDtcCnt > 0;
+  const dtc = hasDtc ? DTC_LIBRARY[effectiveDtcCode] : null;
   const selectedConfig = configs[selected.unit_id];
   const critV = selectedConfig?.crit_v ?? 11.8;
   const profile = getVehicleElectricalProfile(selected.model);
   const conn = getUnitConnectionState(selected, isLiveApi);
+  const rssiInfo = formatRssiSafe(t.rssi, conn.isOnline);
   const isBatCrit = t.crit_alert || t.v_bat < critV;
   const isBatLow = isBatCrit || t.v_bat < 12.3;
 
@@ -306,37 +319,39 @@ export function DiagnosticsModule() {
     [selected, critV, selectedConfig],
   );
 
-  const milActive = Boolean(t.mil_on) || t.dtc_cnt > 0;
-  const speedKmh = t.speed_kmh ?? 0;
-  const iatC = t.iat_c ?? 0;
-  const mapKpa = t.map_kpa ?? 0;
-  const loadPct = t.load_pct ?? 0;
-  const tpsPct = t.tps_pct ?? 0;
-  const ignDeg = t.ign_deg ?? 0;
-  const mafGs = t.maf_gs ?? 0;
-  const runTimeS = t.run_time_s ?? 0;
-  const fuelPct = t.fuel_pct ?? 0;
-  const fuelRateLh = t.fuel_rate_lh ?? 0;
-  const o2V = t.o2_v ?? 0;
-  const stftPct = t.stft_pct ?? 0;
-  const ecuV = t.ecu_v ?? 0;
-  const distClrKm = t.dist_clr_km ?? 0;
+  const milActive = Boolean(t.mil_on) || t.dtc_cnt > 0 || Boolean(obdVals?.mil_on);
+  const speedKmh = obdVals?.speed_kmh ?? 0;
+  const iatC = obdVals?.iat_c ?? 0;
+  const mapKpa = obdVals?.map_kpa ?? 0;
+  const loadPct = obdVals?.load_pct ?? 0;
+  const tpsPct = obdVals?.tps_pct ?? 0;
+  const ignDeg = obdVals?.ign_deg ?? 0;
+  const mafGs = obdVals?.maf_gs ?? 0;
+  const runTimeS = obdVals?.run_time_s ?? 0;
+  const fuelPct = obdVals?.fuel_pct ?? 0;
+  const fuelRateLh = obdVals?.fuel_rate_lh ?? 0;
+  const o2V = obdVals?.o2_v ?? 0;
+  const stftPct = obdVals?.stft_pct ?? 0;
+  const ecuV = obdVals?.ecu_v ?? 0;
+  const distClrKm = obdVals?.dist_clr_km ?? 0;
   const ecuVoltageDelta = t.engine_on && ecuV > 0 ? Math.abs(t.v_bat - ecuV) : null;
   const estimatedFuelLiters = ((fuelPct / 100) * profile.fuelTankLiters).toFixed(1);
   const resolvedSsid = (t.sync_ssid || selected.sync_ssid || "").trim();
 
-  // Mixture diagnosis derived strictly from live O2 & STFT values
+  // Mixture diagnosis derived strictly from active or last-known O2 & STFT values
   let mixtureStatus = "----";
   let mixtureSub = "Menunggu Closed-Loop";
   let mixtureTone: "emerald" | "amber" | "muted" = "muted";
-  if (!sleeping) {
+  if (hasObdData) {
     if (Math.abs(stftPct) > 10) {
       mixtureStatus = stftPct > 0 ? "TERLALU KURUS (LEAN)" : "TERLALU KAYA (RICH)";
       mixtureSub = `Koreksi melebihi ±10% (${stftPct > 0 ? "+" : ""}${stftPct.toFixed(1)}%)`;
       mixtureTone = "amber";
     } else if (o2V >= 0.1 && o2V <= 0.9) {
       mixtureStatus = "STOIKIOMETRIK OPTIMAL";
-      mixtureSub = "Pembakaran closed-loop seimbang (AFR ~14.7:1)";
+      mixtureSub = isLastKnownObd
+        ? `Closed-loop seimbang · ${obd.recordedTimeShort}`
+        : "Pembakaran closed-loop seimbang (AFR ~14.7:1)";
       mixtureTone = "emerald";
     } else {
       mixtureStatus = "OPEN-LOOP PEMANASAN";
@@ -349,62 +364,62 @@ export function DiagnosticsModule() {
     {
       label: "Kecepatan Kendaraan",
       pid: "010D",
-      val: sleeping ? "----" : `${speedKmh}`,
-      unit: sleeping ? "" : "km/h",
-      barPct: sleeping ? 0 : Math.min(100, (speedKmh / 160) * 100),
+      val: !hasObdData ? "----" : `${speedKmh}`,
+      unit: !hasObdData ? "" : "km/h",
+      barPct: !hasObdData ? 0 : Math.min(100, (speedKmh / 160) * 100),
       barTone: "bg-foreground/60",
       refHint: "Parkir Stock Yard: 0 km/h",
     },
     {
       label: "Suhu Udara Masuk (IAT)",
       pid: "010F",
-      val: sleeping ? "----" : `${iatC}`,
-      unit: sleeping ? "" : "°C",
+      val: !hasObdData ? "----" : `${iatC}`,
+      unit: !hasObdData ? "" : "°C",
       refHint: "Normal ruang tropis: 28 - 55 °C",
     },
     {
       label: "Tekanan Manifold (MAP)",
       pid: "010B",
-      val: sleeping ? "----" : `${mapKpa}`,
-      unit: sleeping ? "" : "kPa",
+      val: !hasObdData ? "----" : `${mapKpa}`,
+      unit: !hasObdData ? "" : "kPa",
       refHint: "Normal idle vakum: 25 - 45 kPa",
     },
     {
       label: "Beban Mesin",
       pid: "0104",
-      val: sleeping ? "----" : loadPct.toFixed(1),
-      unit: sleeping ? "" : "%",
-      barPct: sleeping ? 0 : Math.min(100, Math.max(0, loadPct)),
+      val: !hasObdData ? "----" : loadPct.toFixed(1),
+      unit: !hasObdData ? "" : "%",
+      barPct: !hasObdData ? 0 : Math.min(100, Math.max(0, loadPct)),
       barTone: loadPct > 80 ? "bg-amber" : "bg-emerald",
       refHint: "Batas beban stasioner: < 80%",
     },
     {
       label: "Posisi Throttle (TPS)",
       pid: "0111",
-      val: sleeping ? "----" : tpsPct.toFixed(1),
-      unit: sleeping ? "" : "%",
-      barPct: sleeping ? 0 : Math.min(100, Math.max(0, tpsPct)),
+      val: !hasObdData ? "----" : tpsPct.toFixed(1),
+      unit: !hasObdData ? "" : "%",
+      barPct: !hasObdData ? 0 : Math.min(100, Math.max(0, tpsPct)),
       barTone: "bg-foreground/60",
       refHint: "Posisi idle tertutup: 10 - 20%",
     },
     {
       label: "Sudut Pengapian",
       pid: "010E",
-      val: sleeping ? "----" : `${ignDeg >= 0 ? "+" : ""}${ignDeg.toFixed(1)}`,
-      unit: sleeping ? "" : "°",
+      val: !hasObdData ? "----" : `${ignDeg >= 0 ? "+" : ""}${ignDeg.toFixed(1)}`,
+      unit: !hasObdData ? "" : "°",
       refHint: "Timing idle: +5° s/d +18° BTDC",
     },
     {
       label: "Aliran Udara (MAF)",
       pid: "0110",
-      val: sleeping ? "----" : mafGs.toFixed(2),
-      unit: sleeping ? "" : "g/s",
+      val: !hasObdData ? "----" : mafGs.toFixed(2),
+      unit: !hasObdData ? "" : "g/s",
       refHint: "Idle stasioner: 2.0 - 6.0 g/s",
     },
     {
       label: "Durasi Mesin Menyala",
       pid: "011F",
-      val: sleeping ? "----" : formatRunTimeCompact(runTimeS),
+      val: !hasObdData ? "----" : formatRunTimeCompact(runTimeS),
       unit: "",
       refHint: "Target SOP pemanasan: 10m 00d",
     },
@@ -669,7 +684,7 @@ export function DiagnosticsModule() {
             const isActive = activeSubTab === tab.id;
             const label =
               tab.id === "EMISSIONS" && hasDtc
-                ? `${tab.shortTitle} [${t.dtc}]`
+                ? `${tab.shortTitle} [${effectiveDtcCode}]`
                 : tab.id === "ELECTRICAL"
                   ? `${tab.shortTitle} (${t.v_bat.toFixed(2)}V)`
                   : tab.shortTitle;
@@ -753,30 +768,100 @@ export function DiagnosticsModule() {
           aria-labelledby="diag-tab-POWERTRAIN"
           className="flex flex-col gap-3 flex-1 min-h-0 lg:overflow-y-auto card-scroll pr-0.5"
         >
+          {/* Independent 24/7 PCB Real-Time Strip */}
+          <div className="rounded-[4px] border border-hairline bg-card/80 px-3 py-2.5 shrink-0">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="label-hmi text-xs font-semibold text-foreground">
+                Sensor PCB Real-Time (Aktif 24/7 Meski Mesin OFF)
+              </span>
+              <span className="num inline-flex items-center gap-1.5 text-xs font-semibold text-emerald">
+                <Led tone={conn.isOnline ? "emerald" : "dim"} />
+                {conn.isOnline ? "REAL-TIME" : conn.badgeText} · {selected.last_seen ?? "Siaga"}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 num text-xs">
+              <div className="rounded-[4px] border border-hairline/70 bg-background/50 px-2.5 py-1.5">
+                <div className="text-xs text-muted-foreground">V_BAT Aki</div>
+                <div
+                  className={cn(
+                    "font-semibold",
+                    isBatCrit ? "text-crimson" : isBatLow ? "text-amber" : "text-foreground",
+                  )}
+                >
+                  {t.v_bat.toFixed(2)} V
+                </div>
+              </div>
+              <div className="rounded-[4px] border border-hairline/70 bg-background/50 px-2.5 py-1.5">
+                <div className="text-xs text-muted-foreground">ADC Pin 34</div>
+                <div className="font-semibold text-foreground">{t.adc_raw_mv} mV</div>
+              </div>
+              <div className="rounded-[4px] border border-hairline/70 bg-background/50 px-2.5 py-1.5">
+                <div className="text-xs text-muted-foreground">Suhu RTC</div>
+                <div className="font-semibold text-foreground">{t.rtc_temp_c.toFixed(1)} °C</div>
+              </div>
+              <div className="rounded-[4px] border border-hairline/70 bg-background/50 px-2.5 py-1.5">
+                <div className="text-xs text-muted-foreground">Shunt R5</div>
+                <div className="font-semibold text-foreground">{t.shunt_sleep_ua} µA</div>
+              </div>
+              <div className="rounded-[4px] border border-hairline/70 bg-background/50 px-2.5 py-1.5 col-span-2 sm:col-span-1">
+                <div className="text-xs text-muted-foreground">RSSI Wi-Fi</div>
+                <div className="font-semibold text-foreground">{rssiInfo.value}</div>
+              </div>
+            </div>
+          </div>
+
           {/* Row 1: Dual Analog Gauges + Dual Axis Real-History Trend Chart */}
           <div
             data-guide-target="m04-gauges"
             className="diagnostics-instruments grid shrink-0 gap-3 [&>*]:min-w-0 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.35fr)]"
           >
-            <Panel title="Putaran Mesin (RPM)" code="010C">
+            <Panel
+              title="Putaran Mesin (RPM)"
+              code="010C"
+              right={
+                isLastKnownObd ? (
+                  <span className="num text-xs text-muted-foreground">
+                    TERAKHIR · {obd.recordedTimeShort}
+                  </span>
+                ) : undefined
+              }
+            >
               <Gauge
-                value={!t.engine_on || t.rpm <= 0 ? -1 : t.rpm}
+                value={!hasObdData || !obdVals ? -1 : obdVals.rpm}
                 max={profile.rpmMax}
                 redline={profile.rpmRedline}
                 label={`Putaran (${profile.fuelType})`}
-                pid="Mode 01, PID 010C"
+                pid={
+                  isLastKnownObd
+                    ? `Mesin OFF · Terekam ${obd.recordedAtLabel}`
+                    : "Mode 01, PID 010C"
+                }
                 unit="RPM"
                 color="var(--emerald)"
               />
             </Panel>
 
-            <Panel title="Suhu Cairan Pendingin" code="0105">
+            <Panel
+              title="Suhu Cairan Pendingin"
+              code="0105"
+              right={
+                isLastKnownObd ? (
+                  <span className="num text-xs text-muted-foreground">
+                    TERAKHIR · {obd.recordedTimeShort}
+                  </span>
+                ) : undefined
+              }
+            >
               <Gauge
-                value={!t.engine_on || t.temp_c <= 0 ? -1 : t.temp_c}
+                value={!hasObdData || !obdVals || obdVals.temp_c <= 0 ? -1 : obdVals.temp_c}
                 max={120}
                 redline={105}
                 label="Suhu Coolant"
-                pid="Mode 01, PID 0105"
+                pid={
+                  isLastKnownObd
+                    ? `Mesin OFF · Terekam ${obd.recordedAtLabel}`
+                    : "Mode 01, PID 0105"
+                }
                 unit="°C"
                 color="var(--amber)"
               />
@@ -896,10 +981,18 @@ export function DiagnosticsModule() {
               <span
                 className={cn(
                   "num text-xs font-semibold",
-                  sleeping ? "text-muted-foreground" : "text-emerald",
+                  isLastKnownObd
+                    ? "text-foreground"
+                    : sleeping
+                      ? "text-muted-foreground"
+                      : "text-emerald",
                 )}
               >
-                {sleeping ? "KUNCI OFF (BUS CAN STANDBY)" : "ALIRAN CAN AKTIF"}
+                {isLastKnownObd
+                  ? `DATA TERAKHIR · ${obd.recordedAtLabel}`
+                  : sleeping
+                    ? "KUNCI OFF (BUS CAN STANDBY)"
+                    : "ALIRAN CAN AKTIF"}
               </span>
             }
             className="shrink-0"
@@ -922,7 +1015,7 @@ export function DiagnosticsModule() {
                     <div
                       className={cn(
                         "num text-2xl sm:text-3xl font-semibold leading-none tracking-tight",
-                        sleeping ? "text-muted-foreground" : "text-foreground",
+                        !hasObdData ? "text-muted-foreground" : "text-foreground",
                       )}
                     >
                       {m.val}
@@ -940,7 +1033,11 @@ export function DiagnosticsModule() {
                         />
                       </div>
                     )}
-                    <div className="mt-2 num text-xs text-muted-foreground">{m.refHint}</div>
+                    <div className="mt-2 num text-xs text-muted-foreground">
+                      {isLastKnownObd
+                        ? `Terakhir · ${obd.recordedTimeShort} · ${m.refHint}`
+                        : m.refHint}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -998,10 +1095,13 @@ export function DiagnosticsModule() {
                           hasDtc ? "text-crimson" : "text-emerald",
                         )}
                       >
-                        {t.dtc_cnt} DTC Terdeteksi ({hasDtc ? t.dtc : "Sistem Nominal"})
+                        {effectiveDtcCnt} DTC Terdeteksi (
+                        {hasDtc ? effectiveDtcCode : "Sistem Nominal"})
                       </div>
                       <div className="num text-xs text-muted-foreground mt-0.5">
-                        Protokol ISO 15031-6 Mode 03 Polling Pasif
+                        {isLastKnownObd
+                          ? `Pembacaan Mode 03 terakhir (${obd.recordedAtLabel})`
+                          : "Protokol ISO 15031-6 Mode 03 Polling Pasif"}
                       </div>
                     </div>
                   </div>
@@ -1035,13 +1135,14 @@ export function DiagnosticsModule() {
                       </ol>
                     </div>
                     <div className="num text-xs text-muted-foreground pt-0.5">
-                      Frame Respons Mode 03: <strong className="text-foreground">{t.dtc}</strong>{" "}
-                      (CAN Arbitration ID: 0x7E8)
+                      Frame Respons Mode 03:{" "}
+                      <strong className="text-foreground">{effectiveDtcCode}</strong> (CAN
+                      Arbitration ID: 0x7E8)
                     </div>
                   </div>
                 ) : hasDtc ? (
                   (() => {
-                    const dtcMeta = describeDtcCode(t.dtc);
+                    const dtcMeta = describeDtcCode(effectiveDtcCode);
                     return (
                       <div className="mt-4 space-y-2 border-t border-hairline/70 pt-3">
                         <div className="font-display text-sm font-semibold text-foreground">
@@ -1106,12 +1207,18 @@ export function DiagnosticsModule() {
             title="Sistem Bahan Bakar & Kontrol Emisi (Mode 01 Read-Only)"
             code="BBM"
             right={
-              <Fuel
-                size={14}
-                strokeWidth={1.5}
-                className="text-muted-foreground"
-                aria-hidden="true"
-              />
+              isLastKnownObd ? (
+                <span className="num text-xs font-semibold text-foreground">
+                  TERAKHIR · {obd.recordedTimeShort}
+                </span>
+              ) : (
+                <Fuel
+                  size={14}
+                  strokeWidth={1.5}
+                  className="text-muted-foreground"
+                  aria-hidden="true"
+                />
+              )
             }
           >
             <div className="space-y-4">
@@ -1124,20 +1231,20 @@ export function DiagnosticsModule() {
                     </div>
                     <div className="num text-xs text-muted-foreground mt-0.5">
                       Mode 01, PID 012F · Kapasitas OEM {profile.fuelTankLiters}L (
-                      {profile.fuelType})
+                      {profile.fuelType}){isLastKnownObd ? ` · Terekam ${obd.recordedAtLabel}` : ""}
                     </div>
                   </div>
                   <div
                     className={cn(
                       "num text-2xl sm:text-3xl font-semibold tracking-tight",
-                      sleeping
+                      !hasObdData
                         ? "text-muted-foreground"
                         : fuelPct > 0 && fuelPct < 20
                           ? "text-amber"
                           : "text-foreground",
                     )}
                   >
-                    {sleeping ? (
+                    {!hasObdData ? (
                       <span className="text-xl ">STANDBY (CAN Off)</span>
                     ) : (
                       <>
@@ -1151,17 +1258,19 @@ export function DiagnosticsModule() {
                   <div
                     className={cn(
                       "h-full transition-[width] duration-300",
-                      sleeping
+                      !hasObdData
                         ? "bg-muted-foreground/30"
                         : fuelPct < 20
                           ? "bg-amber"
                           : "bg-emerald",
                     )}
-                    style={{ width: sleeping ? "0%" : `${Math.min(100, Math.max(0, fuelPct))}%` }}
+                    style={{
+                      width: !hasObdData ? "0%" : `${Math.min(100, Math.max(0, fuelPct))}%`,
+                    }}
                   />
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 num text-xs text-muted-foreground">
-                  {sleeping ? (
+                  {!hasObdData ? (
                     <span>
                       Pembacaan level BBM tersedia otomatis saat kontak ON (bus CAN aktif)
                     </span>
@@ -1169,6 +1278,7 @@ export function DiagnosticsModule() {
                     <span>
                       Estimasi Volume:{" "}
                       <strong className="text-foreground">{estimatedFuelLiters} Liter</strong>
+                      {isLastKnownObd ? ` (Terakhir ${obd.recordedTimeShort})` : ""}
                     </span>
                   )}
                   <span>
@@ -1197,16 +1307,18 @@ export function DiagnosticsModule() {
                     <div
                       className={cn(
                         "num text-2xl sm:text-3xl font-semibold",
-                        sleeping ? "text-muted-foreground" : "text-foreground",
+                        !hasObdData ? "text-muted-foreground" : "text-foreground",
                       )}
                     >
-                      {sleeping ? "----" : fuelRateLh.toFixed(2)}
-                      {!sleeping && (
+                      {!hasObdData ? "----" : fuelRateLh.toFixed(2)}
+                      {hasObdData && (
                         <span className="ml-1 text-sm font-normal text-muted-foreground">L/h</span>
                       )}
                     </div>
                     <div className="mt-1.5 num text-xs text-muted-foreground">
-                      Normal idle stasioner: 0.7 - 1.5 L/h
+                      {isLastKnownObd
+                        ? `Terakhir · ${obd.recordedTimeShort} · Normal 0.7 - 1.5 L/h`
+                        : "Normal idle stasioner: 0.7 - 1.5 L/h"}
                     </div>
                   </div>
                 </div>
@@ -1229,16 +1341,18 @@ export function DiagnosticsModule() {
                     <div
                       className={cn(
                         "num text-2xl sm:text-3xl font-semibold",
-                        sleeping ? "text-muted-foreground" : "text-foreground",
+                        !hasObdData ? "text-muted-foreground" : "text-foreground",
                       )}
                     >
-                      {sleeping ? "----" : o2V.toFixed(2)}
-                      {!sleeping && (
+                      {!hasObdData ? "----" : o2V.toFixed(2)}
+                      {hasObdData && (
                         <span className="ml-1 text-sm font-normal text-muted-foreground">V</span>
                       )}
                     </div>
                     <div className="mt-1.5 num text-xs text-muted-foreground">
-                      Rentang switching normal: 0.10 - 0.90 V
+                      {isLastKnownObd
+                        ? `Terakhir · ${obd.recordedTimeShort} · Normal 0.10 - 0.90 V`
+                        : "Rentang switching normal: 0.10 - 0.90 V"}
                     </div>
                   </div>
                 </div>
@@ -1261,20 +1375,22 @@ export function DiagnosticsModule() {
                     <div
                       className={cn(
                         "num text-2xl sm:text-3xl font-semibold",
-                        sleeping
+                        !hasObdData
                           ? "text-muted-foreground"
                           : Math.abs(stftPct) > 10
                             ? "text-amber"
                             : "text-foreground",
                       )}
                     >
-                      {sleeping ? "----" : `${stftPct > 0 ? "+" : ""}${stftPct.toFixed(1)}`}
-                      {!sleeping && (
+                      {!hasObdData ? "----" : `${stftPct > 0 ? "+" : ""}${stftPct.toFixed(1)}`}
+                      {hasObdData && (
                         <span className="ml-1 text-sm font-normal text-muted-foreground">%</span>
                       )}
                     </div>
                     <div className="mt-1.5 num text-xs text-muted-foreground">
-                      Toleransi normal: -10.0% s/d +10.0%
+                      {isLastKnownObd
+                        ? `Terakhir · ${obd.recordedTimeShort} · Toleransi ±10.0%`
+                        : "Toleransi normal: -10.0% s/d +10.0%"}
                     </div>
                   </div>
                 </div>
@@ -1336,18 +1452,20 @@ export function DiagnosticsModule() {
                   </span>
                 </div>
                 <div className="num text-xs text-muted-foreground mt-0.5">
-                  Pasokan Internal Chip ECU
+                  {isLastKnownObd
+                    ? `Data Terakhir · ${obd.recordedTimeShort}`
+                    : "Pasokan Internal Chip ECU"}
                 </div>
               </div>
               <div className="mt-3">
                 <div
                   className={cn(
                     "num text-2xl sm:text-3xl font-semibold",
-                    sleeping || ecuV <= 0 ? "text-muted-foreground" : "text-foreground",
+                    !hasObdData || ecuV <= 0 ? "text-muted-foreground" : "text-foreground",
                   )}
                 >
-                  {sleeping || ecuV <= 0 ? "----" : ecuV.toFixed(2)}
-                  {!sleeping && ecuV > 0 && (
+                  {!hasObdData || ecuV <= 0 ? "----" : ecuV.toFixed(2)}
+                  {hasObdData && ecuV > 0 && (
                     <span className="ml-1 text-sm font-normal text-muted-foreground">V</span>
                   )}
                 </div>
@@ -1365,21 +1483,25 @@ export function DiagnosticsModule() {
                   </span>
                 </div>
                 <div className="num text-xs text-muted-foreground mt-0.5">
-                  {sleeping ? "Bus CAN Nonaktif Saat Standby" : "Jarak Setelah Memori DTC Bersih"}
+                  {!hasObdData
+                    ? "Bus CAN Nonaktif Saat Standby"
+                    : isLastKnownObd
+                      ? `Data Terakhir · ${obd.recordedTimeShort}`
+                      : "Jarak Setelah Memori DTC Bersih"}
                 </div>
               </div>
               <div className="mt-3">
                 <div
                   className={cn(
                     "num text-2xl sm:text-3xl font-semibold",
-                    sleeping ? "text-muted-foreground" : "text-foreground",
+                    !hasObdData ? "text-muted-foreground" : "text-foreground",
                   )}
                 >
-                  {sleeping ? "----" : distClrKm.toLocaleString("id-ID")}
-                  {!sleeping && (
+                  {!hasObdData ? "----" : distClrKm.toLocaleString("id-ID")}
+                  {hasObdData && (
                     <span className="ml-1 text-sm font-normal text-muted-foreground">km</span>
                   )}
-                  {sleeping && (
+                  {!hasObdData && (
                     <span className="ml-2 text-xs font-normal text-muted-foreground">CAN Off</span>
                   )}
                 </div>
@@ -1392,14 +1514,14 @@ export function DiagnosticsModule() {
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Tegangan Pin 16 Baterai
                   </span>
-                  <span className="num text-xs text-muted-foreground">
-                    {ecuVoltageDelta !== null
-                      ? `Drop ${ecuVoltageDelta.toFixed(2)}V`
-                      : `${t.adc_raw_mv}mV · Batas ${critV.toFixed(2)}V`}
+                  <span className="num rounded-[4px] border border-emerald/40 bg-emerald/10 px-1.5 py-0.5 text-xs font-semibold text-emerald">
+                    REAL-TIME
                   </span>
                 </div>
                 <div className="num text-xs text-muted-foreground mt-0.5">
-                  Terminal J1962 Aki 12V
+                  {ecuVoltageDelta !== null
+                    ? `Drop ${ecuVoltageDelta.toFixed(2)}V`
+                    : `${t.adc_raw_mv}mV · Batas ${critV.toFixed(2)}V`}
                 </div>
               </div>
               <div className="mt-3 flex items-baseline justify-between">
@@ -1422,12 +1544,13 @@ export function DiagnosticsModule() {
                   <span className="label-hmi text-xs text-foreground font-semibold">
                     Kompensasi Suhu 25°C
                   </span>
-                  <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
-                    RTC DS3231
+                  <span className="num rounded-[4px] border border-emerald/40 bg-emerald/10 px-1.5 py-0.5 text-xs font-semibold text-emerald">
+                    REAL-TIME
                   </span>
                 </div>
                 <div className="num text-xs text-muted-foreground mt-0.5">
-                  Faktor {thermalPred.thermalFactor.toFixed(2)}x @ {t.rtc_temp_c.toFixed(1)}°C
+                  Faktor {thermalPred.thermalFactor.toFixed(2)}x @ {t.rtc_temp_c.toFixed(1)}°C (RTC
+                  DS3231)
                 </div>
               </div>
               <div className="mt-3">

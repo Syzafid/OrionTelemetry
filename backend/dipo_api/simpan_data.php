@@ -721,6 +721,12 @@ try {
             $vBat = (float)$newestBatchRec['v_bat'];
             $rpm = (int)$newestBatchRec['rpm'];
             $engineOn = ($newestBatchRec['engine_on'] === 1) || ($rpm > 0);
+            $hasObdResponse = $engineOn
+                || ($rpm > 0)
+                || ((int)$newestBatchRec['temp_c'] > 0)
+                || ((float)$newestBatchRec['fuel_pct'] > 0.0)
+                || ((int)$newestBatchRec['map_kpa'] > 0)
+                || ((float)$newestBatchRec['ecu_v'] > 0.0);
             $altCharging = ($vBat >= 13.50);
             $isWarmupActive = $engineOn || $altCharging;
             $critAlert = $newestBatchRec['crit_alert'] === 1;
@@ -754,6 +760,25 @@ try {
             $rawBuf = (int)$newestBatchRec['buffer_used'];
             $bufferUsed = max(0, min(5000, $rawBuf));
 
+            // Saat mesin mati/standby tanpa respons ECU, pertahankan pembacaan OBD-II Mode 01 terakhir di `vehicles`
+            // sementara sensor real-time PCB (v_bat, adc_raw_mv, rtc_temp_c, rssi, can_ok, dll) selalu diperbarui.
+            $obdSetSql = $hasObdResponse ? "
+                    `speed_kmh`      = :speed_kmh,
+                    `iat_c`          = :iat_c,
+                    `map_kpa`        = :map_kpa,
+                    `load_pct`       = :load_pct,
+                    `tps_pct`        = :tps_pct,
+                    `ign_deg`        = :ign_deg,
+                    `maf_gs`         = :maf_gs,
+                    `run_time_s`     = :run_time_s,
+                    `fuel_pct`       = :fuel_pct,
+                    `fuel_rate_lh`   = :fuel_rate_lh,
+                    `o2_v`           = :o2_v,
+                    `stft_pct`       = :stft_pct,
+                    `mil_on`         = :mil_on,
+                    `ecu_v`          = :ecu_v,
+                    `dist_clr_km`    = :dist_clr_km," : "";
+
             $sqlUpdateVehicle = "
                 UPDATE `vehicles`
                 SET
@@ -775,26 +800,11 @@ try {
                     `last_boot`      = :last_boot,
                     `last_seq`       = :last_seq,
                     `last_ts_epoch`  = :last_ts_epoch,
-                    `speed_kmh`      = :speed_kmh,
-                    `iat_c`          = :iat_c,
-                    `map_kpa`        = :map_kpa,
-                    `load_pct`       = :load_pct,
-                    `tps_pct`        = :tps_pct,
-                    `ign_deg`        = :ign_deg,
-                    `maf_gs`         = :maf_gs,
-                    `run_time_s`     = :run_time_s,
-                    `fuel_pct`       = :fuel_pct,
-                    `fuel_rate_lh`   = :fuel_rate_lh,
-                    `o2_v`           = :o2_v,
-                    `stft_pct`       = :stft_pct,
-                    `mil_on`         = :mil_on,
-                    `ecu_v`          = :ecu_v,
-                    `dist_clr_km`    = :dist_clr_km,
+                    {$obdSetSql}
                     `last_seen`      = NOW()
                 WHERE `unit_id` = :uid
             ";
-            $stmtUpdateVeh = $pdo->prepare($sqlUpdateVehicle);
-            $stmtUpdateVeh->execute([
+            $vehUpdateParams = [
                 ':state'          => $newState,
                 ':status_label'   => $newStatusLabel,
                 ':in_yard'        => $targetInYard,
@@ -812,23 +822,27 @@ try {
                 ':last_boot'      => $newestBatchRec['boot'],
                 ':last_seq'       => $newestBatchRec['seq'],
                 ':last_ts_epoch'  => $newestBatchRec['ts_epoch'],
-                ':speed_kmh'      => $newestBatchRec['speed_kmh'],
-                ':iat_c'          => $newestBatchRec['iat_c'],
-                ':map_kpa'        => $newestBatchRec['map_kpa'],
-                ':load_pct'       => $newestBatchRec['load_pct'],
-                ':tps_pct'        => $newestBatchRec['tps_pct'],
-                ':ign_deg'        => $newestBatchRec['ign_deg'],
-                ':maf_gs'         => $newestBatchRec['maf_gs'],
-                ':run_time_s'     => $newestBatchRec['run_time_s'],
-                ':fuel_pct'       => $newestBatchRec['fuel_pct'],
-                ':fuel_rate_lh'   => $newestBatchRec['fuel_rate_lh'],
-                ':o2_v'           => $newestBatchRec['o2_v'],
-                ':stft_pct'       => $newestBatchRec['stft_pct'],
-                ':mil_on'         => $newestBatchRec['mil_on'],
-                ':ecu_v'          => $newestBatchRec['ecu_v'],
-                ':dist_clr_km'    => $newestBatchRec['dist_clr_km'],
                 ':uid'            => $primaryUnitId,
-            ]);
+            ];
+            if ($hasObdResponse) {
+                $vehUpdateParams[':speed_kmh']    = $newestBatchRec['speed_kmh'];
+                $vehUpdateParams[':iat_c']        = $newestBatchRec['iat_c'];
+                $vehUpdateParams[':map_kpa']      = $newestBatchRec['map_kpa'];
+                $vehUpdateParams[':load_pct']     = $newestBatchRec['load_pct'];
+                $vehUpdateParams[':tps_pct']      = $newestBatchRec['tps_pct'];
+                $vehUpdateParams[':ign_deg']      = $newestBatchRec['ign_deg'];
+                $vehUpdateParams[':maf_gs']       = $newestBatchRec['maf_gs'];
+                $vehUpdateParams[':run_time_s']   = $newestBatchRec['run_time_s'];
+                $vehUpdateParams[':fuel_pct']     = $newestBatchRec['fuel_pct'];
+                $vehUpdateParams[':fuel_rate_lh'] = $newestBatchRec['fuel_rate_lh'];
+                $vehUpdateParams[':o2_v']         = $newestBatchRec['o2_v'];
+                $vehUpdateParams[':stft_pct']     = $newestBatchRec['stft_pct'];
+                $vehUpdateParams[':mil_on']       = $newestBatchRec['mil_on'];
+                $vehUpdateParams[':ecu_v']        = $newestBatchRec['ecu_v'];
+                $vehUpdateParams[':dist_clr_km']  = $newestBatchRec['dist_clr_km'];
+            }
+            $stmtUpdateVeh = $pdo->prepare($sqlUpdateVehicle);
+            $stmtUpdateVeh->execute($vehUpdateParams);
 
             $statusUpdated = true;
 
