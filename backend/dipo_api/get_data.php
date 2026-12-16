@@ -561,12 +561,7 @@ try {
                     ];
                     unset($pendingExitByUnit[$uid]);
                 } else {
-                    $pairedMoves[$id] = [
-                        'durasi_di_luar_sec' => 0,
-                        'masih_di_luar'      => false,
-                        'clock_adjusted'     => false,
-                        'paired_return_time' => (string)$m['departed'],
-                    ];
+                    $glitchMoveIds[$id] = true;
                 }
             }
         }
