@@ -724,7 +724,6 @@ try {
             $hasObdResponse = $engineOn
                 || ($rpm > 0)
                 || ((int)$newestBatchRec['temp_c'] > 0)
-                || ((float)$newestBatchRec['fuel_pct'] > 0.0)
                 || ((int)$newestBatchRec['map_kpa'] > 0)
                 || ((float)$newestBatchRec['ecu_v'] > 0.0);
             $altCharging = ($vBat >= 13.50);

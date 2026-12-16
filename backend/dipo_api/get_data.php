@@ -23,7 +23,6 @@ function isValidObdLogRow(array $r): bool {
     return !empty($r['engine_on'])
         || ((int)($r['rpm'] ?? 0) > 0)
         || ((int)($r['temp_c'] ?? 0) > 0)
-        || ((float)($r['fuel_pct'] ?? 0.0) > 0.0)
         || ((int)($r['map_kpa'] ?? 0) > 0)
         || ((float)($r['ecu_v'] ?? 0.0) > 0.0);
 }
@@ -191,7 +190,7 @@ try {
                `dtc_cnt`, `dtc`, `ts_epoch`, `created_at`
         FROM `telemetry_logs`
         WHERE `unit_id` = :uid
-          AND (`engine_on` = 1 OR `rpm` > 0 OR `temp_c` > 0 OR `fuel_pct` > 0 OR `map_kpa` > 0 OR `ecu_v` > 0)
+          AND (`engine_on` = 1 OR `rpm` > 0 OR `temp_c` > 0 OR `map_kpa` > 0 OR `ecu_v` > 0)
         ORDER BY `created_at` DESC, `id` DESC
         LIMIT 1
     ");

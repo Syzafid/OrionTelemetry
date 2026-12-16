@@ -7,6 +7,7 @@ import { DiagnosticsModule } from "@/components/hmi/DiagnosticsModule";
 import {
   computeGaugeGeometry,
   formatObdTimestampId,
+  hasGenuineObdSnapshot,
   resolveObdDisplayState,
   resolveWiringRows,
   type ObdReadMode,
@@ -341,6 +342,52 @@ describe("Menu 04 DiagnosticsModule (OBD-II Honesty, Accessibility & Pure Helper
     expect(activeUnit.mode).toBe("LIVE");
     expect(activeUnit.isLive).toBe(true);
     expect(activeUnit.values?.rpm).toBeGreaterThan(0);
+  });
+
+  it("ignores legacy fuel-only last_obd_snapshot rows without real ECU signals", () => {
+    const legacyFuelOnlyUnit = {
+      ...UNITS[1]!,
+      telemetry: {
+        ...UNITS[1]!.telemetry,
+        engine_on: false,
+        rpm: 0,
+        temp_c: 0,
+        map_kpa: 0,
+        ecu_v: 0,
+        fuel_pct: 0,
+        dist_clr_km: 0,
+      },
+      last_obd_snapshot: {
+        recorded_at: "2026-12-14 10:54:39",
+        ts_epoch: 1778046410,
+        rpm: 0,
+        temp_c: 0,
+        speed_kmh: 0,
+        iat_c: 0,
+        map_kpa: 0,
+        load_pct: 0,
+        tps_pct: 0,
+        ign_deg: 0,
+        maf_gs: 0,
+        run_time_s: 0,
+        fuel_pct: 74.5,
+        fuel_rate_lh: 0,
+        o2_v: 0,
+        stft_pct: 0,
+        mil_on: false,
+        ecu_v: 0,
+        dist_clr_km: 1420,
+        dtc_cnt: 0,
+        dtc: "NONE",
+      },
+    };
+
+    expect(hasGenuineObdSnapshot(legacyFuelOnlyUnit.last_obd_snapshot)).toBe(false);
+    const resolved = resolveObdDisplayState(legacyFuelOnlyUnit);
+    expect(resolved.mode).toBe("NO_HISTORY");
+    expect(resolved.hasData).toBe(false);
+    expect(resolved.values).toBeNull();
+    expect(resolved.recordedAtLabel).toBe("Belum ada riwayat ECU");
   });
 
   it("displays last-known OBD-II Mode 01 values with log timestamp while updating 24/7 PCB sensors live", async () => {

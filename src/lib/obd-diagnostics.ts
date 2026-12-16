@@ -61,6 +61,17 @@ export function formatObdTimestampId(raw: string | null | undefined): {
 }
 
 /**
+ * Verifies a `last_obd_snapshot` contains genuine active ECU communication signals
+ * (`rpm`, `temp_c`, `map_kpa`, or `ecu_v`), preventing legacy fuel-only placeholders
+ * from masquerading as real OBD-II readings.
+ */
+export function hasGenuineObdSnapshot(
+  snap: ObdLastSnapshot | null | undefined,
+): snap is ObdLastSnapshot {
+  return Boolean(snap && (snap.rpm > 0 || snap.temp_c > 0 || snap.map_kpa > 0 || snap.ecu_v > 0));
+}
+
+/**
  * Resolves Mode 01 OBD-II presentation honestly without masking last-known ECU history:
  * - `LIVE`: ignition ON / ECU active now -> displays real-time telemetry.
  * - `LAST_KNOWN`: ignition OFF + valid server/local `last_obd_snapshot` -> displays last recorded Mode 01 values + log timestamp.
@@ -102,7 +113,7 @@ export function resolveObdDisplayState(unit: VehicleUnit): ResolvedObdState {
   }
 
   const snap = unit.last_obd_snapshot;
-  if (snap) {
+  if (hasGenuineObdSnapshot(snap)) {
     const formatted = formatObdTimestampId(snap.recorded_at);
     return {
       mode: "LAST_KNOWN",
