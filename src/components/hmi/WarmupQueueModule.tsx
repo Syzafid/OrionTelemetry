@@ -541,8 +541,8 @@ export function WarmupQueueModule() {
                       />
                       <span>
                         <strong>SOP 10 Menit Terpenuhi!</strong> Alternator telah mengisi baterai
-                        optimal selama {formatWarmupMmSs(elapsedSec)} pada tegangan {fmtV(t.v_bat)}V.
-                        Target tercapai, mesin sudah dapat dimatikan.
+                        optimal selama {formatWarmupMmSs(elapsedSec)} pada tegangan {fmtV(t.v_bat)}
+                        V. Target tercapai, mesin sudah dapat dimatikan.
                       </span>
                     </div>
                   ) : isEngineOn ? (
@@ -575,7 +575,7 @@ export function WarmupQueueModule() {
                           <div className="mt-1 text-xs text-foreground/80">
                             Catatan Terakhir: {selectedLastSession.timestamp}
                             {selectedLastSession.durationSec !== null &&
-                              selectedLastSession.peakV !== null
+                            selectedLastSession.peakV !== null
                               ? ` (${formatWarmupMmSs(selectedLastSession.durationSec)}, Puncak ${fmtV(selectedLastSession.peakV)}V)`
                               : ""}
                             {" · "}Status:{" "}
@@ -957,8 +957,8 @@ export function WarmupQueueModule() {
               {isEngineOn
                 ? dataSource === "LIVE_API"
                   ? "Sampel telemetri live selama sesi pemanasan berjalan. Target pengisian SOP 10 menit terverifikasi pada voltase >=" +
-                  ALT_VERIFY_V.toFixed(2) +
-                  "V."
+                    ALT_VERIFY_V.toFixed(2) +
+                    "V."
                   : "Profil pemanasan mesin standar: idle awal 1.350 RPM turun menuju 850 RPM saat coolant mencapai suhu kerja optimal."
                 : `Unit sedang Standby (mesin mati). Grafik menampilkan ${selectedHistory.length} titik riwayat voltase aki nyata terhadap ambang kritis (${critV.toFixed(2)}V) dan target alternator (${ALT_VERIFY_V.toFixed(2)}V).`}
             </div>
