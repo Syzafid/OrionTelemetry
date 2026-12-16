@@ -77,6 +77,9 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     expect(rootEl).toHaveAttribute("data-gcui-theme", "light");
     expect(document.documentElement.dataset["theme"]).toBeUndefined();
     expect(screen.getByLabelText("Navigasi cepat mobile")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Inspeksi unit aktif MITSUBISHI-STOCK-01/i }),
+    ).toBeInTheDocument();
 
     const toggleBtn = screen.getByRole("button", { name: /Aktifkan mode gelap/i });
     fireEvent.click(toggleBtn);
@@ -101,7 +104,7 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
 
     const filterInput = screen.getByLabelText("Filter inventaris armada");
     fireEvent.change(filterInput, { target: { value: "MIRAGE" } });
-    expect(screen.getByText(/MIRAGE EXCEED CVT/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /MIRAGE EXCEED CVT/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Inspeksi" }));
     expect(
@@ -342,10 +345,12 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
         </MotionConfig>,
       );
 
-      expect(
-        screen.getByRole("heading", { name: /Tren Tegangan Aki vs Ambang Kritis 11\.80 V/i }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /^Tren Tegangan Aki$/i })).toBeInTheDocument();
+      expect(screen.getByText(/Ambang 11\.80 V/i)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /Blok A/i })).toBeInTheDocument();
+      expect(
+        screen.getAllByRole("button", { name: /Inspeksi [A-C]-\d{2}/i }).length,
+      ).toBeGreaterThan(0);
 
       fireEvent.click(screen.getByRole("button", { name: "Aktifkan Live" }));
       expect(

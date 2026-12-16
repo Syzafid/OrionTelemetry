@@ -184,6 +184,7 @@ export function GcuiShell() {
             gcuiTheme={gcuiTheme}
             activeView={activeView}
             onSelectView={(view) => handleNavigateView(view)}
+            onInspectUnit={handleInspectUnit}
             collapsed={sidebarCollapsed}
             onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
             mobileOpen={mobileNavOpen}

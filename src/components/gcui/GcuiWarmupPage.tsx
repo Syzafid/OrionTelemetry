@@ -162,7 +162,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                   key={opt.id}
                   type="button"
                   onClick={() => setFilter(opt.id)}
-                  className={`gcui-focus min-h-[44px] rounded-full border px-3 text-xs font-medium transition-colors lg:min-h-[32px] ${
+                  className={`gcui-focus min-h-[44px] rounded-[4px] border px-3 text-xs font-medium transition-colors lg:min-h-[32px] ${
                     filter === opt.id
                       ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
                       : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"

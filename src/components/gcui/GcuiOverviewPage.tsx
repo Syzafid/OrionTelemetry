@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  ChevronRight,
   FileSpreadsheet,
   Plus,
   Printer,
@@ -81,6 +82,7 @@ export function GcuiOverviewPage({
     () => units.filter((u) => getUnitConnectionState(u, dataSource === "LIVE_API").isOnline).length,
     [units, dataSource],
   );
+  const offlineCount = Math.max(0, units.length - onlineCount);
 
   const avgVoltage = useMemo(() => {
     if (units.length === 0) return 0;
@@ -243,7 +245,11 @@ export function GcuiOverviewPage({
             label="Total Unit & Koneksi"
             value={onlineCount}
             unit={`/ ${units.length} online`}
-            deltaText={`${statusCounts.HEALTHY} unit sehat di gudang`}
+            deltaText={
+              offlineCount > 0
+                ? `${onlineCount} online · ${offlineCount} sleep (${statusCounts.HEALTHY} sehat)`
+                : `Semua ${units.length} unit online (${statusCounts.HEALTHY} sehat)`
+            }
             tone={onlineCount > 0 ? "success" : "neutral"}
             onClick={() => onNavigateView("fleet")}
           />
@@ -281,10 +287,10 @@ export function GcuiOverviewPage({
         {/* Primary 2-column Cloud Monitoring + Active Alerts */}
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
           <GcuiCard
-            title={`Tren Tegangan Aki vs Ambang Kritis ${chartCritV.toFixed(2)} V`}
+            title="Tren Tegangan Aki"
             subtitle={
               effectiveChartUnit
-                ? `${effectiveChartUnit.unit_id} · ${effectiveChartUnit.model} ${effectiveChartUnit.trim}`
+                ? `${effectiveChartUnit.unit_id} · ${effectiveChartUnit.model} ${effectiveChartUnit.trim} · Ambang ${chartCritV.toFixed(2)} V`
                 : "Pilih unit untuk inspeksi kurva tegangan"
             }
             className="xl:col-span-8"
@@ -469,60 +475,56 @@ export function GcuiOverviewPage({
                   const cat = classifyUnitHealthCategory(u, critV);
                   const isCrit = cat === "CRITICAL";
                   return (
-                    <li
-                      key={u.unit_id}
-                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--gc-hover)]"
-                    >
+                    <li key={u.unit_id}>
                       <button
                         type="button"
                         onClick={() => onInspectUnit(u.unit_id)}
-                        className="gcui-focus min-h-[44px] min-w-0 flex-1 text-left"
+                        aria-label={`Inspeksi ${u.bay} ${u.model} ${u.unit_id}`}
+                        className="group gcui-focus flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--gc-hover)]"
                       >
-                        <div className="flex items-center gap-2">
-                          <AlertTriangle
-                            className={cn(
-                              "h-4 w-4 shrink-0",
-                              isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-warning)]",
-                            )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <AlertTriangle
+                              className={cn(
+                                "h-4 w-4 shrink-0",
+                                isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-warning)]",
+                              )}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate text-xs font-medium text-[var(--gc-ink)] group-hover:text-[var(--gc-primary)]">
+                              {u.bay} · {u.model} {u.trim}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate pl-6 gcui-mono text-xs text-[var(--gc-ink-muted)]">
+                            {u.unit_id}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2">
+                          <div className="text-right">
+                            <span
+                              className={cn(
+                                "block gcui-mono text-xs font-medium",
+                                isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-warning)]",
+                              )}
+                            >
+                              {u.telemetry.v_bat.toFixed(2)} V
+                            </span>
+                            <span className="block text-xs text-[var(--gc-ink-muted)]">
+                              {formatGcuiStatusLabel(
+                                u.status_label,
+                                u.telemetry.v_bat,
+                                critV,
+                                u.telemetry.engine_on,
+                              )}
+                            </span>
+                          </div>
+                          <ChevronRight
+                            className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--gc-primary)]"
                             aria-hidden="true"
                           />
-                          <span className="truncate text-xs font-medium text-[var(--gc-ink)]">
-                            {u.bay} · {u.model} {u.trim}
-                          </span>
                         </div>
-                        <p className="mt-0.5 truncate gcui-mono text-xs text-[var(--gc-ink-muted)]">
-                          {u.unit_id}
-                        </p>
                       </button>
-
-                      <div className="flex shrink-0 items-center gap-2.5">
-                        <div className="text-right">
-                          <span
-                            className={cn(
-                              "block gcui-mono text-xs font-medium",
-                              isCrit ? "text-[var(--gc-danger)]" : "text-[var(--gc-warning)]",
-                            )}
-                          >
-                            {u.telemetry.v_bat.toFixed(2)} V
-                          </span>
-                          <span className="block text-xs text-[var(--gc-ink-muted)]">
-                            {formatGcuiStatusLabel(
-                              u.status_label,
-                              u.telemetry.v_bat,
-                              critV,
-                              u.telemetry.engine_on,
-                            )}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onInspectUnit(u.unit_id)}
-                          aria-label={`Inspeksi ${u.unit_id}`}
-                          className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[34px]"
-                        >
-                          <span>Inspeksi</span>
-                        </button>
-                      </div>
                     </li>
                   );
                 })}

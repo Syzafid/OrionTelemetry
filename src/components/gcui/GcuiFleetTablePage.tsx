@@ -648,7 +648,7 @@ export function GcuiFleetTablePage({
                     type="button"
                     onClick={() => setStatusFilter(item.key)}
                     className={cn(
-                      "gcui-focus min-h-[44px] rounded-full border px-3 text-xs font-medium transition-colors lg:min-h-[32px]",
+                      "gcui-focus min-h-[44px] rounded-[4px] border px-3 text-xs font-medium transition-colors lg:min-h-[32px]",
                       statusFilter === item.key
                         ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
                         : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
@@ -730,7 +730,7 @@ export function GcuiFleetTablePage({
                   key={chip.id}
                   type="button"
                   onClick={chip.onRemove}
-                  className="gcui-focus inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-3 py-0.5 text-xs font-medium text-[var(--gc-info)] hover:opacity-90 lg:min-h-[32px] lg:px-2.5"
+                  className="gcui-focus inline-flex min-h-[44px] items-center gap-1 rounded-[4px] border border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-3 py-0.5 text-xs font-medium text-[var(--gc-info)] hover:opacity-90 lg:min-h-[32px] lg:px-2.5"
                 >
                   <span>{chip.label}</span>
                   <X className="h-3.5 w-3.5" aria-hidden="true" />

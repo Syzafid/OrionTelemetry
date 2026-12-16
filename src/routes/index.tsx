@@ -479,11 +479,14 @@ function Landing() {
             />
           ) : (
             <>
-              <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/92 to-background/65" />
               <div
                 className="absolute inset-0 -z-10"
-                style={{ backgroundImage: "var(--hero-scrim)" }}
+                style={{
+                  background:
+                    "linear-gradient(90deg, var(--background) 0%, color-mix(in oklab, var(--background) 92%, transparent) 42%, color-mix(in oklab, var(--background) 54%, transparent) 72%, color-mix(in oklab, var(--background) 32%, transparent) 100%)",
+                }}
               />
+              <div className="absolute inset-x-0 bottom-0 h-24 -z-10 bg-gradient-to-t from-background/85 to-transparent" />
             </>
           )}
 
@@ -526,26 +529,33 @@ function Landing() {
                 </Button>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 num text-xs text-muted-foreground">
+              <div className="mt-4 flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 num text-xs text-muted-foreground">
                 <span>
                   UI Utama:{" "}
                   <strong className="font-medium text-foreground">{primaryMeta.label}</strong>
                 </span>
-                <span aria-hidden="true">|</span>
-                <Link
-                  to="/gcui/dashboard"
-                  onClick={handleOpenDashboard}
-                  className="inline-flex min-h-[44px] sm:min-h-0 items-center underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Cloud Console
-                </Link>
-                <Link
-                  to="/classic"
-                  onClick={handleOpenDashboard}
-                  className="inline-flex min-h-[44px] sm:min-h-0 items-center underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  HMI Klasik
-                </Link>
+                <span aria-hidden="true" className="hidden sm:inline">
+                  |
+                </span>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <Link
+                    to="/gcui/dashboard"
+                    onClick={handleOpenDashboard}
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center underline decoration-muted-foreground/50 underline-offset-4 hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Cloud Console
+                  </Link>
+                  <span aria-hidden="true" className="text-muted-foreground/60">
+                    ·
+                  </span>
+                  <Link
+                    to="/classic"
+                    onClick={handleOpenDashboard}
+                    className="inline-flex min-h-[44px] sm:min-h-0 items-center underline decoration-muted-foreground/50 underline-offset-4 hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    HMI Klasik
+                  </Link>
+                </div>
               </div>
             </div>
 
@@ -573,7 +583,8 @@ function Landing() {
                       </span>
                     </div>
                     <p className="mt-0.5 num text-xs text-muted-foreground">
-                      MITSUBISHI-STOCK-01 · Node ORION v2.0
+                      MITSUBISHI-STOCK-01 ·{" "}
+                      <span className="whitespace-nowrap">Node ORION v2.0</span>
                     </p>
                   </div>
                   <span
@@ -590,9 +601,11 @@ function Landing() {
 
                 {/* Voltage health scale bar vs critical threshold 11.80 V */}
                 <div className="mt-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                     <span>Contoh acuan voltase baterai</span>
-                    <span className="num font-medium text-foreground">+0.80 V di atas 11.80 V</span>
+                    <span className="num whitespace-nowrap text-right font-medium text-foreground">
+                      +0.80 V di atas 11.80 V
+                    </span>
                   </div>
                   <div
                     aria-hidden="true"
@@ -678,9 +691,9 @@ function Landing() {
                       "rounded-[6px] border border-hairline bg-card p-5 flex flex-col justify-between transition-colors duration-200 hover:border-input",
                       colSpanClass,
                       isCoreUnit &&
-                        (isGcuiPrimary
-                          ? "border-t-2 border-t-[var(--gc-primary)]"
-                          : "border-t-2 border-t-crimson/80"),
+                      (isGcuiPrimary
+                        ? "border-t-2 border-t-[var(--gc-primary)]"
+                        : "border-t-2 border-t-crimson/80"),
                     )}
                   >
                     <div>

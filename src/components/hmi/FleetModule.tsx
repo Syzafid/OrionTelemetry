@@ -15,6 +15,7 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Download,
   FileCheck2,
@@ -33,6 +34,12 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useTelemetry } from "@/context/TelemetryContext";
 import {
   ALT_VERIFY_V,
@@ -649,7 +656,7 @@ export function FleetModule() {
           </button>
         </div>
       )}
-      {/* Compact Sticky Command & Filter Bar (shrink-0) */}
+      {/* Compact 2-Row Command & Filter Bar (shrink-0) */}
       <section
         aria-label="Fleet Command and Triage Filter Bar"
         data-guide-target="m02-filter-bar"
@@ -657,7 +664,7 @@ export function FleetModule() {
       >
         <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
           {/* Real-time Multi-Attribute Search Input */}
-          <div className="relative min-w-[165px] flex-1 xl:flex-none xl:w-[175px]">
+          <div className="relative min-w-[165px] flex-1 xl:flex-none xl:w-[190px]">
             <Search
               size={14}
               strokeWidth={1.5}
@@ -668,7 +675,7 @@ export function FleetModule() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari Bay, Model, VIN, atau kode DTC (mis. P0133)..."
+              placeholder="Cari Bay, Model, VIN, atau kode DTC"
               aria-label="Cari armada berdasarkan Bay, Model, VIN, Unit ID, atau kode DTC"
               className="min-h-[44px] md:min-h-[34px] w-full rounded-[4px] border border-input bg-background pl-8 pr-9 py-1 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
@@ -735,7 +742,7 @@ export function FleetModule() {
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as FleetSortMode)}
                 aria-label="Urutkan unit kendaraan berdasarkan kondisi aki"
-                className="min-h-[44px] md:min-h-[34px] max-w-[152px] cursor-pointer rounded-[4px] border border-input bg-background pl-7 pr-5 py-1 num text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-[44px] md:min-h-[34px] max-w-[164px] cursor-pointer rounded-[4px] border border-input bg-background pl-7 pr-5 py-1 num text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="PRIORITY">Urut: Prioritas Aki</option>
                 <option value="LOWEST_V">Urut: Voltase Terendah</option>
@@ -743,19 +750,6 @@ export function FleetModule() {
                 <option value="BAY">Urut: Lokasi Bay (A-C)</option>
               </select>
             </label>
-
-            <div
-              className="hidden sm:inline-flex min-h-[44px] md:min-h-[34px] items-center gap-1 rounded-[4px] border border-hairline bg-secondary/30 px-2 py-1 num text-xs text-muted-foreground whitespace-nowrap"
-              title={`Total ${units.length} unit kendaraan terdaftar di armada yard`}
-            >
-              <Layers
-                size={12}
-                strokeWidth={1.5}
-                className="shrink-0 text-foreground"
-                aria-hidden="true"
-              />
-              <span>Armada: {units.length} Unit</span>
-            </div>
 
             <div
               role="group"
@@ -792,31 +786,54 @@ export function FleetModule() {
               </button>
             </div>
 
-            <button
-              type="button"
-              data-guide-target="m02-actions"
-              onClick={() => openExportModal("EXCEL", activeExportTarget)}
-              className="num inline-flex min-h-[44px] md:min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-2 py-1 text-xs font-semibold text-foreground whitespace-nowrap transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              title={`Konfigurasi & Ekspor Workbook Excel 3-Sheet ber-AutoFilter (${exportUnitCount} unit sesuai filter aktif)`}
-            >
-              <FileSpreadsheet size={13} strokeWidth={1.5} aria-hidden="true" />
-              <span className="hidden sm:inline">Ekspor Excel ({exportUnitCount} Unit)</span>
-              <span className="inline sm:hidden">Excel ({exportUnitCount})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openExportModal("CSV", activeExportTarget)}
-              className="num inline-flex min-h-[44px] md:min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/50 px-2 py-1 text-xs font-medium text-foreground whitespace-nowrap transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              title={`Konfigurasi & Unduh Data Mentah CSV 39 Kolom (${exportUnitCount} unit sesuai filter aktif)`}
-            >
-              <Download size={12} strokeWidth={1.5} aria-hidden="true" />
-              <span>Unduh CSV ({exportUnitCount})</span>
-            </button>
+            <div className="inline-flex shrink-0 items-center overflow-hidden rounded-[4px] border border-input bg-secondary/50">
+              <button
+                type="button"
+                data-guide-target="m02-actions"
+                onClick={() => openExportModal("EXCEL", activeExportTarget)}
+                className="num inline-flex min-h-[44px] md:min-h-[34px] cursor-pointer items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-foreground whitespace-nowrap transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                title={`Konfigurasi & Ekspor Workbook Excel 3-Sheet ber-AutoFilter (${exportUnitCount} unit sesuai filter aktif)`}
+              >
+                <FileSpreadsheet size={13} strokeWidth={1.5} aria-hidden="true" />
+                <span className="hidden sm:inline">Ekspor Excel ({exportUnitCount} Unit)</span>
+                <span className="inline sm:hidden">Excel ({exportUnitCount})</span>
+              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Opsi ekspor lainnya"
+                    title="Pilih format ekspor Excel atau CSV"
+                    className="inline-flex min-h-[44px] w-8 md:min-h-[34px] md:w-7 cursor-pointer items-center justify-center border-l border-input text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  >
+                    <ChevronDown size={13} strokeWidth={1.6} aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-52 border-hairline bg-popover text-popover-foreground"
+                >
+                  <DropdownMenuItem
+                    onSelect={() => openExportModal("EXCEL", activeExportTarget)}
+                    className="cursor-pointer gap-2 num text-xs"
+                  >
+                    <FileSpreadsheet size={13} strokeWidth={1.5} aria-hidden="true" />
+                    <span>Ekspor Excel ({exportUnitCount} Unit)</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => openExportModal("CSV", activeExportTarget)}
+                    className="cursor-pointer gap-2 num text-xs"
+                  >
+                    <Download size={13} strokeWidth={1.5} aria-hidden="true" />
+                    <span>Unduh CSV ({exportUnitCount} Unit)</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </div>
 
-        {/* Saved Views + Removable Active Filter Chips */}
+        {/* Row 2: Saved Views + Inline Zone Filter & Quick Jump + Unit Count + Active Filter Chips */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-1.5">
           <div className="scrollbar-none flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto sm:overflow-visible max-w-full">
             <span className="label-hmi mr-1 shrink-0 text-xs">Tampilan:</span>
@@ -852,214 +869,156 @@ export function FleetModule() {
                 </button>
               );
             })}
-          </div>
 
-          {(searchQuery.trim() !== "" ||
-            statusFilter !== "ALL" ||
-            effectiveZoneFilter !== "ALL" ||
-            savedView !== "ALL") && (
-            <div className="flex flex-wrap items-center gap-1.5 num text-xs">
-              <span className="text-muted-foreground">Filter aktif:</span>
-              {searchQuery.trim() !== "" && (
+            {filteredUnits.length > 1 && zoneCounts.length > 1 && (
+              <div className="ml-1 flex items-center gap-1 border-l border-hairline/80 pl-2 shrink-0">
+                <span className="label-hmi mr-0.5 shrink-0 text-xs">Zona:</span>
                 <button
                   type="button"
-                  onClick={() => setSearchQuery("")}
-                  aria-label={`Hapus filter pencarian ${searchQuery}`}
-                  className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
-                >
-                  <span>Cari: &ldquo;{searchQuery.trim()}&rdquo;</span>
-                  <X size={11} aria-hidden="true" />
-                </button>
-              )}
-              {statusFilter !== "ALL" && (
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("ALL")}
-                  aria-label={`Hapus filter status ${statusFilter}`}
-                  className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
-                >
-                  <span>
-                    Status:{" "}
-                    {statusFilter === "CRITICAL"
-                      ? "Kritis"
-                      : statusFilter === "WARNING"
-                        ? "Peringatan"
-                        : "Normal / Mengisi"}
-                  </span>
-                  <X size={11} aria-hidden="true" />
-                </button>
-              )}
-              {effectiveZoneFilter !== "ALL" && (
-                <button
-                  type="button"
+                  aria-pressed={effectiveZoneFilter === "ALL"}
                   onClick={() => setZoneFilter("ALL")}
-                  aria-label={`Hapus filter zona ${effectiveZoneFilter}`}
-                  className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+                  className={cn(
+                    "num inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center rounded-[4px] border px-2 py-0.5 text-xs transition-colors",
+                    effectiveZoneFilter === "ALL"
+                      ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
+                      : "border-input bg-background/50 text-muted-foreground hover:text-foreground",
+                  )}
                 >
-                  <span>Zona: {effectiveZoneFilter}</span>
-                  <X size={11} aria-hidden="true" />
+                  Semua
                 </button>
-              )}
-              {savedView !== "ALL" && (
-                <button
-                  type="button"
-                  onClick={() => setSavedView("ALL")}
-                  aria-label="Hapus tampilan tersimpan"
-                  className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
-                >
-                  <span>
-                    Tampilan:{" "}
-                    {savedView === "ACTION_NEEDED"
-                      ? "Perlu Tindakan"
-                      : savedView === "AWAY"
-                        ? "Di Luar Gudang"
-                        : "Node Offline"}
-                  </span>
-                  <X size={11} aria-hidden="true" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center px-2 py-0.5 font-semibold text-crimson hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              >
-                Reset semua
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Compact Quick-Jump & Zone Filter Bar (adapts cleanly for > 12 units) */}
-        {filteredUnits.length > 1 && (
-          <div
-            data-guide-target="m02-quickjump"
-            className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/80 pt-1.5"
-          >
-            {filteredUnits.length <= 12 ? (
-              <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto py-0.5 max-w-full">
-                {zoneCounts.length > 1 && (
-                  <div className="flex items-center gap-1 pr-1.5 mr-1 border-r border-hairline/80 shrink-0">
-                    <button
-                      type="button"
-                      aria-pressed={effectiveZoneFilter === "ALL"}
-                      onClick={() => setZoneFilter("ALL")}
-                      className={cn(
-                        "num inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center rounded-[4px] border px-2 py-0.5 text-xs transition-colors",
-                        effectiveZoneFilter === "ALL"
-                          ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                          : "border-input bg-background/50 text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      Semua
-                    </button>
-                    {zoneCounts.map((z) => (
-                      <button
-                        key={z.zone}
-                        type="button"
-                        aria-pressed={effectiveZoneFilter === z.zone}
-                        onClick={() => setZoneFilter(z.zone)}
-                        className={cn(
-                          "num inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center rounded-[4px] border px-2 py-0.5 text-xs transition-colors",
-                          effectiveZoneFilter === z.zone
-                            ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                            : "border-input bg-background/50 text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        Zona {z.zone}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <span className="label-hmi mr-1 shrink-0 text-xs">Pilih Cepat:</span>
-                {zoneFilteredUnits.map((u, idx) => {
-                  const crit = configs[u.unit_id]?.crit_v ?? 11.8;
-                  const tn = unitTone(u, crit);
-                  const isOnCurrentPage =
-                    idx >= pagination.safePage * activePageSize &&
-                    idx < (pagination.safePage + 1) * activePageSize;
-                  const isSelected = u.unit_id === selectedId;
-                  return (
-                    <button
-                      key={u.unit_id}
-                      type="button"
-                      onClick={() => handleQuickJumpUnit(u.unit_id)}
-                      className={cn(
-                        "num inline-flex min-h-[44px] md:min-h-[28px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                        isSelected
-                          ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                          : isOnCurrentPage
-                            ? "border-foreground/35 bg-secondary/50 font-medium text-foreground"
-                            : "border-input bg-background/50 text-muted-foreground hover:border-muted-foreground hover:text-foreground",
-                      )}
-                      title={`${u.model} ${u.trim} (${fmtV(u.telemetry.v_bat)}V)`}
-                    >
-                      <Led tone={tn} />
-                      <span>{u.bay}</span>
-                      <span className="text-xs text-dim">{fmtV(u.telemetry.v_bat)}V</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                <div className="scrollbar-none flex items-center gap-1 overflow-x-auto max-w-full">
-                  <span className="label-hmi mr-1 shrink-0 text-xs">Zona Yard:</span>
+                {zoneCounts.map((z) => (
                   <button
+                    key={z.zone}
                     type="button"
-                    aria-pressed={effectiveZoneFilter === "ALL"}
-                    onClick={() => setZoneFilter("ALL")}
+                    aria-pressed={effectiveZoneFilter === z.zone}
+                    onClick={() => setZoneFilter(z.zone)}
                     className={cn(
-                      "num inline-flex min-h-[44px] md:min-h-[30px] shrink-0 cursor-pointer items-center rounded-[4px] border px-2.5 py-0.5 text-xs transition-colors",
-                      effectiveZoneFilter === "ALL"
+                      "num inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center rounded-[4px] border px-2 py-0.5 text-xs transition-colors",
+                      effectiveZoneFilter === z.zone
                         ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
                         : "border-input bg-background/50 text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    Semua ({filteredUnits.length})
+                    {z.zone}
                   </button>
-                  {zoneCounts.map((z) => (
-                    <button
-                      key={z.zone}
-                      type="button"
-                      aria-pressed={effectiveZoneFilter === z.zone}
-                      onClick={() => setZoneFilter(z.zone)}
-                      className={cn(
-                        "num inline-flex min-h-[44px] md:min-h-[30px] shrink-0 cursor-pointer items-center rounded-[4px] border px-2.5 py-0.5 text-xs transition-colors",
-                        effectiveZoneFilter === z.zone
-                          ? "border-foreground/70 bg-foreground/10 font-semibold text-foreground"
-                          : "border-input bg-background/50 text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      Zona {z.zone} ({z.count})
-                    </button>
-                  ))}
-                </div>
-
-                <label className="inline-flex items-center gap-1.5 num text-xs text-muted-foreground">
-                  <span className="shrink-0">Lompat Unit:</span>
-                  <select
-                    value={
-                      zoneFilteredUnits.some((u) => u.unit_id === selectedId) ? selectedId : ""
-                    }
-                    onChange={(e) => {
-                      if (e.target.value) handleQuickJumpUnit(e.target.value);
-                    }}
-                    aria-label="Lompat cepat ke unit"
-                    className="min-h-[44px] md:min-h-[30px] max-w-[250px] cursor-pointer rounded-[4px] border border-input bg-background px-2 py-1 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <option value="" disabled>
-                      Pilih Bay ({zoneFilteredUnits.length} unit)
-                    </option>
-                    {zoneFilteredUnits.map((u) => (
-                      <option key={u.unit_id} value={u.unit_id}>
-                        Bay {u.bay} - {u.model} ({fmtV(u.telemetry.v_bat)}V)
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                ))}
               </div>
             )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            {filteredUnits.length > 1 && (
+              <label
+                data-guide-target="m02-quickjump"
+                className="inline-flex items-center gap-1.5 num text-xs text-muted-foreground"
+              >
+                <span className="shrink-0">Pilih Cepat:</span>
+                <select
+                  value={zoneFilteredUnits.some((u) => u.unit_id === selectedId) ? selectedId : ""}
+                  onChange={(e) => {
+                    if (e.target.value) handleQuickJumpUnit(e.target.value);
+                  }}
+                  aria-label="Lompat cepat ke unit"
+                  className="min-h-[44px] md:min-h-[28px] max-w-[200px] cursor-pointer rounded-[4px] border border-input bg-background px-2 py-0.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="" disabled>
+                    Pilih Bay ({zoneFilteredUnits.length})
+                  </option>
+                  {zoneFilteredUnits.map((u) => (
+                    <option key={u.unit_id} value={u.unit_id}>
+                      {u.bay} · {u.model} ({fmtV(u.telemetry.v_bat)}V)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <div
+              className="hidden sm:inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 rounded-[4px] border border-hairline bg-secondary/30 px-2 py-0.5 num text-xs text-muted-foreground whitespace-nowrap"
+              title={`Total ${units.length} unit kendaraan terdaftar di armada yard`}
+            >
+              <Layers
+                size={12}
+                strokeWidth={1.5}
+                className="shrink-0 text-foreground"
+                aria-hidden="true"
+              />
+              <span>Armada: {units.length} Unit</span>
+            </div>
+          </div>
+        </div>
+
+        {(searchQuery.trim() !== "" ||
+          statusFilter !== "ALL" ||
+          effectiveZoneFilter !== "ALL" ||
+          savedView !== "ALL") && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-hairline/60 pt-1.5 num text-xs">
+            <span className="text-muted-foreground">Filter aktif:</span>
+            {searchQuery.trim() !== "" && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label={`Hapus filter pencarian ${searchQuery}`}
+                className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+              >
+                <span>Cari: &ldquo;{searchQuery.trim()}&rdquo;</span>
+                <X size={11} aria-hidden="true" />
+              </button>
+            )}
+            {statusFilter !== "ALL" && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter("ALL")}
+                aria-label={`Hapus filter status ${statusFilter}`}
+                className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+              >
+                <span>
+                  Status:{" "}
+                  {statusFilter === "CRITICAL"
+                    ? "Kritis"
+                    : statusFilter === "WARNING"
+                      ? "Peringatan"
+                      : "Normal / Mengisi"}
+                </span>
+                <X size={11} aria-hidden="true" />
+              </button>
+            )}
+            {effectiveZoneFilter !== "ALL" && (
+              <button
+                type="button"
+                onClick={() => setZoneFilter("ALL")}
+                aria-label={`Hapus filter zona ${effectiveZoneFilter}`}
+                className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+              >
+                <span>Zona: {effectiveZoneFilter}</span>
+                <X size={11} aria-hidden="true" />
+              </button>
+            )}
+            {savedView !== "ALL" && (
+              <button
+                type="button"
+                onClick={() => setSavedView("ALL")}
+                aria-label="Hapus tampilan tersimpan"
+                className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+              >
+                <span>
+                  Tampilan:{" "}
+                  {savedView === "ACTION_NEEDED"
+                    ? "Perlu Tindakan"
+                    : savedView === "AWAY"
+                      ? "Di Luar Gudang"
+                      : "Node Offline"}
+                </span>
+                <X size={11} aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center px-2 py-0.5 font-semibold text-crimson hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              Reset semua
+            </button>
           </div>
         )}
       </section>
@@ -1151,7 +1110,7 @@ export function FleetModule() {
                       )}
                     >
                       <Led tone={prediction.tone} />
-                      <span>{prediction.statusText}</span>
+                      <span>{formatPredictionStatusId(prediction.statusText)}</span>
                     </span>
                     <span className="text-muted-foreground">
                       DTC: <strong className="text-foreground">{t.dtc_cnt}</strong> ({t.dtc || "OK"}
@@ -1419,7 +1378,7 @@ export function FleetModule() {
                 )}
               >
                 <CriticalFlash flashKey={criticalFlashes[u.unit_id] ?? 0} />
-                <header className="flex shrink-0 items-start justify-between gap-3 border-b border-hairline px-4 py-3">
+                <header className="flex shrink-0 items-start justify-between gap-3 border-b border-hairline px-4 py-2.5">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="num rounded-[4px] bg-secondary px-1.5 py-0.5 text-xs font-medium text-foreground">
@@ -1447,7 +1406,7 @@ export function FleetModule() {
                     <div className="num mt-0.5 text-xs text-muted-foreground">
                       {t.adc_raw_mv} mV (ADC)
                     </div>
-                    <div className="mt-1.5 flex items-center justify-end">
+                    <div className="mt-1 flex items-center justify-end">
                       <span
                         className={cn(
                           "num inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-0.5 text-xs font-semibold",
@@ -1468,15 +1427,15 @@ export function FleetModule() {
                   role="region"
                   aria-label={`Detail kartu ${u.unit_id}`}
                   className={cn(
-                    "card-scroll flex-1 min-h-0 overflow-y-auto px-4 pt-3.5 pb-4",
+                    "card-scroll flex-1 min-h-0 overflow-y-auto px-4 py-2.5",
                     isSingleCard
                       ? "space-y-3 lg:grid lg:grid-cols-[1.15fr_1fr] lg:gap-4 lg:space-y-0 lg:items-start"
-                      : "space-y-2.5",
+                      : "space-y-2",
                   )}
                   tabIndex={0}
                 >
                   {/* Group Left: Alert Banner, Stopwatch, OLS Forecast, and 24-Hour Curve */}
-                  <div className="space-y-3 min-w-0">
+                  <div className="space-y-2 min-w-0">
                     {isCritical ? (
                       <div className="flex items-start gap-2 rounded-[4px] border border-crimson/50 bg-crimson/10 px-3 py-2">
                         <AlertTriangle
@@ -1578,7 +1537,7 @@ export function FleetModule() {
                             PREDICTION_BADGE_STYLE[prediction.tone],
                           )}
                         >
-                          {prediction.statusText}
+                          {formatPredictionStatusId(prediction.statusText)}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-1 border-t border-hairline/60 pt-1.5 num text-xs text-muted-foreground">
@@ -1626,7 +1585,7 @@ export function FleetModule() {
                       <div
                         className={cn(
                           "fleet-chart -mx-1 touch-pan-y",
-                          isSingleCard ? "h-36 lg:h-44" : "h-28",
+                          isSingleCard ? "h-36 lg:h-44" : "h-24",
                         )}
                       >
                         <ResponsiveContainer width="100%" height="100%">
@@ -1685,8 +1644,8 @@ export function FleetModule() {
                   </div>
 
                   {/* Group Right: Hardware Metrics, Diagnostic Summary + Quick Nav, and Ticket Workflow */}
-                  <div className="space-y-3 min-w-0">
-                    <div className="grid grid-cols-3 gap-2 border-t border-hairline pt-2.5 lg:border-t-0 lg:pt-0">
+                  <div className="space-y-2 min-w-0">
+                    <div className="grid grid-cols-3 gap-2 border-t border-hairline pt-2 lg:border-t-0 lg:pt-0">
                       <Stat
                         label="Arus Tidur"
                         value={t.engine_on ? "BYPASS" : t.shunt_sleep_ua}
@@ -1709,7 +1668,7 @@ export function FleetModule() {
                     {/* Ringkasan Diagnostik & Jaringan + Pintasan Lintas Modul */}
                     <div
                       className={cn(
-                        "rounded-[4px] border p-2.5 num text-xs space-y-1",
+                        "rounded-[4px] border p-2 num text-xs space-y-1",
                         isCritical
                           ? "border-crimson/35 bg-background/85"
                           : "border-hairline bg-background/45",
@@ -1782,42 +1741,24 @@ export function FleetModule() {
 
                 <footer
                   data-guide-target={idx === 0 ? "m02-card-actions" : undefined}
-                  className="shrink-0 border-t border-hairline bg-card/95 p-3 space-y-2"
+                  className="shrink-0 border-t border-hairline bg-card/95 p-2.5"
                 >
-                  <div className="grid grid-cols-2 xl:grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1.5">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        openExportModal("EXCEL", u.unit_id);
+                        openPdiModal(u.unit_id);
                       }}
-                      className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-1.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      title="Konfigurasi & Unduh Laporan Excel (.xls)"
+                      className="num inline-flex min-h-[44px] md:min-h-[34px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-1.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
-                      <FileSpreadsheet
+                      <FileCheck2
                         size={13}
                         strokeWidth={1.5}
                         className="shrink-0"
                         aria-hidden="true"
                       />
-                      <span>Excel</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openExportModal("CSV", u.unit_id);
-                      }}
-                      className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-1.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      title="Konfigurasi & Unduh Log CSV"
-                    >
-                      <Download
-                        size={13}
-                        strokeWidth={1.5}
-                        className="shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>CSV</span>
+                      <span>PDI Cert</span>
                     </button>
                     <button
                       type="button"
@@ -1826,7 +1767,7 @@ export function FleetModule() {
                         void handleCopyDeepLink(u.unit_id);
                       }}
                       className={cn(
-                        "num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border px-1.5 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                        "num inline-flex min-h-[44px] md:min-h-[34px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border px-1.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                         isCopied
                           ? "border-foreground/60 bg-secondary text-foreground font-semibold"
                           : "border-input bg-secondary/40 text-foreground hover:border-foreground/60 hover:bg-secondary",
@@ -1850,22 +1791,46 @@ export function FleetModule() {
                       )}
                       <span>{isCopied ? "Tersalin" : "Tautan QR"}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openPdiModal(u.unit_id);
-                      }}
-                      className="num inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-1.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                      <FileCheck2
-                        size={13}
-                        strokeWidth={1.5}
-                        className="shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>PDI Cert</span>
-                    </button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Ekspor data ${u.unit_id}`}
+                          className="num inline-flex min-h-[44px] md:min-h-[34px] cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-1.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/60 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        >
+                          <FileSpreadsheet
+                            size={13}
+                            strokeWidth={1.5}
+                            className="shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Ekspor</span>
+                          <ChevronDown size={12} strokeWidth={1.6} aria-hidden="true" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        className="w-48 border-hairline bg-popover text-popover-foreground"
+                      >
+                        <DropdownMenuItem
+                          onClick={(e) => e.stopPropagation()}
+                          onSelect={() => openExportModal("EXCEL", u.unit_id)}
+                          className="cursor-pointer gap-2 num text-xs"
+                        >
+                          <FileSpreadsheet size={13} strokeWidth={1.5} aria-hidden="true" />
+                          <span>Laporan Excel (.xls)</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={(e) => e.stopPropagation()}
+                          onSelect={() => openExportModal("CSV", u.unit_id)}
+                          className="cursor-pointer gap-2 num text-xs"
+                        >
+                          <Download size={13} strokeWidth={1.5} aria-hidden="true" />
+                          <span>Log Mentah (.csv)</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </footer>
               </m.article>
@@ -2154,7 +2119,9 @@ function PdiCertificateModal({
           </div>
           <div className="num text-right text-xs">
             <div className="text-muted-foreground">Laju Kuras &amp; Sisa Waktu</div>
-            <div className="font-semibold text-foreground">{prediction.statusText}</div>
+            <div className="font-semibold text-foreground">
+              {formatPredictionStatusId(prediction.statusText)}
+            </div>
           </div>
         </div>
 

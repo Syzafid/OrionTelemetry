@@ -22,6 +22,7 @@ interface GcuiSidebarProps {
   gcuiTheme: GcuiTheme;
   activeView: GcuiViewId;
   onSelectView: (view: GcuiViewId) => void;
+  onInspectUnit?: (unitId: string) => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
   mobileOpen: boolean;
@@ -153,6 +154,7 @@ export function GcuiSidebar({
   gcuiTheme,
   activeView,
   onSelectView,
+  onInspectUnit,
   collapsed,
   onToggleCollapse,
   mobileOpen,
@@ -195,14 +197,27 @@ export function GcuiSidebar({
 
         <div className="space-y-1.5 border-t border-[var(--gc-border)] p-2">
           {!collapsed && (
-            <div className="mb-1 px-2 text-xs text-[var(--gc-ink-muted)]">
-              <p className="truncate font-medium text-[var(--gc-ink-secondary)]">
-                Target: Mitsubishi Mirage
+            <button
+              type="button"
+              onClick={() => onInspectUnit?.(selected.unit_id)}
+              aria-label={`Inspeksi unit aktif ${selected.unit_id}`}
+              className="gcui-focus mb-1 w-full rounded-[4px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)]/60 px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--gc-hover)]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-medium text-[var(--gc-ink)]">
+                  Bay {selected.bay}
+                </span>
+                <span className="gcui-mono shrink-0 font-medium text-[var(--gc-primary)]">
+                  {selected.telemetry.v_bat.toFixed(2)} V
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-[var(--gc-ink-secondary)]">
+                {selected.model} {selected.trim}
               </p>
-              <p className="gcui-mono truncate">
+              <p className="mt-0.5 gcui-mono truncate text-[var(--gc-ink-muted)]">
                 {lastSyncTime ? `Sinkronisasi ${lastSyncTime}` : "Siap dipantau"}
               </p>
-            </div>
+            </button>
           )}
           {collapsed ? (
             <Tooltip>

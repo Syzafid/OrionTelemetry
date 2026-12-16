@@ -239,8 +239,8 @@ describe("Menu 02 FleetModule (UI, Workflows & Live API Honesty)", () => {
     expect(liveCard.className).toContain("w-full");
     expect(within(liveCard).getByText(/Sleep 6 Jam/i)).toBeInTheDocument();
     expect(within(liveCard).getByText(/POCOF6/i)).toBeInTheDocument();
-    // With 1 live sample point, OLS prediction is Stable instead of synthetic simulated drain curve
-    expect(within(liveCard).getByText("Stable (> 72h Safe)")).toBeInTheDocument();
+    // With 1 live sample point, OLS prediction is Stable in localized Indonesian copy
+    expect(within(liveCard).getByText("Stabil (> 72 jam aman)")).toBeInTheDocument();
     // Simulator INITIAL_TICKETS are cleared by backend tickets: []
     expect(within(liveCard).queryByText("TKT-0404")).not.toBeInTheDocument();
   }, 15000);

@@ -569,7 +569,9 @@ export function WarmupQueueModule() {
                           <strong>Deteksi Otomatis Aktif:</strong> Stopwatch pemanasan mulai
                           berjalan otomatis saat mesin dinyalakan (tegangan naik &ge;{" "}
                           {ALT_VERIFY_V.toFixed(2)}V atau kontak ON). ·{" "}
-                          <span className="text-foreground">{prediction.statusText}</span>
+                          <span className="text-foreground">
+                            {formatPredictionStatusId(prediction.statusText)}
+                          </span>
                         </span>
                         {selectedLastSession && (
                           <div className="mt-1 text-xs text-foreground/80">
