@@ -691,9 +691,9 @@ function Landing() {
                       "rounded-[6px] border border-hairline bg-card p-5 flex flex-col justify-between transition-colors duration-200 hover:border-input",
                       colSpanClass,
                       isCoreUnit &&
-                      (isGcuiPrimary
-                        ? "border-t-2 border-t-[var(--gc-primary)]"
-                        : "border-t-2 border-t-crimson/80"),
+                        (isGcuiPrimary
+                          ? "border-t-2 border-t-[var(--gc-primary)]"
+                          : "border-t-2 border-t-crimson/80"),
                     )}
                   >
                     <div>
