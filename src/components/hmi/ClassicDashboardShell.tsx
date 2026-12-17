@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { AnimatePresence, LazyMotion, MotionConfig } from "motion/react";
 import * as m from "motion/react-m";
-import { loadMotionFeatures } from "@/lib/motion-features";
+import { motionFeatures } from "@/lib/motion-features";
 import { DURATION, EASE_EXIT, EASE_STANDARD } from "@/lib/motion-tokens";
 import {
   loadConfigModule,
@@ -79,9 +79,8 @@ function Workspace() {
             key={activeModule}
             data-guide-target={`module-${activeModule}`}
             className="module-host flex flex-1 min-h-0 flex-col lg:overflow-hidden"
-            initial={{ opacity: 0, y: 6 }}
+            initial={{ y: 4 }}
             animate={{
-              opacity: 1,
               y: 0,
               transition: { duration: DURATION.quick, ease: EASE_STANDARD },
             }}
@@ -114,7 +113,7 @@ export function ClassicDashboardShell() {
   return (
     <TelemetryProvider>
       <MotionConfig reducedMotion="user">
-        <LazyMotion features={loadMotionFeatures} strict>
+        <LazyMotion features={motionFeatures} strict>
           <div className="dashboard-shell flex min-h-screen flex-col bg-background lg:h-dvh lg:overflow-hidden">
             <TopNav />
             <Workspace />

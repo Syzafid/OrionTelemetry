@@ -1,5 +1,5 @@
 /**
- * Lazy-loaded Motion feature bundle (`domMax`) so `layoutId` sliding indicators
- * work without inflating the initial synchronous JS bundle.
+ * Export `domMax` synchronously so `LazyMotion` initializes immediately without
+ * async delay and supports `layoutId` sliding indicators across dashboard shells.
  */
-export const loadMotionFeatures = () => import("motion/react").then((mod) => mod.domMax);
+export { domMax as motionFeatures } from "motion/react";

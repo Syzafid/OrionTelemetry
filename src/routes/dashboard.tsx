@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { LazyMotion, MotionConfig } from "motion/react";
-import { loadMotionFeatures } from "@/lib/motion-features";
+import { motionFeatures } from "@/lib/motion-features";
 import { Toaster } from "@/components/ui/sonner";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { TelemetryProvider } from "@/context/TelemetryContext";
@@ -72,7 +72,7 @@ function DashboardGateway() {
   return (
     <TelemetryProvider>
       <MotionConfig reducedMotion="user">
-        <LazyMotion features={loadMotionFeatures} strict>
+        <LazyMotion features={motionFeatures} strict>
           <Suspense fallback={<GatewayLoadingFallback />}>
             <LazyGcuiShell />
           </Suspense>

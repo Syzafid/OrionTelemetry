@@ -231,8 +231,8 @@ export function GcuiShell() {
             <Suspense fallback={<GcuiSkeletonPage variant={skeletonVariant} />}>
               <m.div
                 key={activeView}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ y: 4 }}
+                animate={{ y: 0 }}
                 transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }}
               >
                 {activeView === "overview" && (

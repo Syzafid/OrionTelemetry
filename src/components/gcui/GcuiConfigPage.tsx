@@ -271,8 +271,8 @@ export function GcuiConfigPage() {
 
       <m.div
         key={activeTab}
-        initial={{ opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ y: 4 }}
+        animate={{ y: 0 }}
         transition={{ duration: DURATION.instant, ease: EASE_STANDARD }}
         className="space-y-5 p-4 sm:p-6"
       >
