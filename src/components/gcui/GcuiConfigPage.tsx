@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import * as m from "motion/react-m";
 import {
   CheckCircle2,
   Clock,
@@ -15,6 +16,8 @@ import { useTelemetry } from "@/context/TelemetryContext";
 import { useSafeNavigate } from "@/hooks/useSafeNavigate";
 import { buildCrossUiSwitchPath, DASHBOARD_UI_OPTIONS } from "@/lib/dashboard-ui-preference";
 import { olsCalibration } from "@/lib/calibration";
+import { DURATION, EASE_STANDARD, SPRING_LAYOUT } from "@/lib/motion-tokens";
+import { ResolveCheck } from "@/components/hmi/motion-bits";
 import {
   buildWirePiggybackAck,
   PCB_ADC_PRESETS,
@@ -80,12 +83,14 @@ export function GcuiConfigPage() {
   const [fastPollInput, setFastPollInput] = useState(String(currentCfg.fast_poll_s));
   const [debounceInput, setDebounceInput] = useState(String(currentCfg.debounce_cnt));
   const [savingParams, setSavingParams] = useState(false);
+  const [justSavedParams, setJustSavedParams] = useState(false);
 
   const [pcbPreset, setPcbPreset] = useState<PcbVersionKey>("2");
   const [calPoints, setCalPoints] = useState<CalibrationPointInput[]>(() =>
     PCB_ADC_PRESETS["2"].points.map((p) => ({ ...p })),
   );
   const [savingCal, setSavingCal] = useState(false);
+  const [justSavedCal, setJustSavedCal] = useState(false);
 
   const [endpointDraft, setEndpointDraft] = useState(apiUrl);
 
@@ -105,6 +110,18 @@ export function GcuiConfigPage() {
   useEffect(() => {
     setEndpointDraft(apiUrl);
   }, [apiUrl]);
+
+  useEffect(() => {
+    if (!justSavedParams) return;
+    const tId = window.setTimeout(() => setJustSavedParams(false), 2500);
+    return () => window.clearTimeout(tId);
+  }, [justSavedParams]);
+
+  useEffect(() => {
+    if (!justSavedCal) return;
+    const tId = window.setTimeout(() => setJustSavedCal(false), 2500);
+    return () => window.clearTimeout(tId);
+  }, [justSavedCal]);
 
   const paramValidation = useMemo(
     () =>
@@ -151,6 +168,7 @@ export function GcuiConfigPage() {
         debounce_cnt: Number(debounceInput),
       });
       if (res.ok) {
+        setJustSavedParams(true);
         toast.success(
           `Konfigurasi ${selected.unit_id} dijadwalkan untuk Piggyback ACK siklus berikutnya`,
         );
@@ -174,6 +192,7 @@ export function GcuiConfigPage() {
         cal_offset: Number(calFit.offset.toFixed(4)),
       });
       if (res.ok) {
+        setJustSavedCal(true);
         toast.success(`Kalibrasi ADC OTA dikirim untuk ${selected.unit_id}`);
       } else {
         toast.error(res.error ?? "Gagal mengirim kalibrasi ke server");
@@ -230,19 +249,33 @@ export function GcuiConfigPage() {
                 e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" });
               }}
               className={cn(
-                "gcui-focus gcui-tab-item shrink-0 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
+                "gcui-focus gcui-tab-item after:hidden shrink-0 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
                 isActive
                   ? "text-[var(--gc-primary)]"
                   : "text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
               )}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              {isActive && (
+                <m.span
+                  layoutId="gcui-config-tab-indicator"
+                  transition={SPRING_LAYOUT}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--gc-primary)]"
+                />
+              )}
             </button>
           );
         })}
       </div>
 
-      <div className="space-y-5 p-4 sm:p-6">
+      <m.div
+        key={activeTab}
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION.instant, ease: EASE_STANDARD }}
+        className="space-y-5 p-4 sm:p-6"
+      >
         {activeTab === "params" && (
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
             <GcuiCard
@@ -319,6 +352,12 @@ export function GcuiConfigPage() {
                 )}
 
                 <div className="flex items-center justify-end gap-2 border-t border-[var(--gc-border)] pt-3">
+                  {justSavedParams && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--gc-success)]">
+                      <ResolveCheck animateIn={true} />
+                      <span>Tersimpan</span>
+                    </span>
+                  )}
                   <button
                     type="submit"
                     disabled={savingParams || !paramValidation.valid}
@@ -524,9 +563,17 @@ export function GcuiConfigPage() {
                     disabled={savingCal || !calValidation.valid}
                     className="gcui-focus gcui-btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] px-4 text-xs font-medium disabled:opacity-60 lg:min-h-[40px]"
                   >
-                    <HardDriveUpload className="h-4 w-4" aria-hidden="true" />
+                    {justSavedCal ? (
+                      <ResolveCheck animateIn={true} />
+                    ) : (
+                      <HardDriveUpload className="h-4 w-4" aria-hidden="true" />
+                    )}
                     <span>
-                      {savingCal ? "Mengirim..." : "Simpan & Kirim Kalibrasi OTA ke ESP32"}
+                      {savingCal
+                        ? "Mengirim..."
+                        : justSavedCal
+                          ? "Kalibrasi OTA Terjadwal"
+                          : "Simpan & Kirim Kalibrasi OTA ke ESP32"}
                     </span>
                   </button>
                 </div>
@@ -840,7 +887,7 @@ export function GcuiConfigPage() {
             </GcuiCard>
           </div>
         )}
-      </div>
+      </m.div>
     </div>
   );
 }

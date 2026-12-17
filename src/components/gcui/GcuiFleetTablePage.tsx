@@ -48,6 +48,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { LiveNumber } from "@/components/shared/LiveNumber";
+import { useSmoothList } from "@/hooks/useSmoothList";
 import {
   formatGcuiPredictionStatus,
   formatGcuiRssi,
@@ -101,6 +103,8 @@ export function GcuiFleetTablePage({
     adc_raw_mv: true,
     rtc_temp_c: true,
   });
+  const chipsListRef = useSmoothList<HTMLDivElement>();
+  const mobileCardsRef = useSmoothList<HTMLUListElement>();
 
   const statusCounts = useMemo(() => computeFleetStatusCounts(units, configs), [units, configs]);
 
@@ -723,7 +727,10 @@ export function GcuiFleetTablePage({
 
           {/* Removable Active Filter Chips Strip */}
           {activeChips.length > 0 && (
-            <div className="gcui-no-print flex flex-wrap items-center gap-2 border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-4 py-2 text-xs">
+            <div
+              ref={chipsListRef}
+              className="gcui-no-print flex flex-wrap items-center gap-2 border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-4 py-2 text-xs"
+            >
               <span className="font-medium text-[var(--gc-ink-muted)]">Filter aktif:</span>
               {activeChips.map((chip) => (
                 <button
@@ -791,6 +798,7 @@ export function GcuiFleetTablePage({
             </div>
           ) : isCompact ? (
             <ul
+              ref={mobileCardsRef}
               aria-label="Daftar inventaris armada"
               className="divide-y divide-[var(--gc-border)]"
             >
@@ -873,7 +881,7 @@ export function GcuiFleetTablePage({
                                 : "text-[var(--gc-ink)]",
                             )}
                           >
-                            {u.telemetry.v_bat.toFixed(2)} V
+                            <LiveNumber value={u.telemetry.v_bat} decimals={2} suffix=" V" />
                           </span>
                           <GcuiInlineSparkline
                             series={hist}
@@ -927,7 +935,7 @@ export function GcuiFleetTablePage({
               tabIndex={0}
               role="region"
               aria-label="Tabel inventaris armada"
-              className="gcui-table-region overflow-x-auto"
+              className="gcui-table-region gcui-scroll-fade-x overflow-x-auto"
             >
               <table className="w-full border-collapse text-left text-xs">
                 <thead className="border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-xs font-medium text-[var(--gc-ink-secondary)]">

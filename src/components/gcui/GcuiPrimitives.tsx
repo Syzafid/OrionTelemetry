@@ -188,7 +188,7 @@ export function GcuiKpiCard({
         type="button"
         onClick={onClick}
         className={cn(
-          "gcui-card gcui-focus group w-full min-h-[108px] p-4 text-left transition-colors hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
+          "gcui-card gcui-interactive-card gcui-focus group w-full min-h-[108px] p-4 text-left hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
           accentTopClass,
           className,
         )}
@@ -425,7 +425,10 @@ export function GcuiProgressBar({
       className={cn("h-1.5 w-full overflow-hidden rounded-full bg-[var(--gc-border)]", className)}
     >
       <div
-        className={cn("h-full rounded-full transition-[width] duration-300", PROGRESS_TONE[tone])}
+        className={cn(
+          "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
+          PROGRESS_TONE[tone],
+        )}
         style={{ width: `${pct}%` }}
       />
     </div>

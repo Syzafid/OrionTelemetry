@@ -624,3 +624,72 @@ html.is-fullscreen body::-webkit-scrollbar {
     background: var(--secondary);
   }
 }
+
+.orion-interactive-card {
+  --orion-ease-spring: cubic-bezier(0.2, 0, 0, 1);
+  --orion-ease-spring: linear(
+    0,
+    0.009 1%,
+    0.036 2.1%,
+    0.141 4.4%,
+    0.723 13%,
+    0.938 18.2%,
+    1.035 23.6%,
+    1.045 26.8%,
+    1.023 34%,
+    0.996 47.4%,
+    1.001 66%,
+    1
+  );
+  transition:
+    transform 180ms var(--orion-ease-spring),
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .orion-interactive-card:hover {
+    transform: translateY(-1px);
+  }
+  .orion-interactive-card:active {
+    transform: scale(0.992);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orion-interactive-card {
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+}
+
+.orion-scroll-progress {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 2px;
+  pointer-events: none;
+  background-color: var(--primary);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .orion-scroll-progress {
+      animation: orionScrollProgress linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0% 100%;
+    }
+
+    @keyframes orionScrollProgress {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+  }
+}

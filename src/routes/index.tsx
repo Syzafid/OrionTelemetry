@@ -30,6 +30,7 @@ import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { ThemeToggle } from "@/components/hmi/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { requestAppFullscreen } from "@/hooks/useFullscreen";
+import { runViewTransition } from "@/lib/view-transition";
 import { cn } from "@/lib/utils";
 import yardDay from "@/assets/yard-day.jpg";
 import yardNight from "@/assets/yard-night.jpg";
@@ -271,10 +272,12 @@ function Landing() {
   const primaryMeta = getDashboardUiMeta(primaryUi);
 
   const handleToggleGcuiTheme = () => {
-    setGcuiTheme((prev) => {
-      const next: GcuiTheme = prev === "light" ? "dark" : "light";
-      persistGcuiTheme(next);
-      return next;
+    runViewTransition(() => {
+      setGcuiTheme((prev) => {
+        const next: GcuiTheme = prev === "light" ? "dark" : "light";
+        persistGcuiTheme(next);
+        return next;
+      });
     });
   };
 
@@ -283,10 +286,16 @@ function Landing() {
   };
 
   const handleSetPrimary = async (nextUi: DashboardUiId, label: string) => {
+    let syncedGlobal = false;
+    let message = "";
     const res = await setPrimaryUi(nextUi, { updatedBy: "Landing Page" });
-    setUiSwitchNotice({
-      ok: res.syncedGlobal,
-      text: `${label}: ${res.message}`,
+    syncedGlobal = res.syncedGlobal;
+    message = res.message;
+    runViewTransition(() => {
+      setUiSwitchNotice({
+        ok: syncedGlobal,
+        text: `${label}: ${message}`,
+      });
     });
   };
 
@@ -448,6 +457,7 @@ function Landing() {
             Docs
           </a>
         </nav>
+        <div aria-hidden="true" className="orion-scroll-progress" />
       </header>
 
       <main>
@@ -684,7 +694,7 @@ function Landing() {
                   <div
                     key={p.step}
                     className={cn(
-                      "rounded-[6px] border border-hairline bg-card p-5 flex flex-col justify-between transition-colors duration-200 hover:border-input",
+                      "orion-interactive-card rounded-[6px] border border-hairline bg-card p-5 flex flex-col justify-between hover:border-input",
                       colSpanClass,
                       isCoreUnit &&
                         (isGcuiPrimary
@@ -930,7 +940,7 @@ function Landing() {
                   <article
                     key={opt.id}
                     className={cn(
-                      "rounded-[6px] border p-6 flex flex-col justify-between gap-5 transition-colors",
+                      "orion-interactive-card rounded-[6px] border p-6 flex flex-col justify-between gap-5",
                       isPrimary
                         ? isGcuiPrimary
                           ? "border-[var(--gc-primary)] bg-[var(--gc-surface)] shadow-[var(--gc-shadow-sm)]"

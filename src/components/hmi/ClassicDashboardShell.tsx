@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
-import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from "motion/react";
+import { AnimatePresence, LazyMotion, MotionConfig } from "motion/react";
 import * as m from "motion/react-m";
+import { loadMotionFeatures } from "@/lib/motion-features";
 import { DURATION, EASE_EXIT, EASE_STANDARD } from "@/lib/motion-tokens";
 import {
   loadConfigModule,
@@ -113,7 +114,7 @@ export function ClassicDashboardShell() {
   return (
     <TelemetryProvider>
       <MotionConfig reducedMotion="user">
-        <LazyMotion features={domAnimation} strict>
+        <LazyMotion features={loadMotionFeatures} strict>
           <div className="dashboard-shell flex min-h-screen flex-col bg-background lg:h-dvh lg:overflow-hidden">
             <TopNav />
             <Workspace />

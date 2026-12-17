@@ -233,6 +233,45 @@
 .gcui-root {
   background-color: var(--gc-bg);
   color: var(--gc-ink);
+  --gc-ease-spring: cubic-bezier(0.2, 0, 0, 1);
+  --gc-ease-spring: linear(
+    0,
+    0.009 1%,
+    0.036 2.1%,
+    0.141 4.4%,
+    0.723 13%,
+    0.938 18.2%,
+    1.035 23.6%,
+    1.045 26.8%,
+    1.023 34%,
+    0.996 47.4%,
+    1.001 66%,
+    1
+  );
+}
+
+.gcui-interactive-card {
+  transition:
+    transform 180ms var(--gc-ease-spring),
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gcui-interactive-card:hover {
+    transform: translateY(-1px);
+  }
+  .gcui-interactive-card:active {
+    transform: scale(0.992);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcui-interactive-card {
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
 }
 
 .gcui-root .label-hmi {
@@ -434,6 +473,66 @@
   }
   .gcui-spin {
     animation: gcuiSpin 0.8s linear infinite;
+  }
+}
+
+@property --gc-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --gc-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .gcui-scroll-fade-x {
+      --gc-fade-size: 1.75rem;
+      scroll-padding-inline: var(--gc-fade-size);
+      mask:
+        linear-gradient(black, black) no-clip subtract,
+        linear-gradient(to right, black, transparent) 0 0 / var(--gc-fade-start) 100% no-repeat
+          no-clip,
+        linear-gradient(to right, transparent, black) 100% 0 / var(--gc-fade-end) 100% no-repeat
+          no-clip;
+      animation:
+        gcuiRevealFadeStart linear both,
+        gcuiHideFadeEnd linear both;
+      animation-timeline: scroll(self inline);
+      animation-range:
+        0 var(--gc-fade-size),
+        calc(100% - var(--gc-fade-size)) 100%;
+    }
+
+    @keyframes gcuiRevealFadeStart {
+      to {
+        --gc-fade-start: var(--gc-fade-size);
+      }
+    }
+
+    @keyframes gcuiHideFadeEnd {
+      from {
+        --gc-fade-end: var(--gc-fade-size);
+      }
+    }
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 

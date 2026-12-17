@@ -1,5 +1,6 @@
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/context/theme-store";
+import { runViewTransition } from "@/lib/view-transition";
 import { cn } from "@/lib/utils";
 
 export interface ThemeToggleProps {
@@ -20,7 +21,7 @@ export function ThemeToggle({ className, showLabel = false, variant = "boxed" }:
   return (
     <button
       type="button"
-      onClick={toggleTheme}
+      onClick={() => runViewTransition(toggleTheme)}
       aria-label={actionLabel}
       aria-pressed={isLight}
       title={`${statusNote}. Klik untuk beralih`}

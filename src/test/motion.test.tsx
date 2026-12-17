@@ -9,6 +9,9 @@ import {
   prefersReducedMotion,
 } from "../lib/motion-tokens";
 import { useAnime } from "../hooks/useAnime";
+import { useSmoothList } from "../hooks/useSmoothList";
+import { LiveNumber } from "../components/shared/LiveNumber";
+import { runViewTransition } from "../lib/view-transition";
 import { ResolveCheck, useCriticalEdges } from "../components/hmi/motion-bits";
 import { UnitQrCode } from "../components/hmi/UnitQrCode";
 
@@ -175,5 +178,86 @@ describe("ORION Motion Upgrade (motion.dev + anime.js)", () => {
         expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+
+  it("renders LiveNumber cleanly with fixed decimals, prefix/suffix, tabular-nums, and NaN fallback", () => {
+    const { container, getByText } = render(
+      <div>
+        <LiveNumber value={12.6} decimals={2} suffix=" V" />
+        <LiveNumber value={2379} prefix="ADC: " suffix=" mV" />
+        <LiveNumber value={Number.NaN} decimals={2} suffix=" V" />
+      </div>,
+    );
+
+    expect(getByText("12.60 V")).toBeInTheDocument();
+    expect(getByText("ADC: 2379 mV")).toBeInTheDocument();
+    expect(getByText("-- V")).toBeInTheDocument();
+    expect(container.querySelectorAll(".tabular-nums").length).toBe(3);
+  });
+
+  it("handles runViewTransition safely with fallback and honors reduced motion", () => {
+    const docAny = document as unknown as {
+      startViewTransition?: (cb: () => void) => { finished?: Promise<void> };
+    };
+    const origStart = docAny.startViewTransition;
+
+    try {
+      delete docAny.startViewTransition;
+      const spyFallback = vi.fn();
+      runViewTransition(spyFallback);
+      expect(spyFallback).toHaveBeenCalledTimes(1);
+
+      const vtSpy = vi.fn((cb: () => void) => {
+        cb();
+        return { finished: Promise.resolve() };
+      });
+      docAny.startViewTransition = vtSpy;
+
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      const spyMotion = vi.fn();
+      runViewTransition(spyMotion);
+      expect(vtSpy).toHaveBeenCalledTimes(1);
+      expect(spyMotion).toHaveBeenCalledTimes(1);
+
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("reduce"),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      const spyReduced = vi.fn();
+      runViewTransition(spyReduced);
+      expect(vtSpy).toHaveBeenCalledTimes(1);
+      expect(spyReduced).toHaveBeenCalledTimes(1);
+    } finally {
+      if (origStart) {
+        docAny.startViewTransition = origStart;
+      } else {
+        delete docAny.startViewTransition;
+      }
+    }
+  });
+
+  it("attaches useSmoothList ref cleanly without crashing in JSDOM", () => {
+    function SmoothListProbe({ items }: { items: string[] }) {
+      const ref = useSmoothList<HTMLUListElement>();
+      return (
+        <ul ref={ref} data-testid="smooth-list">
+          {items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      );
+    }
+
+    const { getByTestId, rerender } = render(<SmoothListProbe items={["A", "B"]} />);
+    expect(getByTestId("smooth-list").children.length).toBe(2);
+    rerender(<SmoothListProbe items={["A", "B", "C"]} />);
+    expect(getByTestId("smooth-list").children.length).toBe(3);
   });
 });

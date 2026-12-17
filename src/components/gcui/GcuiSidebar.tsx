@@ -1,9 +1,11 @@
 import { ChevronLeft, ChevronRight, ExternalLink, Home, Monitor } from "lucide-react";
+import * as m from "motion/react-m";
 import { toast } from "sonner";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { useSafeNavigate } from "@/hooks/useSafeNavigate";
 import { buildCrossUiSwitchPath, getDashboardUiMeta } from "@/lib/dashboard-ui-preference";
+import { SPRING_LAYOUT } from "@/lib/motion-tokens";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
 import {
   Sheet,
@@ -33,6 +35,7 @@ interface GcuiSidebarProps {
 }
 
 function SidebarNavContent({
+  scopeId,
   activeView,
   onSelectView,
   collapsed,
@@ -40,6 +43,7 @@ function SidebarNavContent({
   warmupCount,
   onCloseMobile,
 }: {
+  scopeId: "desktop" | "mobile";
   activeView: GcuiViewId;
   onSelectView: (view: GcuiViewId) => void;
   collapsed: boolean;
@@ -78,12 +82,19 @@ function SidebarNavContent({
                   className={cn(
                     "gcui-focus group relative flex min-h-[44px] w-full items-center rounded-[4px] px-3 py-2 text-[13px] font-medium transition-colors lg:min-h-[36px]",
                     collapsed ? "justify-center px-2" : "justify-between gap-2.5",
-                    isActive && !collapsed && "gcui-nav-active",
                     isActive
                       ? "bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
                       : "text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]",
                   )}
                 >
+                  {isActive && !collapsed && (
+                    <m.span
+                      layoutId={`gcui-sidebar-active-${scopeId}`}
+                      transition={SPRING_LAYOUT}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-1.5 left-0 w-[3px] rounded-r-[3px] bg-[var(--gc-primary)]"
+                    />
+                  )}
                   <span className={cn("relative flex min-w-0 items-center", !collapsed && "gap-3")}>
                     <Icon
                       className={cn(
@@ -188,6 +199,7 @@ export function GcuiSidebar({
         )}
       >
         <SidebarNavContent
+          scopeId="desktop"
           activeView={activeView}
           onSelectView={onSelectView}
           collapsed={collapsed}
@@ -293,6 +305,7 @@ export function GcuiSidebar({
           </SheetHeader>
 
           <SidebarNavContent
+            scopeId="mobile"
             activeView={activeView}
             onSelectView={onSelectView}
             collapsed={false}

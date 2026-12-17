@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { m } from "motion/react";
+import * as m from "motion/react-m";
 import "@/styles/gcui.css";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { runViewTransition } from "@/lib/view-transition";
 import { classifyUnitHealthCategory, computeFleetStatusCounts } from "@/lib/fleet-filter";
 import {
   loadGcuiConfigPage,
@@ -100,10 +101,12 @@ export function GcuiShell() {
   }, []);
 
   const handleToggleTheme = useCallback(() => {
-    setGcuiTheme((prev) => {
-      const next: GcuiTheme = prev === "light" ? "dark" : "light";
-      persistGcuiTheme(next);
-      return next;
+    runViewTransition(() => {
+      setGcuiTheme((prev) => {
+        const next: GcuiTheme = prev === "light" ? "dark" : "light";
+        persistGcuiTheme(next);
+        return next;
+      });
     });
   }, []);
 

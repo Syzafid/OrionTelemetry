@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Activity, CheckCircle2, Clock } from "lucide-react";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { LiveNumber } from "@/components/shared/LiveNumber";
+import { useSmoothList } from "@/hooks/useSmoothList";
 import { ALT_VERIFY_V, voltageHistory } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
@@ -31,6 +33,8 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
   const { units, configs, history, auditLogs, dataSource } = useTelemetry();
   const [filter, setFilter] = useState<WarmupFilter>("ALL");
   const isCompact = useGcuiIsCompact();
+  const warmupMobileRef = useSmoothList<HTMLUListElement>();
+  const warmupTableBodyRef = useSmoothList<HTMLTableSectionElement>();
 
   const unitMap = useMemo(() => new Map(units.map((u) => [u.unit_id, u])), [units]);
 
@@ -112,7 +116,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <GcuiKpiCard
             label="Prioritas Segera"
-            value={counts.urgent}
+            value={<LiveNumber value={counts.urgent} />}
             unit="unit"
             emphasis={counts.urgent > 0 ? "primary" : "default"}
             deltaText="Tegangan di bawah ambang kritis"
@@ -120,21 +124,21 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
           />
           <GcuiKpiCard
             label="Siaga Penurunan"
-            value={counts.standbyWarn}
+            value={<LiveNumber value={counts.standbyWarn} />}
             unit="unit"
             deltaText="Di bawah 12.30 V tanpa mesin menyala"
             tone={counts.standbyWarn > 0 ? "warning" : "success"}
           />
           <GcuiKpiCard
             label="Sedang Pemanasan"
-            value={counts.warming}
+            value={<LiveNumber value={counts.warming} />}
             unit="unit"
             deltaText="Alternator sedang mengisi aki"
             tone="info"
           />
           <GcuiKpiCard
             label="Cadangan Sehat"
-            value={counts.healthy}
+            value={<LiveNumber value={counts.healthy} />}
             unit="unit"
             deltaText="Tegangan stabil di atas 12.30 V"
             tone="success"
@@ -183,6 +187,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
             </div>
           ) : isCompact ? (
             <ul
+              ref={warmupMobileRef}
               aria-label="Daftar antrean pemanasan"
               className="divide-y divide-[var(--gc-border)]"
             >
@@ -322,7 +327,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                     <th className="py-2.5 pl-3 pr-4 text-right">Status & Pantau</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--gc-border)]">
+                <tbody ref={warmupTableBodyRef} className="divide-y divide-[var(--gc-border)]">
                   {visibleRows.map(({ unit, pred, category, isWarming }) => {
                     const pillTone =
                       category === "CRITICAL"
@@ -509,7 +514,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                     <th className="py-2.5 pl-3 pr-4 text-right">Status SOP</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--gc-border)]">
+                <tbody ref={warmupTableBodyRef} className="divide-y divide-[var(--gc-border)]">
                   {warmupHistoryRows.map((log) => (
                     <tr key={log.id} className="hover:bg-[var(--gc-hover)]" title={log.note}>
                       <td className="py-2.5 pl-4 pr-3 whitespace-nowrap font-medium text-[var(--gc-ink)]">

@@ -1,4 +1,6 @@
 import { Flame, LayoutDashboard, Menu, Server } from "lucide-react";
+import * as m from "motion/react-m";
+import { SPRING_LAYOUT } from "@/lib/motion-tokens";
 import type { GcuiViewId } from "./gcui-types";
 import { cn } from "@/lib/utils";
 
@@ -68,6 +70,14 @@ export function GcuiMobileBottomNav({
                 : "text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
             )}
           >
+            {isActive && (
+              <m.span
+                layoutId="gcui-mobile-nav-active"
+                transition={SPRING_LAYOUT}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3 top-0 h-[2px] rounded-b-full bg-[var(--gc-primary)]"
+              />
+            )}
             <span className="relative inline-flex">
               <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
               {item.badge > 0 && (

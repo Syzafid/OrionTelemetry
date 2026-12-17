@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
+import { visualizer } from "rollup-plugin-visualizer";
 
 export default defineConfig(({ command, mode }) => {
   const loadedEnv = loadEnv(mode, process.cwd(), "VITE_");
@@ -57,6 +58,16 @@ export default defineConfig(({ command, mode }) => {
         ? [
             nitro({
               defaultPreset: "cloudflare-module",
+            }),
+          ]
+        : []),
+      ...(command === "build" && process.env["ANALYZE_BUNDLE"] === "1"
+        ? [
+            visualizer({
+              filename: "scratch/bundle-stats.html",
+              gzipSize: true,
+              brotliSize: true,
+              template: "treemap",
             }),
           ]
         : []),

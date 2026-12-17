@@ -1,4 +1,5 @@
 import { AlertCircle, CheckCircle2, Info, ShieldCheck } from "lucide-react";
+import { LiveNumber } from "@/components/shared/LiveNumber";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { getUnitConnectionState, type SimState } from "@/data/mockTelemetry";
 import { formatRunTimeCompact, resolveObdDisplayState } from "@/lib/obd-diagnostics";
@@ -27,37 +28,43 @@ export function GcuiDiagnosticsPage() {
 
   const liveNodeMetrics: ReadonlyArray<{
     label: string;
-    value: string;
+    numericValue?: number | undefined;
+    decimals?: number | undefined;
+    staticValue?: string | undefined;
     unit: string;
     note: string;
   }> = [
     {
       label: "V_BAT Terminal Aki",
-      value: `${t.v_bat.toFixed(2)}`,
+      numericValue: t.v_bat,
+      decimals: 2,
       unit: "V",
       note: "Langsung dari pin aki · 24/7",
     },
     {
       label: "ADC Mentah GPIO34",
-      value: `${t.adc_raw_mv}`,
+      numericValue: t.adc_raw_mv,
+      decimals: 0,
       unit: "mV",
       note: "Pembagi tegangan presisi",
     },
     {
       label: "Suhu RTC DS3231",
-      value: `${t.rtc_temp_c.toFixed(1)}`,
+      numericValue: t.rtc_temp_c,
+      decimals: 1,
       unit: "°C",
       note: "Kompensasi termal 24/7",
     },
     {
       label: "Arus Siaga Shunt R5",
-      value: `${t.shunt_sleep_ua}`,
+      numericValue: t.shunt_sleep_ua,
+      decimals: 0,
       unit: "µA",
       note: "Konsumsi tidur node",
     },
     {
       label: "Sinyal Wi-Fi RSSI",
-      value: rssiInfo.value,
+      staticValue: rssiInfo.value,
       unit: "",
       note: rssiInfo.note,
     },
@@ -67,7 +74,9 @@ export function GcuiDiagnosticsPage() {
     title: string;
     items: ReadonlyArray<{
       label: string;
-      value: string;
+      numericValue?: number | undefined;
+      decimals?: number | undefined;
+      staticValue?: string | undefined;
       unit: string;
       pct?: number | undefined;
       tone?: "info" | "warning" | "success" | undefined;
@@ -78,22 +87,30 @@ export function GcuiDiagnosticsPage() {
       items: [
         {
           label: "Putaran Mesin (RPM)",
-          value: obdVals ? `${obdVals.rpm}` : "--",
+          numericValue: obdVals ? obdVals.rpm : undefined,
+          decimals: 0,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "rpm" : "Mesin mati",
         },
         {
           label: "Suhu Coolant",
-          value: obdVals ? `${obdVals.temp_c}` : "--",
+          numericValue: obdVals ? obdVals.temp_c : undefined,
+          decimals: 0,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "°C" : "Mesin mati",
         },
         {
           label: "Tekanan Intake (MAP)",
-          value: obdVals ? `${obdVals.map_kpa}` : "--",
+          numericValue: obdVals ? obdVals.map_kpa : undefined,
+          decimals: 0,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "kPa" : "Mesin mati",
         },
         {
           label: "Suhu Udara Masuk (IAT)",
-          value: obdVals ? `${obdVals.iat_c}` : "--",
+          numericValue: obdVals ? obdVals.iat_c : undefined,
+          decimals: 0,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "°C" : "Mesin mati",
         },
       ],
@@ -103,28 +120,36 @@ export function GcuiDiagnosticsPage() {
       items: [
         {
           label: "Beban Mesin",
-          value: obdVals ? `${obdVals.load_pct.toFixed(1)}` : "--",
+          numericValue: obdVals ? obdVals.load_pct : undefined,
+          decimals: 1,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "%" : "Mesin mati",
           pct: obdVals ? obdVals.load_pct : undefined,
           tone: obdVals && obdVals.load_pct > 80 ? "warning" : "info",
         },
         {
           label: "Posisi Throttle (TPS)",
-          value: obdVals ? `${obdVals.tps_pct.toFixed(1)}` : "--",
+          numericValue: obdVals ? obdVals.tps_pct : undefined,
+          decimals: 1,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "%" : "Mesin mati",
           pct: obdVals ? obdVals.tps_pct : undefined,
           tone: "info",
         },
         {
           label: "Level Tangki BBM",
-          value: obdVals ? `${obdVals.fuel_pct.toFixed(1)}` : "--",
+          numericValue: obdVals ? obdVals.fuel_pct : undefined,
+          decimals: 1,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "%" : "Mesin mati",
           pct: obdVals ? Math.min(100, Math.max(0, obdVals.fuel_pct)) : undefined,
           tone: obdVals && obdVals.fuel_pct < 20 ? "warning" : "success",
         },
         {
           label: "Laju BBM (Estimasi)",
-          value: obdVals ? `${obdVals.fuel_rate_lh.toFixed(2)}` : "--",
+          numericValue: obdVals ? obdVals.fuel_rate_lh : undefined,
+          decimals: 2,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "L/jam" : "Mesin mati",
         },
       ],
@@ -134,22 +159,28 @@ export function GcuiDiagnosticsPage() {
       items: [
         {
           label: "Tegangan ECU (PID 42)",
-          value: obdVals ? `${obdVals.ecu_v.toFixed(2)}` : "--",
+          numericValue: obdVals ? obdVals.ecu_v : undefined,
+          decimals: 2,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "V" : "Mesin mati",
         },
         {
           label: "Sudut Pengapian",
-          value: obdVals ? `${obdVals.ign_deg.toFixed(1)}` : "--",
+          numericValue: obdVals ? obdVals.ign_deg : undefined,
+          decimals: 1,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "°" : "Mesin mati",
         },
         {
           label: "Kecepatan Kendaraan",
-          value: obdVals ? `${obdVals.speed_kmh}` : "--",
+          numericValue: obdVals ? obdVals.speed_kmh : undefined,
+          decimals: 0,
+          staticValue: obdVals ? undefined : "--",
           unit: obdVals ? "km/jam" : "Mesin mati",
         },
         {
           label: "Durasi Mesin Hidup",
-          value: obdVals ? formatRunTimeCompact(obdVals.run_time_s) : "--",
+          staticValue: obdVals ? formatRunTimeCompact(obdVals.run_time_s) : "--",
           unit: obdVals ? "" : "Mesin mati",
         },
       ],
@@ -263,7 +294,11 @@ export function GcuiDiagnosticsPage() {
                 <p className="text-xs font-medium text-[var(--gc-ink-muted)]">{m.label}</p>
                 <p className="flex items-baseline gap-1.5">
                   <span className="gcui-mono text-lg font-medium text-[var(--gc-ink)]">
-                    {m.value}
+                    {typeof m.numericValue === "number" ? (
+                      <LiveNumber value={m.numericValue} decimals={m.decimals ?? 0} />
+                    ) : (
+                      m.staticValue
+                    )}
                   </span>
                   {m.unit && <span className="text-xs text-[var(--gc-ink-muted)]">{m.unit}</span>}
                 </p>
@@ -304,7 +339,11 @@ export function GcuiDiagnosticsPage() {
                       <p className="text-xs font-medium text-[var(--gc-ink-muted)]">{m.label}</p>
                       <p className="flex items-baseline gap-1.5">
                         <span className="gcui-mono text-lg font-medium text-[var(--gc-ink)]">
-                          {m.value}
+                          {typeof m.numericValue === "number" ? (
+                            <LiveNumber value={m.numericValue} decimals={m.decimals ?? 0} />
+                          ) : (
+                            m.staticValue
+                          )}
                         </span>
                         {m.unit && (
                           <span className="text-xs text-[var(--gc-ink-muted)]">{m.unit}</span>

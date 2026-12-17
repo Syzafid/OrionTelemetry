@@ -26,6 +26,8 @@ import { buildFormattedExcelPrettier } from "@/lib/excel-export";
 import { classifyUnitHealthCategory, computeFleetStatusCounts } from "@/lib/fleet-filter";
 import { computeZoneCounts } from "@/lib/pagination";
 import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
+import { LiveNumber } from "@/components/shared/LiveNumber";
+import { useSmoothList } from "@/hooks/useSmoothList";
 import {
   computeVoltageChartDomain,
   filterSeriesByTimeRange,
@@ -70,6 +72,8 @@ export function GcuiOverviewPage({
 
   const [chartUnitId, setChartUnitId] = useState<string>(selectedId);
   const [timeRange, setTimeRange] = useState<GcuiTimeRange>("all");
+  const urgentListRef = useSmoothList<HTMLUListElement>();
+  const auditListRef = useSmoothList<HTMLUListElement>();
 
   const effectiveChartUnit = useMemo(
     () => units.find((u) => u.unit_id === chartUnitId) ?? units[0],
@@ -242,7 +246,7 @@ export function GcuiOverviewPage({
         >
           <GcuiKpiCard
             label="Total Unit & Koneksi"
-            value={onlineCount}
+            value={<LiveNumber value={onlineCount} />}
             unit={`/ ${units.length} online`}
             deltaText={
               offlineCount > 0
@@ -254,7 +258,7 @@ export function GcuiOverviewPage({
           />
           <GcuiKpiCard
             label="Peringatan Kritis Aki"
-            value={statusCounts.CRITICAL}
+            value={<LiveNumber value={statusCounts.CRITICAL} />}
             unit="unit"
             emphasis={statusCounts.CRITICAL > 0 ? "primary" : "default"}
             deltaText={
@@ -267,7 +271,7 @@ export function GcuiOverviewPage({
           />
           <GcuiKpiCard
             label="Antrean Perhatian / Pemanasan"
-            value={statusCounts.CRITICAL + statusCounts.WARNING}
+            value={<LiveNumber value={statusCounts.CRITICAL + statusCounts.WARNING} />}
             unit="unit"
             deltaText={`${statusCounts.WARNING} unit peringatan dini (< 12.30 V)`}
             tone={statusCounts.WARNING > 0 || statusCounts.CRITICAL > 0 ? "warning" : "success"}
@@ -275,7 +279,7 @@ export function GcuiOverviewPage({
           />
           <GcuiKpiCard
             label="Rata-rata Tegangan Armada"
-            value={avgVoltage.toFixed(2)}
+            value={<LiveNumber value={avgVoltage} decimals={2} />}
             unit="V"
             deltaText="Ambang standar siaga minimal 11.80 V"
             tone={avgVoltage < 11.8 ? "danger" : avgVoltage < 12.3 ? "warning" : "info"}
@@ -467,7 +471,7 @@ export function GcuiOverviewPage({
                 />
               </div>
             ) : (
-              <ul className="divide-y divide-[var(--gc-border)]">
+              <ul ref={urgentListRef} className="divide-y divide-[var(--gc-border)]">
                 {urgentUnits.slice(0, 6).map((u) => {
                   const critV = configs[u.unit_id]?.crit_v ?? 11.8;
                   const cat = classifyUnitHealthCategory(u, critV);
@@ -556,7 +560,7 @@ export function GcuiOverviewPage({
                           <button
                             type="button"
                             onClick={() => z.lowestUnitId && onInspectUnit(z.lowestUnitId)}
-                            className="gcui-focus inline-flex min-h-[32px] items-center gap-1 rounded-[4px] px-1 -mx-1 font-medium text-[var(--gc-primary)] hover:underline"
+                            className="gcui-focus gcui-interactive-card inline-flex min-h-[32px] items-center gap-1 rounded-[4px] px-1 -mx-1 font-medium text-[var(--gc-primary)] hover:underline"
                           >
                             <span>Blok {z.zone}</span>
                           </button>
@@ -626,7 +630,7 @@ export function GcuiOverviewPage({
               </button>
             }
           >
-            <ul className="divide-y divide-[var(--gc-border)]">
+            <ul ref={auditListRef} className="divide-y divide-[var(--gc-border)]">
               {auditLogs.slice(0, 5).map((log) => (
                 <li
                   key={log.id}

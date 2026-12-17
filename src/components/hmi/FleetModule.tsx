@@ -41,6 +41,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { useSmoothList } from "@/hooks/useSmoothList";
 import {
   ALT_VERIFY_V,
   getUnitConnectionState,
@@ -258,6 +259,7 @@ export function FleetModule() {
   const [cardPageSize, setCardPageSize] = useState<number>(3);
   const [tablePageSize, setTablePageSize] = useState<number>(10);
   const [page, setPage] = useState(0);
+  const filterChipsRef = useSmoothList<HTMLDivElement>();
 
   const initialWibDate = formatWibTimestamp(Math.floor(Date.now() / 1000));
   const [exportModalOpen, setExportModalOpen] = useState(false);
@@ -952,7 +954,10 @@ export function FleetModule() {
           statusFilter !== "ALL" ||
           effectiveZoneFilter !== "ALL" ||
           savedView !== "ALL") && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-hairline/60 pt-1.5 num text-xs">
+          <div
+            ref={filterChipsRef}
+            className="flex flex-wrap items-center gap-1.5 border-t border-hairline/60 pt-1.5 num text-xs"
+          >
             <span className="text-muted-foreground">Filter aktif:</span>
             {searchQuery.trim() !== "" && (
               <button

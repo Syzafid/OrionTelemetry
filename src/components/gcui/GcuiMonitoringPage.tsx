@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import * as m from "motion/react-m";
 import { Activity, Cpu, SlidersHorizontal, Thermometer } from "lucide-react";
 import {
   Area,
@@ -14,12 +15,14 @@ import {
 import { useTelemetry } from "@/context/TelemetryContext";
 import { ALT_VERIFY_V, getUnitConnectionState, voltageHistory } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
+import { DURATION, EASE_STANDARD, SPRING_LAYOUT } from "@/lib/motion-tokens";
 import { isUnitWarmingUp } from "@/lib/telemetry-formatters";
 import {
   formatSleepInterval,
   getVehicleElectricalProfile,
   type TopologyNodeId,
 } from "@/lib/vehicle-topology";
+import { LiveNumber } from "@/components/shared/LiveNumber";
 import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
 import {
   computeVoltageChartDomain,
@@ -224,26 +227,40 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                 e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" });
               }}
               className={cn(
-                "gcui-focus gcui-tab-item shrink-0 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
+                "gcui-focus gcui-tab-item after:hidden shrink-0 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
                 isActive
                   ? "text-[var(--gc-primary)]"
                   : "text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
               )}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              {isActive && (
+                <m.span
+                  layoutId="gcui-monitoring-tab-indicator"
+                  transition={SPRING_LAYOUT}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--gc-primary)]"
+                />
+              )}
             </button>
           );
         })}
       </div>
 
-      <div className="space-y-5 p-4 sm:p-6">
+      <m.div
+        key={activeTab}
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION.instant, ease: EASE_STANDARD }}
+        className="space-y-5 p-4 sm:p-6"
+      >
         {activeTab === "metrics" && (
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <div className="gcui-card p-3.5">
                 <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Tegangan Terminal</p>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
-                  {t.v_bat.toFixed(2)} V
+                  <LiveNumber value={t.v_bat} decimals={2} suffix=" V" />
                 </p>
                 <p className="mt-0.5 text-xs text-[var(--gc-ink-muted)]">
                   Komp. 25°C: {pred.compensatedV25.toFixed(2)} V
@@ -258,7 +275,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                   />
                 </div>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
-                  {t.adc_raw_mv} mV
+                  <LiveNumber value={t.adc_raw_mv} suffix=" mV" />
                 </p>
                 <p className="mt-0.5 gcui-mono text-xs text-[var(--gc-ink-muted)]">
                   m={cfg?.cal_slope?.toFixed(6) ?? "0.004704"}
@@ -273,7 +290,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
                   />
                 </div>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
-                  {t.rtc_temp_c.toFixed(1)} °C
+                  <LiveNumber value={t.rtc_temp_c} decimals={1} suffix=" °C" />
                 </p>
                 <p className="mt-0.5 text-xs text-[var(--gc-ink-muted)]">
                   Termal {pred.thermalFactor.toFixed(2)}x
@@ -282,10 +299,10 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
               <div className="gcui-card p-3.5">
                 <p className="text-xs font-medium text-[var(--gc-ink-muted)]">Energi Harian</p>
                 <p className="mt-1 gcui-mono text-xl font-medium text-[var(--gc-ink)]">
-                  {t.daily_mah.toFixed(2)} mAh
+                  <LiveNumber value={t.daily_mah} decimals={2} suffix=" mAh" />
                 </p>
                 <p className="mt-0.5 gcui-mono text-xs text-[var(--gc-ink-muted)]">
-                  Sleep {t.shunt_sleep_ua} uA
+                  <LiveNumber value={t.shunt_sleep_ua} prefix="Sleep " suffix=" uA" />
                 </p>
               </div>
               <div className="gcui-card p-3.5">
@@ -592,7 +609,7 @@ export function GcuiMonitoringPage({ onNavigateView }: GcuiMonitoringPageProps) 
             </dl>
           </GcuiCard>
         )}
-      </div>
+      </m.div>
     </div>
   );
 }

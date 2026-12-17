@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
+import { LazyMotion, MotionConfig } from "motion/react";
+import { loadMotionFeatures } from "@/lib/motion-features";
 import { Toaster } from "@/components/ui/sonner";
 import { TelemetryProvider } from "@/context/TelemetryContext";
 import { GcuiShell } from "@/components/gcui/GcuiShell";
@@ -29,7 +30,7 @@ function GcuiDashboardRoute() {
   return (
     <TelemetryProvider>
       <MotionConfig reducedMotion="user">
-        <LazyMotion features={domAnimation} strict>
+        <LazyMotion features={loadMotionFeatures} strict>
           <GcuiShell />
           <Toaster position="bottom-right" />
         </LazyMotion>

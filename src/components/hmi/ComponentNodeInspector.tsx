@@ -7,6 +7,7 @@ import {
   type VoltagePoint,
 } from "@/data/mockTelemetry";
 import { GUIDE_SUBTAB_EVENT } from "@/data/webGuideSteps";
+import { LiveNumber } from "@/components/shared/LiveNumber";
 import { fmtV, Led, type Tone } from "./primitives";
 import { cn } from "@/lib/utils";
 import { formatRssiSafe } from "@/lib/telemetry-formatters";
@@ -925,7 +926,7 @@ export function ComponentNodeInspector({
                       isBatteryCrit ? "text-crimson" : "text-foreground",
                     )}
                   >
-                    {t.adc_raw_mv} mV
+                    <LiveNumber value={t.adc_raw_mv} suffix=" mV" />
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     {calSlope < 0.005 ? "100k/27k (v2.0)" : "300k/68k (v1.0)"} · Ambang{""}
@@ -949,7 +950,7 @@ export function ComponentNodeInspector({
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
                   <div className="text-xs text-muted-foreground">KALKULASI OLS vs AKTUAL</div>
                   <div className="text-sm font-semibold text-emerald mt-0.5">
-                    {vCalculated.toFixed(2)} V
+                    <LiveNumber value={vCalculated} decimals={2} suffix=" V" />
                   </div>
                   <div
                     className={cn(
@@ -1000,7 +1001,7 @@ export function ComponentNodeInspector({
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
                   <div className="text-xs text-muted-foreground">TEGANGAN STUD B+ (GPIO34)</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
-                    {fmtV(t.v_bat)} V
+                    <LiveNumber value={t.v_bat} decimals={2} suffix=" V" />
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     Ambang Cas: &gt;= 13.20V
@@ -1074,7 +1075,11 @@ export function ComponentNodeInspector({
                 <div className="rounded-[4px] border border-hairline/50 bg-card/60 p-2">
                   <div className="text-xs text-muted-foreground">PUTARAN MESIN CKP (PID 0x0C)</div>
                   <div className="text-sm font-semibold text-foreground mt-0.5">
-                    {!t.engine_on || t.rpm <= 0 ? "0 RPM (Mati)" : `${t.rpm} RPM`}
+                    {!t.engine_on || t.rpm <= 0 ? (
+                      "0 RPM (Mati)"
+                    ) : (
+                      <LiveNumber value={t.rpm} suffix=" RPM" />
+                    )}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     Target: {profile.idleRpmRange}

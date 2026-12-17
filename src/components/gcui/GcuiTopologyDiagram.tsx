@@ -1,4 +1,5 @@
-import type { KeyboardEvent } from "react";
+import { useRef, type KeyboardEvent } from "react";
+import { useAnime } from "@/hooks/useAnime";
 import {
   getUnitConnectionState,
   type PiggybackConfig,
@@ -143,6 +144,24 @@ export function GcuiTopologyDiagram({
   const isHighlighted = (id: Exclude<TopologyNodeId, "all">) =>
     activeNode === "all" || activeNode === id;
 
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  useAnime(
+    svgRef,
+    (anime, el) => {
+      const wires = el.querySelectorAll<SVGGeometryElement>('[data-topo-active-wire="true"]');
+      if (wires.length === 0) return;
+      return anime.animate(wires, {
+        strokeWidth: [3.2, 2.2],
+        opacity: [1, 0.72, 1],
+        duration: 420,
+        ease: "outCubic",
+      });
+    },
+    [activeNode],
+    { enabled: activeNode !== "all" },
+  );
+
   const nodes: ReadonlyArray<{
     id: Exclude<TopologyNodeId, "all">;
     x: number;
@@ -254,6 +273,7 @@ export function GcuiTopologyDiagram({
       {/* Crisp Vector Schematic Canvas */}
       <div className="overflow-hidden rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-2 sm:p-3">
         <svg
+          ref={svgRef}
           viewBox="0 0 840 340"
           role="img"
           aria-label={`Skema kelistrikan ${unit.model} (${unit.unit_id})`}
@@ -351,6 +371,9 @@ export function GcuiTopologyDiagram({
           {/* Harness Connections */}
           {/* Battery <-> Alternator */}
           <line
+            data-topo-active-wire={
+              activeNode === "battery" || activeNode === "alternator" ? "true" : undefined
+            }
             x1={171}
             y1={176}
             x2={171}
@@ -361,6 +384,9 @@ export function GcuiTopologyDiagram({
           />
           {/* Battery -> Engine */}
           <path
+            data-topo-active-wire={
+              activeNode === "battery" || activeNode === "powertrain" ? "true" : undefined
+            }
             d="M 230 223 L 248 223 L 248 186 L 266 186"
             fill="none"
             stroke={TONE_COLOR[batteryTone]}
@@ -369,6 +395,9 @@ export function GcuiTopologyDiagram({
           />
           {/* Battery Sense Line -> ESP32 (Divider Q2 + GPIO34) */}
           <path
+            data-topo-active-wire={
+              activeNode === "battery" || activeNode === "esp32_core" ? "true" : undefined
+            }
             d="M 230 236 L 420 236 L 420 162 L 438 162"
             fill="none"
             stroke="var(--gc-primary)"
@@ -377,6 +406,9 @@ export function GcuiTopologyDiagram({
           />
           {/* Engine <-> CAN OBD */}
           <path
+            data-topo-active-wire={
+              activeNode === "powertrain" || activeNode === "can_obd" ? "true" : undefined
+            }
             d="M 398 186 L 414 186 L 414 257 L 438 257"
             fill="none"
             stroke={TONE_COLOR[canTone]}
@@ -385,6 +417,9 @@ export function GcuiTopologyDiagram({
           />
           {/* CAN OBD <-> ESP32 */}
           <line
+            data-topo-active-wire={
+              activeNode === "can_obd" || activeNode === "esp32_core" ? "true" : undefined
+            }
             x1={504}
             y1={180}
             x2={504}
@@ -395,6 +430,9 @@ export function GcuiTopologyDiagram({
           />
           {/* ESP32 -> Wi-Fi RF */}
           <path
+            data-topo-active-wire={
+              activeNode === "esp32_core" || activeNode === "rf_network" ? "true" : undefined
+            }
             d="M 576 152 L 596 152 L 596 186 L 616 186"
             fill="none"
             stroke={TONE_COLOR[rfTone]}
