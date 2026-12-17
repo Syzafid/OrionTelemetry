@@ -143,7 +143,7 @@ jobs:
               "max-age=31536000, immutable",
               "RewriteRule ^docs/?$ /docs/index.html [L]",
               "RewriteRule ^classic(?:/.*)?$ /classic/index.html [L]",
-              "^dipo_api/(?:db\\.php|migrate\\.php|.*\\.sql|\\..*)$ - [F,L]",
+              "^dipo_api/(?:db\\.php|vin_decoder\\.php|migrate\\.php|.*\\.sql|\\..*)$ - [F,L]",
             ];
             for (const snippet of requiredHtaccessSnippets) {
               if (!htaccess.includes(snippet)) {
@@ -169,6 +169,7 @@ jobs:
 
             const expectedPhp = new Set([
               "db.php",
+              "vin_decoder.php",
               "get_data.php",
               "get_live_status.php",
               "simpan_data.php",

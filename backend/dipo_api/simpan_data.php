@@ -17,6 +17,7 @@
 
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/db.php';
+require_once __DIR__ . '/vin_decoder.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendJson(['error' => 'METHOD_NOT_ALLOWED', 'message' => 'Use POST method for telemetry ingest.'], 405);
@@ -326,7 +327,7 @@ $pdo->beginTransaction();
 try {
     // Kunci baris kendaraan sebelum evaluasi state machine agar transisi atomik & bebas race-condition
     $stmtVeh = $pdo->prepare("
-        SELECT `bay`, `vin`, `state`, `status_label`, `v_bat`, `buffer_used`, `last_boot`, `last_seq`, `last_ts_epoch`,
+        SELECT `bay`, `model`, `trim`, `vin`, `state`, `status_label`, `v_bat`, `buffer_used`, `last_boot`, `last_seq`, `last_ts_epoch`,
                `net_zone`, `sync_ssid`, `net_zone_boot`, `net_zone_seq`, `net_zone_ts`
         FROM `vehicles`
         WHERE `unit_id` = :uid
@@ -1018,29 +1019,10 @@ try {
                 // Non-blocking automatic warmup audit logging
             }
 
-            // Auto-update VIN kendaraan jika ECU mengirimkan VIN 17-karakter valid (Mode 0x09 PID 0x02)
-            // dan VIN di database masih kosong, UNREGISTERED, atau placeholder default Mirage
+            // Auto-update VIN / metadata non-destruktif & deteksi pindah unit via ISO 3779 decoder
             $incomingEcuVin = (string)($newestBatchRec['ecu_vin'] ?? '');
-            if (preg_match('/^[A-HJ-NPR-Z0-9]{17}$/', $incomingEcuVin)) {
-                $curVin = strtoupper(trim((string)($vehRow['vin'] ?? '')));
-                if ($curVin === '' || $curVin === 'UNREGISTERED' || $curVin === 'MMBXNA03AFH001201') {
-                    if ($curVin !== $incomingEcuVin) {
-                        $stmtVin = $pdo->prepare("UPDATE `vehicles` SET `vin` = :vin WHERE `unit_id` = :uid");
-                        $stmtVin->execute([':vin' => $incomingEcuVin, ':uid' => $primaryUnitId]);
-                        try {
-                            $stmtVinEv = $pdo->prepare("
-                                INSERT INTO `system_events` (`unit_id`, `event_type`, `severity`, `message`, `created_at`)
-                                VALUES (:uid, 'VIN_AUTO_DETECTED', 'INFO', :msg, NOW())
-                            ");
-                            $stmtVinEv->execute([
-                                ':uid' => $primaryUnitId,
-                                ':msg' => "ECU Mode 0x09 VIN terdeteksi otomatis: {$incomingEcuVin}",
-                            ]);
-                        } catch (Exception $ignored) {
-                            // Non-blocking audit logging
-                        }
-                    }
-                }
+            if ($incomingEcuVin !== '') {
+                processOrionIncomingEcuVin($pdo, $primaryUnitId, is_array($vehRow) ? $vehRow : [], $incomingEcuVin);
             }
 
             $dtcCode = strtoupper(trim((string)$newestBatchRec['dtc']));
@@ -1106,29 +1088,10 @@ try {
             ]);
             $statusUpdated = true;
 
-            // Auto-update VIN kendaraan jika ECU mengirimkan VIN 17-karakter valid (Mode 0x09 PID 0x02)
-            // dan VIN di database masih kosong, UNREGISTERED, atau placeholder default Mirage
+            // Auto-update VIN / metadata non-destruktif & deteksi pindah unit via ISO 3779 decoder
             $incomingEcuVin = (string)($newestBatchRec['ecu_vin'] ?? '');
-            if (preg_match('/^[A-HJ-NPR-Z0-9]{17}$/', $incomingEcuVin)) {
-                $curVin = strtoupper(trim((string)($vehRow['vin'] ?? '')));
-                if ($curVin === '' || $curVin === 'UNREGISTERED' || $curVin === 'MMBXNA03AFH001201') {
-                    if ($curVin !== $incomingEcuVin) {
-                        $stmtVin = $pdo->prepare("UPDATE `vehicles` SET `vin` = :vin WHERE `unit_id` = :uid");
-                        $stmtVin->execute([':vin' => $incomingEcuVin, ':uid' => $primaryUnitId]);
-                        try {
-                            $stmtVinEv = $pdo->prepare("
-                                INSERT INTO `system_events` (`unit_id`, `event_type`, `severity`, `message`, `created_at`)
-                                VALUES (:uid, 'VIN_AUTO_DETECTED', 'INFO', :msg, NOW())
-                            ");
-                            $stmtVinEv->execute([
-                                ':uid' => $primaryUnitId,
-                                ':msg' => "ECU Mode 0x09 VIN terdeteksi otomatis: {$incomingEcuVin}",
-                            ]);
-                        } catch (Exception $ignored) {
-                            // Non-blocking audit logging
-                        }
-                    }
-                }
+            if ($incomingEcuVin !== '') {
+                processOrionIncomingEcuVin($pdo, $primaryUnitId, is_array($vehRow) ? $vehRow : [], $incomingEcuVin);
             }
         }
 

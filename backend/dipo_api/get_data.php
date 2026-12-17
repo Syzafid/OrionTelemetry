@@ -13,6 +13,7 @@
 
 /** @var PDO $pdo */
 $pdo = require __DIR__ . '/db.php';
+require_once __DIR__ . '/vin_decoder.php';
 
 // Single Named Constant ambang batas status online live (Task 2.1)
 // Disetel 10 detik untuk mengakomodasi 5 detik siklus kirim nominal ESP32
@@ -347,6 +348,7 @@ try {
             'model'                => (string)$v['model'],
             'trim'                 => (string)$v['trim'],
             'vin'                  => (string)$v['vin'],
+            'vin_decoded'          => decodeOrionVehicleVin((string)$v['vin']),
             'color'                => (string)$v['color'],
             'status_label'         => (string)$statusLabel,
             'state'                => (string)$state,

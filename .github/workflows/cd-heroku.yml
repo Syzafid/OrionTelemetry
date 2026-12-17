@@ -172,3 +172,4 @@ jobs:
           check_blocked "https://www.oriontelemetry.tech/dipo_api/schema.sql"
           check_blocked "https://www.oriontelemetry.tech/dipo_api/schema_production.sql"
           check_blocked "https://www.oriontelemetry.tech/dipo_api/db.php"
+          check_blocked "https://www.oriontelemetry.tech/dipo_api/vin_decoder.php"

@@ -13,6 +13,7 @@ const docsDestDir = path.join(outputPublicDir, "docs");
 
 const PUBLIC_PHP_FILES = new Set([
   "db.php",
+  "vin_decoder.php",
   "get_data.php",
   "get_live_status.php",
   "simpan_data.php",
@@ -26,7 +27,7 @@ const HTACCESS_CONTENT = `DirectoryIndex index.php index.html
 DirectorySlash Off
 Options -Indexes
 
-<FilesMatch "^(db\\.php|migrate\\.php|.*\\.sql|\\..*)$">
+<FilesMatch "^(db\\.php|vin_decoder\\.php|migrate\\.php|.*\\.sql|\\..*)$">
   Require all denied
 </FilesMatch>
 
@@ -71,7 +72,7 @@ Options -Indexes
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
   # Block direct HTTP access to internal helpers, migrations, SQL dumps, and dotfiles
-  RewriteRule ^dipo_api/(?:db\\.php|migrate\\.php|.*\\.sql|\\..*)$ - [F,L]
+  RewriteRule ^dipo_api/(?:db\\.php|vin_decoder\\.php|migrate\\.php|.*\\.sql|\\..*)$ - [F,L]
 
   # Serve PHP backend endpoints directly
   RewriteRule ^dipo_api/ - [L]
