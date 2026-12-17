@@ -189,6 +189,12 @@ jobs:
                 throw new Error(`Forbidden file packaged into .output/public/dipo_api: ${f}`);
               }
             }
+            const composerCompile = (JSON.parse(fs.readFileSync("composer.json", "utf8")).scripts?.compile ?? []).join(" ");
+            for (const f of expectedPhp) {
+              if (!composerCompile.includes(`backend/dipo_api/${f}`)) {
+                throw new Error(`composer.json scripts.compile missing whitelisted PHP file: backend/dipo_api/${f}`);
+              }
+            }
 
             console.log("Production bundle verification PASSED:", [...actualFiles].sort().join(", "));
           '
