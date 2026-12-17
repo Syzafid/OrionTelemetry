@@ -49,7 +49,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { computeAvgValidRssi } from "@/lib/telemetry-formatters";
 import { cn } from "@/lib/utils";
 import * as m from "motion/react-m";
-import { DURATION, EASE_STANDARD } from "@/lib/motion-tokens";
+import { DURATION, EASE_SMOOTH, SPRING_PILL, SPRING_TAB } from "@/lib/motion-tokens";
 
 const CommandPaletteModal = lazy(loadCommandPaletteModal);
 const WebHelpModal = lazy(loadWebHelpModal);
@@ -380,7 +380,7 @@ export function TopNav() {
                 aria-hidden="true"
               />
               <span className="hidden xl:inline whitespace-nowrap">Cari Cepat</span>
-              <kbd className="hidden md:inline rounded-[4px] border border-hairline bg-background px-1.5 py-0.5 num text-[11px] font-normal text-muted-foreground">
+              <kbd className="hidden md:inline rounded-[4px] border border-hairline bg-background px-1.5 py-0.5 num text-xs font-normal text-muted-foreground">
                 Ctrl+K
               </kbd>
             </button>
@@ -406,7 +406,7 @@ export function TopNav() {
                   }
                   initial={hydratedRef.current ? { opacity: 0, y: -4 } : false}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: DURATION.quick, ease: EASE_STANDARD }}
+                  transition={{ duration: DURATION.quick, ease: EASE_SMOOTH }}
                 >
                   {live
                     ? apiStatus === "CONNECTING"
@@ -877,21 +877,35 @@ export function TopNav() {
                   onMouseEnter={() => prefetchHmiModule(mod.id)}
                   onFocus={() => prefetchHmiModule(mod.id)}
                   className={cn(
-                    "relative flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 border-r border-hairline px-3.5 py-2 font-display text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4 md:px-5",
+                    "relative flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 border-r border-hairline px-3.5 py-2 font-display text-xs transition-[color,background-color,transform] duration-150 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4 md:px-5",
                     on
-                      ? "bg-card font-semibold text-foreground"
+                      ? "font-semibold text-foreground"
                       : "bg-secondary/35 font-medium text-muted-foreground hover:bg-card/70 hover:text-foreground",
                   )}
                 >
-                  <span className={cn("num font-medium", on ? "text-crimson" : "text-dim")}>
+                  {on && (
+                    <m.span
+                      layoutId="module-tab-bg"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-card"
+                      transition={SPRING_PILL}
+                    />
+                  )}
+                  <span
+                    className={cn(
+                      "relative z-10 num font-medium transition-colors",
+                      on ? "text-crimson" : "text-dim",
+                    )}
+                  >
                     {mod.id}
                   </span>
-                  <span>{mod.label}</span>
+                  <span className="relative z-10">{mod.label}</span>
                   {on && (
                     <m.span
                       layoutId="module-tab-indicator"
-                      className="absolute inset-x-0 bottom-0 h-0.5 bg-crimson"
-                      transition={{ duration: DURATION.deliberate, ease: EASE_STANDARD }}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-0.5 bg-crimson"
+                      transition={SPRING_TAB}
                     />
                   )}
                 </button>

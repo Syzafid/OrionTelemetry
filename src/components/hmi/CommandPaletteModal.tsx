@@ -22,11 +22,12 @@ import { buildCrossUiSwitchPath, getCrossUiContextLabel } from "@/lib/dashboard-
 import { resolveExportEndpointUrl } from "@/lib/battery-analytics";
 import { buildFormattedExcelPrettier } from "@/lib/excel-export";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
+import { resolveUnitVinMetadata } from "@/lib/vin-decoder";
 import { Led, fmtV, unitTone, type Tone } from "./primitives";
 import { cn } from "@/lib/utils";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { DURATION, EASE_EXIT, EASE_STANDARD } from "@/lib/motion-tokens";
+import { DURATION, EASE_EXIT, EASE_SMOOTH } from "@/lib/motion-tokens";
 
 export interface CommandPaletteModalProps {
   open: boolean;
@@ -154,11 +155,12 @@ export function CommandPaletteModal({
       .map((u) => {
         const crit = configs[u.unit_id]?.crit_v ?? 11.8;
         const tone = unitTone(u, crit);
+        const vinMeta = resolveUnitVinMetadata(u);
         return {
           id: `unit-${u.unit_id}`,
           group: "UNITS",
           title: `Bay ${u.bay}: ${u.model} ${u.trim}`,
-          subtitle: `${u.unit_id} | VIN ${u.vin} | ${u.status_label}`,
+          subtitle: `${u.unit_id} | VIN ${u.vin}${vinMeta?.chassis_code ? ` (${vinMeta.chassis_code})` : ""} | ${u.status_label}`,
           badge: `${fmtV(u.telemetry.v_bat)}V${u.telemetry.dtc_cnt > 0 ? ` [${u.telemetry.dtc}]` : ""}`,
           tone,
           onSelect: () => {
@@ -408,7 +410,7 @@ export function CommandPaletteModal({
           aria-modal="true"
           aria-label="Palet Perintah Global ORION"
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: { duration: DURATION.quick, ease: EASE_STANDARD } }}
+          animate={{ opacity: 1, transition: { duration: DURATION.quick, ease: EASE_SMOOTH } }}
           exit={{ opacity: 0, transition: { duration: DURATION.instant, ease: EASE_EXIT } }}
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
@@ -422,7 +424,7 @@ export function CommandPaletteModal({
               opacity: 1,
               scale: 1,
               y: 0,
-              transition: { duration: DURATION.quick, ease: EASE_STANDARD },
+              transition: { duration: DURATION.quick, ease: EASE_SMOOTH },
             }}
             exit={{
               opacity: 0,
@@ -431,7 +433,7 @@ export function CommandPaletteModal({
               transition: { duration: DURATION.instant, ease: EASE_EXIT },
             }}
           >
-            <div className="flex shrink-0 items-center gap-2.5 border-b border-hairline px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-ring focus-within:ring-inset">
+            <div className="flex shrink-0 items-center gap-2.5 border-b border-hairline px-4 py-3 focus-within:ring-2 focus-within:ring-ring focus-within:ring-inset">
               <Search
                 size={16}
                 strokeWidth={1.5}
@@ -443,7 +445,7 @@ export function CommandPaletteModal({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari Bay (A-02), Model (Triton), VIN, DTC (P0133), atau Aksi Kontrol..."
+                placeholder="Cari Bay (A-02), Model (Triton), VIN, DTC (P0133), atau Aksi Kontrol"
                 aria-label="Cari unit kendaraan dan perintah ruang kontrol"
                 className="min-h-[44px] flex-1 bg-transparent num text-xs sm:text-sm text-foreground focus:outline-none placeholder:text-dim"
               />
@@ -666,7 +668,7 @@ function FocusHighlight() {
       layoutId="palette-focus-highlight"
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 rounded-[4px] border border-foreground/50 bg-foreground/10"
-      transition={{ duration: DURATION.instant, ease: EASE_STANDARD }}
+      transition={{ duration: DURATION.instant, ease: EASE_SMOOTH }}
     />
   );
 }

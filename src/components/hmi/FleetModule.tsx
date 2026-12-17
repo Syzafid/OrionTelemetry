@@ -50,8 +50,10 @@ import {
 } from "@/data/mockTelemetry";
 import { OrionLogo } from "./OrionLogo";
 import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
+import { TimeRangeSelector } from "@/components/shared/TimeRangeSelector";
 import { PaginationBar } from "./PaginationBar";
 import { UnitQrCode, buildUnitDeepLinkUrl } from "./UnitQrCode";
+import { resolveUnitVinMetadata } from "@/lib/vin-decoder";
 import { Led, Stat, unitTone, fmtV, type Tone } from "./primitives";
 import { computeZoneCounts, extractBayZone, paginateSlice } from "@/lib/pagination";
 import {
@@ -80,6 +82,8 @@ import {
   formatRssiSafe,
   formatUnitStatusLabel,
 } from "@/lib/telemetry-formatters";
+import { computeVoltageChartDomain } from "@/components/gcui/gcui-formatters";
+import { prepareChartTimeSeries, type GcuiTimeRange } from "@/lib/chart-time-series";
 import { cn } from "@/lib/utils";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -253,11 +257,14 @@ export function FleetModule() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<FleetStatusFilter>("ALL");
   const [zoneFilter, setZoneFilter] = useState<string>("ALL");
+  const [modelFilter, setModelFilter] = useState<string>("ALL");
+  const [dtcOnly, setDtcOnly] = useState<boolean>(false);
   const [savedView, setSavedView] = useState<FleetSavedView>("ALL");
   const [sortBy, setSortBy] = useState<FleetSortMode>("PRIORITY");
   const [viewMode, setViewMode] = useState<"CARDS" | "TABLE">("CARDS");
   const [cardPageSize, setCardPageSize] = useState<number>(3);
   const [tablePageSize, setTablePageSize] = useState<number>(10);
+  const [chartRange, setChartRange] = useState<GcuiTimeRange>("all");
   const [page, setPage] = useState(0);
   const filterChipsRef = useSmoothList<HTMLDivElement>();
 
@@ -281,10 +288,10 @@ export function FleetModule() {
   const [pdiTimestamp, setPdiTimestamp] = useState<string>("");
   const [copiedUnitId, setCopiedUnitId] = useState<string | null>(null);
 
-  // Reset page to first slice whenever search, status, zone, savedView, sort, or view changes
+  // Reset page to first slice whenever search, status, zone, model, dtcOnly, savedView, sort, or view changes
   useEffect(() => {
     setPage(0);
-  }, [searchQuery, statusFilter, zoneFilter, savedView, sortBy, viewMode]);
+  }, [searchQuery, statusFilter, zoneFilter, modelFilter, dtcOnly, savedView, sortBy, viewMode]);
 
   useEffect(() => {
     const hasRunningUnit = units.some((u) => u.in_yard && u.telemetry.engine_on);
@@ -428,6 +435,10 @@ export function FleetModule() {
   }, []);
 
   const counts = useMemo(() => computeFleetStatusCounts(units, configs), [units, configs]);
+  const modelOptions = useMemo(
+    () => Array.from(new Set(units.map((u) => u.model))).sort(),
+    [units],
+  );
   const isLiveApi = dataSource === "LIVE_API";
 
   const savedViewCounts = useMemo(() => {
@@ -456,6 +467,17 @@ export function FleetModule() {
         statusFilter,
         sortBy,
       }).filter((u) => {
+        if (modelFilter !== "ALL" && u.model !== modelFilter) return false;
+        if (
+          dtcOnly &&
+          !(
+            u.telemetry.dtc_cnt > 0 ||
+            (u.telemetry.dtc && u.telemetry.dtc !== "NONE") ||
+            Boolean(u.last_obd_snapshot?.dtc_cnt && u.last_obd_snapshot.dtc_cnt > 0)
+          )
+        ) {
+          return false;
+        }
         if (savedView === "ALL") return true;
         if (savedView === "ACTION_NEEDED") {
           const crit = configs[u.unit_id]?.crit_v ?? 11.8;
@@ -469,7 +491,18 @@ export function FleetModule() {
         if (savedView === "OFFLINE") return !getUnitConnectionState(u, isLiveApi).isOnline;
         return true;
       }),
-    [units, configs, history, searchQuery, statusFilter, sortBy, savedView, isLiveApi],
+    [
+      units,
+      configs,
+      history,
+      searchQuery,
+      statusFilter,
+      sortBy,
+      modelFilter,
+      dtcOnly,
+      savedView,
+      isLiveApi,
+    ],
   );
 
   const zoneCounts = useMemo(() => computeZoneCounts(filteredUnits), [filteredUnits]);
@@ -630,6 +663,8 @@ export function FleetModule() {
     setSearchQuery("");
     setStatusFilter("ALL");
     setZoneFilter("ALL");
+    setModelFilter("ALL");
+    setDtcOnly(false);
     setSavedView("ALL");
     setSortBy("PRIORITY");
     setPage(0);
@@ -906,9 +941,46 @@ export function FleetModule() {
                 ))}
               </div>
             )}
+            <div className="ml-1 flex items-center gap-1 border-l border-hairline/80 pl-2 shrink-0">
+              <select
+                aria-label="Filter model armada"
+                value={modelFilter}
+                onChange={(e) => setModelFilter(e.target.value)}
+                className="min-h-[44px] md:min-h-[28px] cursor-pointer rounded-[4px] border border-input bg-background px-2 py-0.5 num text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="ALL">Semua Model</option>
+                {modelOptions.map((modelName) => (
+                  <option key={modelName} value={modelName}>
+                    {modelName}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                aria-pressed={dtcOnly}
+                onClick={() => setDtcOnly((prev) => !prev)}
+                className={cn(
+                  "num inline-flex min-h-[44px] md:min-h-[28px] shrink-0 cursor-pointer items-center rounded-[4px] border px-2 py-0.5 text-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                  dtcOnly
+                    ? "border-crimson/60 bg-crimson/15 font-semibold text-crimson"
+                    : "border-input bg-background/50 text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Hanya Ada DTC
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 ml-auto">
+            {viewMode === "CARDS" && (
+              <TimeRangeSelector
+                value={chartRange}
+                onChange={setChartRange}
+                layoutId="hmi-fleet-range"
+                ariaLabel="Rentang waktu grafik kartu armada"
+                variant="classic"
+              />
+            )}
             {filteredUnits.length > 1 && (
               <label
                 data-guide-target="m02-quickjump"
@@ -953,6 +1025,8 @@ export function FleetModule() {
         {(searchQuery.trim() !== "" ||
           statusFilter !== "ALL" ||
           effectiveZoneFilter !== "ALL" ||
+          modelFilter !== "ALL" ||
+          dtcOnly ||
           savedView !== "ALL") && (
           <div
             ref={filterChipsRef}
@@ -996,6 +1070,28 @@ export function FleetModule() {
                 className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
               >
                 <span>Zona: {effectiveZoneFilter}</span>
+                <X size={11} aria-hidden="true" />
+              </button>
+            )}
+            {modelFilter !== "ALL" && (
+              <button
+                type="button"
+                onClick={() => setModelFilter("ALL")}
+                aria-label={`Hapus filter model ${modelFilter}`}
+                className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+              >
+                <span>Model: {modelFilter}</span>
+                <X size={11} aria-hidden="true" />
+              </button>
+            )}
+            {dtcOnly && (
+              <button
+                type="button"
+                onClick={() => setDtcOnly(false)}
+                aria-label="Hapus filter hanya ada DTC"
+                className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center gap-1 rounded-[4px] border border-hairline bg-secondary/70 px-2.5 py-1 md:py-0.5 text-foreground hover:border-foreground/50"
+              >
+                <span>Hanya Ada DTC</span>
                 <X size={11} aria-hidden="true" />
               </button>
             )}
@@ -1333,8 +1429,17 @@ export function FleetModule() {
               t.rtc_temp_c,
             );
             const c = HEX[tone];
-            const chartMinV = data.length > 0 ? Math.min(...data.map((p) => p.v)) : t.v_bat;
-            const chartMaxV = data.length > 0 ? Math.max(...data.map((p) => p.v)) : t.v_bat;
+            const isSingleCard = pagination.items.length === 1;
+            const cardChartModel = prepareChartTimeSeries(data, chartRange, {
+              maxTicks: isSingleCard ? 6 : 4,
+              compact: !isSingleCard,
+            });
+            const cardChartPoints = cardChartModel.points;
+            const cardYDomain = computeVoltageChartDomain(cardChartPoints, crit);
+            const chartMinV =
+              cardChartPoints.length > 0 ? Math.min(...cardChartPoints.map((p) => p.v)) : t.v_bat;
+            const chartMaxV =
+              cardChartPoints.length > 0 ? Math.max(...cardChartPoints.map((p) => p.v)) : t.v_bat;
             const isCritical = tone === "crimson" || t.v_bat < crit || t.dtc_cnt > 0;
             const isWarmup = t.engine_on;
             const isWarning = tone === "amber";
@@ -1355,8 +1460,6 @@ export function FleetModule() {
             const progressPct = Math.min(100, Math.round((elapsedSec / WARMUP_TARGET_SEC) * 100));
             const isComplete = elapsedSec >= WARMUP_TARGET_SEC;
             const isCopied = copiedUnitId === u.unit_id;
-
-            const isSingleCard = pagination.items.length === 1;
             const cardWidthClasses = cn(
               "w-full",
               cardPageSize > 3 && pagination.items.length > 3
@@ -1593,7 +1696,10 @@ export function FleetModule() {
                         )}
                       >
                         <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                          <AreaChart
+                            data={cardChartPoints}
+                            margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
+                          >
                             <defs>
                               <linearGradient id={`g-${u.unit_id}`} x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="0%" stopColor={c} stopOpacity={0.45} />
@@ -1601,23 +1707,30 @@ export function FleetModule() {
                               </linearGradient>
                             </defs>
                             <XAxis
-                              dataKey="t"
+                              dataKey={cardChartModel.useNumericAxis ? "ts" : "t"}
+                              type={cardChartModel.useNumericAxis ? "number" : "category"}
+                              {...(cardChartModel.useNumericAxis
+                                ? { domain: cardChartModel.domain, ticks: cardChartModel.ticks }
+                                : {})}
+                              tickFormatter={cardChartModel.formatTick}
                               tick={{
                                 fill: "var(--muted-foreground)",
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontFamily: "JetBrains Mono",
                               }}
                               interval="preserveStartEnd"
-                              minTickGap={28}
+                              minTickGap={40}
+                              padding={{ left: 4, right: 8 }}
                               axisLine={{ stroke: "var(--chart-grid)" }}
                               tickLine={false}
                             />
                             <YAxis
-                              domain={[11.0, 14.8]}
+                              domain={cardYDomain}
                               width={44}
+                              tickFormatter={(val: number) => `${Number(val).toFixed(1)}`}
                               tick={{
                                 fill: "var(--muted-foreground)",
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontFamily: "JetBrains Mono",
                               }}
                               axisLine={false}
@@ -1636,14 +1749,27 @@ export function FleetModule() {
                             <Area
                               type="monotone"
                               dataKey="v"
+                              name="Tegangan Aki (V)"
                               stroke={c}
                               strokeWidth={1.5}
                               fill={`url(#g-${u.unit_id})`}
+                              dot={
+                                cardChartPoints.length <= 2
+                                  ? { r: 3.5, fill: c }
+                                  : cardChartPoints.length <= 18
+                                    ? { r: 2, fill: c, strokeWidth: 0 }
+                                    : false
+                              }
                               isAnimationActive={chartIntro}
                             />
                           </AreaChart>
                         </ResponsiveContainer>
                       </div>
+                      {cardChartModel.sparseNotice && (
+                        <p className="num text-xs text-muted-foreground">
+                          {cardChartModel.sparseNotice}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -1962,6 +2088,7 @@ function PdiCertificateModal({
     t.rtc_temp_c,
   );
   const deepLinkUrl = buildUnitDeepLinkUrl(unit.unit_id, "fleet");
+  const vinMeta = resolveUnitVinMetadata(unit);
 
   const handleCopyModalUrl = async () => {
     await copyTextSafe(deepLinkUrl);
@@ -2146,6 +2273,12 @@ function PdiCertificateModal({
           <div>
             <div className="label-hmi text-xs">Nomor Rangka (VIN)</div>
             <div className="num mt-0.5 text-xs font-semibold text-foreground">{unit.vin}</div>
+            {vinMeta && (
+              <div className="num mt-0.5 text-xs text-muted-foreground">
+                {vinMeta.summary}
+                {vinMeta.chassis_code ? ` · ${vinMeta.chassis_code}` : ""}
+              </div>
+            )}
           </div>
           <div>
             <div className="label-hmi text-xs">Lokasi Bay</div>

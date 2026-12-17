@@ -1,11 +1,24 @@
 import { useMemo, useState } from "react";
-import { Activity, CheckCircle2, Clock } from "lucide-react";
+import { Activity, CheckCircle2, Clock, Download, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { LiveNumber } from "@/components/shared/LiveNumber";
 import { useSmoothList } from "@/hooks/useSmoothList";
 import { ALT_VERIFY_V, voltageHistory } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
+import {
+  buildWarmupHistoryCsv,
+  DAY_OF_WEEK_OPTIONS,
+  DEFAULT_TEMPORAL_FILTER,
+  downloadCsvFile,
+  filterWarmupSessions,
+  formatShortDayLabel,
+  hasActiveTemporalFilter,
+  toLocalIsoDate,
+  type TemporalFilterState,
+  type WarmupSopFilter,
+} from "@/lib/log-filters";
 import {
   formatWarmupMmSs,
   isUnitWarmingUp,
@@ -32,6 +45,10 @@ type WarmupFilter = "ALL" | "URGENT" | "ACTIVE";
 export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
   const { units, configs, history, auditLogs, dataSource } = useTelemetry();
   const [filter, setFilter] = useState<WarmupFilter>("ALL");
+  const [historyUnitId, setHistoryUnitId] = useState<string>("ALL");
+  const [historySop, setHistorySop] = useState<WarmupSopFilter>("ALL");
+  const [historyTemporal, setHistoryTemporal] =
+    useState<TemporalFilterState>(DEFAULT_TEMPORAL_FILTER);
   const isCompact = useGcuiIsCompact();
   const warmupMobileRef = useSmoothList<HTMLUListElement>();
   const warmupTableBodyRef = useSmoothList<HTMLTableSectionElement>();
@@ -104,6 +121,36 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
     return out;
   }, [auditLogs, unitMap]);
 
+  const filteredHistoryRows = useMemo(
+    () =>
+      filterWarmupSessions(warmupHistoryRows, {
+        unitId: historyUnitId,
+        sopStatus: historySop,
+        temporal: historyTemporal,
+      }),
+    [warmupHistoryRows, historyUnitId, historySop, historyTemporal],
+  );
+
+  const hasHistoryFilters =
+    historyUnitId !== "ALL" || historySop !== "ALL" || hasActiveTemporalFilter(historyTemporal);
+
+  const resetHistoryFilters = () => {
+    setHistoryUnitId("ALL");
+    setHistorySop("ALL");
+    setHistoryTemporal(DEFAULT_TEMPORAL_FILTER);
+  };
+
+  const handleExportWarmupCsv = () => {
+    const csv = buildWarmupHistoryCsv(filteredHistoryRows);
+    downloadCsvFile(csv, `orion-pemanasan-${toLocalIsoDate(new Date())}.csv`);
+    toast.success(`Ekspor CSV sesi pemanasan (${filteredHistoryRows.length} baris) dimulai.`);
+  };
+
+  const formatHistoryTime = (row: ParsedWarmupSessionRow) => {
+    const day = formatShortDayLabel(row.rawTimestamp ?? row.timestamp);
+    return day ? `${day} · ${row.timestamp}` : row.timestamp;
+  };
+
   return (
     <div className="flex flex-col">
       <GcuiPageHeader
@@ -112,8 +159,8 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
         subtitle="Deteksi otomatis pemanasan mesin & pengisian alternator (>= 13.50 V) dari telemetri ESP32"
       />
 
-      <div className="space-y-5 p-4 sm:p-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="space-y-6 p-4 sm:p-6">
+        <div className="gcui-stagger-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <GcuiKpiCard
             label="Prioritas Segera"
             value={<LiveNumber value={counts.urgent} />}
@@ -166,7 +213,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                   key={opt.id}
                   type="button"
                   onClick={() => setFilter(opt.id)}
-                  className={`gcui-focus min-h-[44px] rounded-[4px] border px-3 text-xs font-medium transition-colors lg:min-h-[32px] ${
+                  className={`gcui-focus min-h-[44px] rounded-[6px] border px-3 text-xs font-medium transition-colors lg:min-h-[36px] ${
                     filter === opt.id
                       ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
                       : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"
@@ -423,7 +470,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                                 e.stopPropagation();
                                 onInspectUnit(unit.unit_id);
                               }}
-                              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[34px]"
+                              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
                             >
                               <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Pantau Unit</span>
@@ -444,17 +491,121 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
           subtitle="Tercatat otomatis oleh server saat mesin menyala (RPM > 0 atau voltase >= 13.50 V) hingga sesi selesai"
           noPadding
           actions={
-            <span className="gcui-mono text-xs text-[var(--gc-ink-muted)]">
-              {warmupHistoryRows.length} sesi tercatat
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="gcui-mono text-xs text-[var(--gc-ink-muted)]">
+                {filteredHistoryRows.length} sesi tercatat
+              </span>
+              {hasHistoryFilters && (
+                <button
+                  type="button"
+                  onClick={resetHistoryFilters}
+                  className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reset
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleExportWarmupCsv}
+                disabled={filteredHistoryRows.length === 0}
+                className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium disabled:opacity-50 lg:min-h-[36px]"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Ekspor CSV
+              </button>
+            </div>
           }
         >
-          {warmupHistoryRows.length === 0 ? (
+          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-4 py-3 text-xs">
+            <select
+              aria-label="Pilih unit riwayat pemanasan"
+              value={historyUnitId}
+              onChange={(e) => setHistoryUnitId(e.target.value)}
+              className="gcui-focus gcui-control h-11 rounded-[6px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
+            >
+              <option value="ALL">Semua Unit</option>
+              {units.map((u) => (
+                <option key={u.unit_id} value={u.unit_id}>
+                  {u.bay} · {u.model}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Status SOP pemanasan"
+              value={historySop}
+              onChange={(e) => setHistorySop(e.target.value as WarmupSopFilter)}
+              className="gcui-focus gcui-control h-11 rounded-[6px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
+            >
+              <option value="ALL">Semua Status SOP</option>
+              <option value="PASS">SOP Lolos</option>
+              <option value="STARTED">Dimulai</option>
+              <option value="INCOMPLETE">Belum Tuntas</option>
+            </select>
+
+            <select
+              aria-label="Hari sesi pemanasan"
+              value={historyTemporal.dayOfWeek}
+              onChange={(e) =>
+                setHistoryTemporal((prev) => ({
+                  ...prev,
+                  dayOfWeek: e.target.value as TemporalFilterState["dayOfWeek"],
+                }))
+              }
+              className="gcui-focus gcui-control h-11 rounded-[6px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
+            >
+              {DAY_OF_WEEK_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="date"
+              aria-label="Tanggal mulai riwayat pemanasan"
+              value={historyTemporal.fromDate}
+              onChange={(e) => {
+                const val = e.target.value;
+                setHistoryTemporal((prev) => ({
+                  ...prev,
+                  fromDate: val,
+                  timePreset: val || prev.toDate ? "CUSTOM" : "ALL",
+                }));
+              }}
+              className="gcui-focus gcui-control h-11 rounded-[6px] bg-[var(--gc-surface)] px-2 text-xs text-[var(--gc-ink)] lg:h-9"
+            />
+            <input
+              type="date"
+              aria-label="Tanggal akhir riwayat pemanasan"
+              value={historyTemporal.toDate}
+              onChange={(e) => {
+                const val = e.target.value;
+                setHistoryTemporal((prev) => ({
+                  ...prev,
+                  toDate: val,
+                  timePreset: val || prev.fromDate ? "CUSTOM" : "ALL",
+                }));
+              }}
+              className="gcui-focus gcui-control h-11 rounded-[6px] bg-[var(--gc-surface)] px-2 text-xs text-[var(--gc-ink)] lg:h-9"
+            />
+          </div>
+
+          {filteredHistoryRows.length === 0 ? (
             <div className="p-6">
               <GcuiEmptyState
                 icon={<Clock className="h-7 w-7 text-[var(--gc-ink-muted)]" />}
-                title="Belum ada sesi pemanasan otomatis tercatat"
-                description="Sesi akan tercatat otomatis ketika server mendeteksi lonjakan alternator >= 13.50 V atau putaran mesin RPM > 0"
+                title={
+                  warmupHistoryRows.length === 0
+                    ? "Belum ada sesi pemanasan otomatis tercatat"
+                    : "Tidak ada sesi pemanasan yang sesuai filter"
+                }
+                description={
+                  warmupHistoryRows.length === 0
+                    ? "Sesi akan tercatat otomatis ketika server mendeteksi lonjakan alternator >= 13.50 V atau putaran mesin RPM > 0"
+                    : "Ubah unit, status SOP, atau rentang tanggal filter"
+                }
               />
             </div>
           ) : isCompact ? (
@@ -462,14 +613,16 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
               aria-label="Daftar riwayat sesi pemanasan otomatis"
               className="divide-y divide-[var(--gc-border)]"
             >
-              {warmupHistoryRows.map((log) => (
+              {filteredHistoryRows.map((log) => (
                 <li key={log.id} className="space-y-2 p-4 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-medium text-[var(--gc-ink)]">
                         {log.bay} · {log.model}
                       </p>
-                      <p className="gcui-mono text-[var(--gc-ink-muted)]">{log.timestamp}</p>
+                      <p className="gcui-mono text-[var(--gc-ink-muted)]">
+                        {formatHistoryTime(log)}
+                      </p>
                     </div>
                     <GcuiStatusPill
                       label={
@@ -515,13 +668,13 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                   </tr>
                 </thead>
                 <tbody ref={warmupTableBodyRef} className="divide-y divide-[var(--gc-border)]">
-                  {warmupHistoryRows.map((log) => (
+                  {filteredHistoryRows.map((log) => (
                     <tr key={log.id} className="hover:bg-[var(--gc-hover)]" title={log.note}>
                       <td className="py-2.5 pl-4 pr-3 whitespace-nowrap font-medium text-[var(--gc-ink)]">
                         {log.bay} · {log.model}
                       </td>
                       <td className="px-3 py-2.5 gcui-mono text-[var(--gc-ink-secondary)] whitespace-nowrap">
-                        {log.timestamp}
+                        {formatHistoryTime(log)}
                       </td>
                       <td className="px-3 py-2.5 text-right gcui-mono whitespace-nowrap">
                         {log.durationSec !== null ? formatWarmupMmSs(log.durationSec) : "--"}

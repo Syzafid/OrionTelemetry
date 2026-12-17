@@ -1,3 +1,4 @@
+import { formatWibClock } from "@/lib/chart-time-series";
 import { cn } from "@/lib/utils";
 
 export interface TelemetryTooltipEntry {
@@ -6,6 +7,7 @@ export interface TelemetryTooltipEntry {
   dataKey?: string | number | undefined;
   color?: string | undefined;
   stroke?: string | undefined;
+  payload?: { tooltipTime?: string; t?: string; ts?: number } | undefined;
 }
 
 export interface TelemetryChartTooltipProps {
@@ -55,12 +57,22 @@ export function TelemetryChartTooltip({
 
   const voltageItem = validItems.find((item) => String(item.dataKey ?? "") === "v");
   const voltageVal = typeof voltageItem?.value === "number" ? voltageItem.value : null;
-  const headerText =
-    label !== undefined && label !== null && String(label).trim() !== ""
-      ? labelPrefix
-        ? `${labelPrefix} ${String(label)}`
-        : String(label)
-      : "Pembacaan Sampel";
+  const rawPayload = validItems[0]?.payload;
+  let resolvedLabelText = "";
+  if (typeof rawPayload?.tooltipTime === "string" && rawPayload.tooltipTime.trim() !== "") {
+    resolvedLabelText = rawPayload.tooltipTime.trim();
+  } else if (typeof label === "number" && Number.isFinite(label) && label > 1_000_000_000) {
+    resolvedLabelText = `${formatWibClock(label, { showSeconds: true })} WIB`;
+  } else if (typeof rawPayload?.t === "string" && rawPayload.t.trim() !== "") {
+    resolvedLabelText = rawPayload.t.trim();
+  } else if (label !== undefined && label !== null) {
+    resolvedLabelText = String(label).trim();
+  }
+  const headerText = resolvedLabelText
+    ? labelPrefix
+      ? `${labelPrefix} ${resolvedLabelText}`
+      : resolvedLabelText
+    : "Pembacaan Sampel";
 
   const isGcui = variant === "gcui";
   const hasCrit = typeof critV === "number" && Number.isFinite(critV) && voltageVal !== null;

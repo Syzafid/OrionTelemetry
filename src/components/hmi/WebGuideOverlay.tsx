@@ -1187,12 +1187,7 @@ export function WebGuideOverlay({ open, initialTrack = "01", onClose }: WebGuide
                 sizePreset === "slim" ? "px-2.5 py-2" : "px-3 py-2.5",
               )}
             >
-              <h3
-                className={cn(
-                  "font-display font-semibold tracking-tight text-foreground",
-                  sizePreset === "slim" ? "text-[13px] leading-snug" : "text-[14px] leading-snug",
-                )}
-              >
+              <h3 className="font-display text-sm font-semibold leading-snug text-foreground">
                 {currentStep.title}
               </h3>
               <p

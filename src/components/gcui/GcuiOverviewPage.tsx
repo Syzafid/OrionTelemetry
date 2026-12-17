@@ -24,15 +24,16 @@ import { ALT_VERIFY_V, getUnitConnectionState, voltageHistory } from "@/data/moc
 import { buildExportFilename, resolveExportTimeWindow } from "@/lib/battery-analytics";
 import { buildFormattedExcelPrettier } from "@/lib/excel-export";
 import { classifyUnitHealthCategory, computeFleetStatusCounts } from "@/lib/fleet-filter";
+import { buildConfigAckSummary, buildFleetDtcSummary } from "@/lib/log-filters";
 import { computeZoneCounts } from "@/lib/pagination";
 import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
+import { TimeRangeSelector } from "@/components/shared/TimeRangeSelector";
 import { LiveNumber } from "@/components/shared/LiveNumber";
 import { useSmoothList } from "@/hooks/useSmoothList";
 import {
   computeVoltageChartDomain,
-  filterSeriesByTimeRange,
   formatGcuiStatusLabel,
-  GCUI_TIME_RANGE_OPTIONS,
+  prepareChartTimeSeries,
   resolveUnitVoltageSeries,
   type GcuiTimeRange,
   type ResolvedVoltageSeries,
@@ -51,12 +52,14 @@ interface GcuiOverviewPageProps {
   onNavigateView: (view: GcuiViewId, unitId?: string) => void;
   onInspectUnit: (unitId: string) => void;
   onOpenRegister: () => void;
+  onOpenExport?: (format: "EXCEL" | "CSV", unitIds?: string[]) => void;
 }
 
 export function GcuiOverviewPage({
   onNavigateView,
   onInspectUnit,
   onOpenRegister,
+  onOpenExport,
 }: GcuiOverviewPageProps) {
   const {
     units,
@@ -92,6 +95,13 @@ export function GcuiOverviewPage({
     const sum = units.reduce((acc, u) => acc + u.telemetry.v_bat, 0);
     return sum / units.length;
   }, [units]);
+
+  const fleetDtc = useMemo(() => buildFleetDtcSummary(units), [units]);
+  const ackSummary = useMemo(() => buildConfigAckSummary(units, configs), [units, configs]);
+  const vinChangedCount = useMemo(
+    () => auditLogs.filter((ev) => ev.event_type === "VIN_CHANGED").length,
+    [auditLogs],
+  );
 
   const urgentUnits = useMemo(() => {
     return units
@@ -144,10 +154,11 @@ export function GcuiOverviewPage({
     );
   }, [effectiveChartUnit, history, dataSource]);
 
-  const chartSeries = useMemo(
-    () => filterSeriesByTimeRange(resolvedChartSeries.points, timeRange),
+  const chartModel = useMemo(
+    () => prepareChartTimeSeries(resolvedChartSeries.points, timeRange, { maxTicks: 6 }),
     [resolvedChartSeries.points, timeRange],
   );
+  const chartSeries = chartModel.points;
 
   const chartStats = useMemo(() => {
     if (chartSeries.length === 0) return { min: 0, max: 0, avg: 0 };
@@ -204,7 +215,7 @@ export function GcuiOverviewPage({
               <button
                 type="button"
                 onClick={pollNow}
-                className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+                className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Segarkan</span>
@@ -213,15 +224,15 @@ export function GcuiOverviewPage({
             <button
               type="button"
               onClick={() => window.print()}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <Printer className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Cetak Laporan</span>
             </button>
             <button
               type="button"
-              onClick={handleExportExcel}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+              onClick={() => (onOpenExport ? onOpenExport("EXCEL") : handleExportExcel())}
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ekspor Excel</span>
@@ -229,7 +240,7 @@ export function GcuiOverviewPage({
             <button
               type="button"
               onClick={onOpenRegister}
-              className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium lg:min-h-[36px]"
+              className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3.5 text-xs font-medium lg:min-h-[36px]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Daftarkan Unit</span>
@@ -238,11 +249,11 @@ export function GcuiOverviewPage({
         }
       />
 
-      <div className="space-y-5 p-4 sm:p-6">
+      <div className="space-y-6 p-4 sm:p-6">
         {/* 4 KPI Summary Cards */}
         <section
           aria-label="Ringkasan KPI armada"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="gcui-stagger-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
           <GcuiKpiCard
             label="Total Unit & Koneksi"
@@ -287,8 +298,77 @@ export function GcuiOverviewPage({
           />
         </section>
 
+        {/* Compact Operational Alert Radar */}
+        <section
+          aria-label="Radar status operasional"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+        >
+          <button
+            type="button"
+            onClick={() => onNavigateView("diagnostics", fleetDtc.unitsWithDtc[0]?.unit_id)}
+            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 py-3 text-left hover:bg-[var(--gc-hover)]"
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-[var(--gc-ink-muted)]">
+                Diagnostik DTC Armada
+              </p>
+              <p className="mt-0.5 gcui-mono text-sm font-medium text-[var(--gc-ink)]">
+                {fleetDtc.unitsWithDtc.length > 0
+                  ? `${fleetDtc.unitsWithDtc.length} unit · ${fleetDtc.totalDtcCodes} kode`
+                  : "0 kode aktif (Nominal)"}
+              </p>
+            </div>
+            <ChevronRight
+              className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]"
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigateView("config", ackSummary.pendingUnits[0]?.unit_id)}
+            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 py-3 text-left hover:bg-[var(--gc-hover)]"
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-[var(--gc-ink-muted)]">
+                Antrean Piggyback ACK
+              </p>
+              <p className="mt-0.5 gcui-mono text-sm font-medium text-[var(--gc-ink)]">
+                {ackSummary.pendingUnits.length > 0
+                  ? `${ackSummary.pendingUnits.length} menunggu · ${ackSummary.syncedCount} sinkron`
+                  : `Semua ${ackSummary.syncedCount} unit sinkron`}
+              </p>
+            </div>
+            <ChevronRight
+              className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]"
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigateView("presence")}
+            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 py-3 text-left hover:bg-[var(--gc-hover)]"
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-[var(--gc-ink-muted)]">
+                Deteksi Pindah Unit (VIN)
+              </p>
+              <p className="mt-0.5 gcui-mono text-sm font-medium text-[var(--gc-ink)]">
+                {vinChangedCount > 0
+                  ? `${vinChangedCount} peringatan pergantian VIN`
+                  : "0 anomali perpindahan alat"}
+              </p>
+            </div>
+            <ChevronRight
+              className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]"
+              aria-hidden="true"
+            />
+          </button>
+        </section>
+
         {/* Primary 2-column Cloud Monitoring + Active Alerts */}
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <GcuiCard
             title="Tren Tegangan Aki"
             subtitle={
@@ -300,27 +380,13 @@ export function GcuiOverviewPage({
             actions={
               effectiveChartUnit ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <div
-                    role="group"
-                    aria-label="Rentang waktu grafik"
-                    className="inline-flex flex-wrap rounded-[4px] border border-[var(--gc-control-border)] bg-[var(--gc-surface-alt)] p-0.5"
-                  >
-                    {GCUI_TIME_RANGE_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setTimeRange(opt.id)}
-                        className={cn(
-                          "gcui-focus min-h-[44px] min-w-[44px] rounded-[3px] px-2.5 text-xs font-medium lg:min-h-[28px] lg:min-w-0 lg:px-2",
-                          timeRange === opt.id
-                            ? "bg-[var(--gc-surface)] text-[var(--gc-primary)] shadow-sm"
-                            : "text-[var(--gc-ink-secondary)] hover:text-[var(--gc-ink)]",
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
+                  <TimeRangeSelector
+                    value={timeRange}
+                    onChange={setTimeRange}
+                    layoutId="gcui-overview-range"
+                    ariaLabel="Rentang waktu grafik"
+                    variant="gcui"
+                  />
                   <select
                     aria-label="Pilih unit untuk grafik monitoring"
                     value={effectiveChartUnit.unit_id}
@@ -328,7 +394,7 @@ export function GcuiOverviewPage({
                       setChartUnitId(e.target.value);
                       selectUnit(e.target.value);
                     }}
-                    className="gcui-focus gcui-control h-11 rounded-[4px] bg-[var(--gc-surface)] px-2 text-xs text-[var(--gc-ink)] lg:h-9"
+                    className="gcui-focus gcui-control h-11 rounded-[6px] bg-[var(--gc-surface)] px-2 text-xs text-[var(--gc-ink)] lg:h-9"
                   >
                     {units.map((u) => (
                       <option key={u.unit_id} value={u.unit_id}>
@@ -373,7 +439,7 @@ export function GcuiOverviewPage({
                   </div>
                 </div>
 
-                <div className="h-[260px] w-full">
+                <div className="h-[296px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={chartSeries}
@@ -385,7 +451,14 @@ export function GcuiOverviewPage({
                         vertical={false}
                       />
                       <XAxis
-                        dataKey="t"
+                        dataKey={chartModel.useNumericAxis ? "ts" : "t"}
+                        type={chartModel.useNumericAxis ? "number" : "category"}
+                        {...(chartModel.useNumericAxis
+                          ? { domain: chartModel.domain, ticks: chartModel.ticks }
+                          : {})}
+                        tickFormatter={chartModel.formatTick}
+                        minTickGap={42}
+                        interval="preserveStartEnd"
                         padding={{ left: 6, right: 14 }}
                         tick={{ fontSize: 12, fill: "var(--gc-ink-muted)" }}
                         axisLine={{ stroke: "var(--gc-border)" }}
@@ -427,16 +500,30 @@ export function GcuiOverviewPage({
                         strokeWidth={2}
                         fill="var(--gc-primary)"
                         fillOpacity={0.1}
-                        dot={chartSeries.length <= 2 ? { r: 4, fill: "var(--gc-primary)" } : false}
+                        dot={
+                          chartSeries.length <= 2
+                            ? { r: 4, fill: "var(--gc-primary)" }
+                            : chartSeries.length <= 20
+                              ? { r: 2.5, fill: "var(--gc-primary)", strokeWidth: 0 }
+                              : false
+                        }
                         isAnimationActive={false}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
-                {resolvedChartSeries.isSinglePointLive && (
-                  <p className="text-xs text-[var(--gc-ink-muted)]">
-                    Baru {chartSeries.length} sampel asli tersimpan di MySQL; menunggu paket kirim
-                    ESP32 berikutnya untuk membentuk kurva.
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--gc-ink-muted)]">
+                  <span className="gcui-mono">{chartModel.windowCaption}</span>
+                  {resolvedChartSeries.isSinglePointLive && (
+                    <span>
+                      Baru {chartSeries.length} sampel asli tersimpan di MySQL; menunggu paket kirim
+                      ESP32 berikutnya untuk membentuk kurva.
+                    </span>
+                  )}
+                </div>
+                {chartModel.sparseNotice && (
+                  <p className="rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] px-3 py-2 text-xs text-[var(--gc-ink-secondary)]">
+                    {chartModel.sparseNotice}
                   </p>
                 )}
               </div>

@@ -1,6 +1,6 @@
 import { Flame, LayoutDashboard, Menu, Server } from "lucide-react";
 import * as m from "motion/react-m";
-import { SPRING_LAYOUT } from "@/lib/motion-tokens";
+import { SPRING_PILL, SPRING_TAB } from "@/lib/motion-tokens";
 import type { GcuiViewId } from "./gcui-types";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +52,7 @@ export function GcuiMobileBottomNav({
   return (
     <nav
       aria-label="Navigasi cepat mobile"
-      className="gcui-no-print fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 border-t border-[var(--gc-border)] bg-[var(--gc-surface)] lg:hidden"
+      className="gcui-no-print fixed inset-x-0 bottom-0 z-30 grid min-h-16 grid-cols-4 border-t border-[var(--gc-border)] bg-[var(--gc-surface)] pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -64,22 +64,37 @@ export function GcuiMobileBottomNav({
             onClick={() => onSelectView(item.id)}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "gcui-focus relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 text-xs font-medium transition-colors",
+              "gcui-focus relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 text-xs font-medium transition-[color,transform] duration-150 active:scale-95",
               isActive
-                ? "bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+                ? "text-[var(--gc-active-fg)]"
                 : "text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
             )}
           >
             {isActive && (
               <m.span
-                layoutId="gcui-mobile-nav-active"
-                transition={SPRING_LAYOUT}
+                layoutId="gcui-mobile-nav-pill"
+                transition={SPRING_PILL}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-3 top-0 h-[2px] rounded-b-full bg-[var(--gc-primary)]"
+                className="pointer-events-none absolute inset-1.5 rounded-[8px] bg-[var(--gc-active-bg)]"
               />
             )}
-            <span className="relative inline-flex">
-              <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            {isActive && (
+              <m.span
+                layoutId="gcui-mobile-nav-active"
+                transition={SPRING_TAB}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3 top-0 z-10 h-[2px] rounded-b-full bg-[var(--gc-primary)]"
+              />
+            )}
+            <span className="relative z-10 inline-flex">
+              <Icon
+                className={cn(
+                  "h-5 w-5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                  isActive && "scale-105",
+                )}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               {item.badge > 0 && (
                 <span
                   className={cn(
@@ -93,7 +108,7 @@ export function GcuiMobileBottomNav({
                 </span>
               )}
             </span>
-            <span>{item.label}</span>
+            <span className="relative z-10">{item.label}</span>
           </button>
         );
       })}
@@ -103,7 +118,7 @@ export function GcuiMobileBottomNav({
         onClick={onOpenMenu}
         className="gcui-focus flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"
       >
-        <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+        <Menu className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
         <span>Menu</span>
       </button>
     </nav>

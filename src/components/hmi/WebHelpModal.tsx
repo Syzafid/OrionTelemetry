@@ -110,7 +110,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
           <DialogTitle className="font-display text-lg font-semibold tracking-tight text-foreground">
             Bantuan Penggunaan Web ORION
           </DialogTitle>
-          <DialogDescription className="text-[13px] leading-relaxed text-muted-foreground">
+          <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
             Panduan fungsi tiap menu di browser, arti warna indikator, dan pintasan keyboard. Saat
             panduan sorotan berjalan, layar tetap bisa diklik dan digulir; kartu panduan juga bisa
             diseret, diperkecil, atau dibebaskan dari lapisan gelap.
@@ -168,7 +168,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                       </span>
                     )}
                   </div>
-                  <p className="text-[13px] leading-relaxed text-muted-foreground">
+                  <p className="text-sm leading-relaxed text-muted-foreground">
                     {activeTrack.summary}
                   </p>
                 </div>
@@ -194,7 +194,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                       <div className="font-display text-sm font-semibold text-foreground">
                         {step.title}
                       </div>
-                      <p className="text-[13px] leading-relaxed text-muted-foreground">
+                      <p className="text-sm leading-relaxed text-muted-foreground">
                         {step.description}
                       </p>
                       <p className="text-xs leading-relaxed text-foreground/90">
@@ -235,7 +235,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                           </span>
                         )}
                       </div>
-                      <p className="text-[13px] leading-relaxed text-muted-foreground">
+                      <p className="text-sm leading-relaxed text-muted-foreground">
                         {track.summary}
                       </p>
                     </div>
@@ -272,7 +272,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                 <h3 className="font-display text-sm font-semibold text-foreground">
                   Sumber Data di Bilah Atas
                 </h3>
-                <div className="space-y-2 text-[13px] leading-relaxed text-muted-foreground">
+                <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
                   <div className="rounded-[4px] border border-hairline bg-secondary/45 p-3">
                     <strong className="num text-xs text-foreground">MODE SIMULASI</strong>:
                     Menjalankan 12 unit contoh secara lokal di browser untuk mencoba seluruh
@@ -309,9 +309,7 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                       >
                         {item.label}
                       </span>
-                      <p className="text-[13px] leading-relaxed text-muted-foreground">
-                        {item.desc}
-                      </p>
+                      <p className="text-sm leading-relaxed text-muted-foreground">{item.desc}</p>
                     </div>
                   ))}
                 </div>
@@ -327,14 +325,14 @@ export function WebHelpModal({ open, onClose, onStartGuide }: WebHelpModalProps)
                     key={sc.keys}
                     className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[4px] border border-hairline bg-secondary/45 p-3"
                   >
-                    <span className="text-[13px] text-muted-foreground">{sc.desc}</span>
+                    <span className="text-sm text-muted-foreground">{sc.desc}</span>
                     <kbd className="w-fit shrink-0 rounded-[4px] border border-hairline bg-background px-2.5 py-1 num text-xs font-medium text-foreground">
                       {sc.keys}
                     </kbd>
                   </div>
                 ))}
               </div>
-              <div className="rounded-[4px] border border-hairline/80 bg-secondary/35 p-3 text-[13px] leading-relaxed text-muted-foreground">
+              <div className="rounded-[4px] border border-hairline/80 bg-secondary/35 p-3 text-sm leading-relaxed text-muted-foreground">
                 Pada perangkat desktop yang mendukung, tombol layar penuh tersedia di pojok kanan
                 atas dashboard. Tombol Alarm Suara di bilah atas juga bisa diaktifkan jika ingin
                 mendengar bunyi peringatan saat ada kondisi kritis.

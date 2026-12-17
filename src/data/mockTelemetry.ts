@@ -4,6 +4,10 @@
  * so these can be swapped for real API responses without refactoring the UI.
  */
 
+import type { VinDecodedMetadata } from "@/lib/vin-decoder";
+
+export type { VinDecodedMetadata };
+
 /** Raw payload as published by the ESP32 node each wake cycle. */
 export interface TelemetryPayload {
   unit_id: string;
@@ -103,6 +107,7 @@ export interface VehicleUnit {
   model: string;
   trim: string;
   vin: string;
+  vin_decoded?: VinDecodedMetadata | null;
   color: string;
   status_label: string;
   state: SimState;
@@ -188,6 +193,7 @@ export interface VoltagePoint {
   ts?: number;
   rpm?: number;
   temp_c?: number;
+  rtc_temp_c?: number;
   engine_on?: boolean;
 }
 
@@ -879,35 +885,57 @@ export const EXPANDED_YARD_UNITS: VehicleUnit[] = [
 ];
 
 /**
- * Deterministic 24h voltage curve with hourly epoch timestamps (`ts`) tailored to the unit profile:
- * - Charging (`warm = true`): rises from 12.35V to `endV` (~14.2V)
- * - Healthy Standby (`endV >= 12.55`): gentle/minimal drift (`~0 to -1.5 mV/h`) so OLS classifies as Stable
- * - Warning / Critical (`endV < 12.55`): realistic discharge slope (`-18 to -35 mV/h`) for accurate TTC estimation
+ * Deterministic 24h multi-resolution voltage curve ending at 12:00 WIB (2026-10-15T12:00:00+07:00):
+ * - 24h..6h ago: hourly (19 pts, step 60m)
+ * - 6h..1h ago: 20m resolution (15 pts)
+ * - 1h..15m ago: 3m resolution (15 pts)
+ * - Last 15m: 1m resolution (15 pts)
+ * Total: 64 ascending points so 15m (16 pts) and 1j (31 pts) show crisp intra-hour detail
+ * while OLS predicts accurate discharge slopes across all yard units.
  */
 export function voltageHistory(endV: number, warm = false): VoltagePoint[] {
-  const pts: VoltagePoint[] = [];
-  const baseTs = 1793600000;
+  const offsetMins: number[] = [];
+  for (let m = -1440; m <= -360; m += 60) offsetMins.push(m);
+  for (let m = -340; m <= -60; m += 20) offsetMins.push(m);
+  for (let m = -57; m <= -15; m += 3) offsetMins.push(m);
+  for (let m = -14; m <= 0; m += 1) offsetMins.push(m);
+
+  // 2026-10-15 12:00:00 WIB (UTC+7) -> 1792040400
+  const endTs = 1792040400;
+  const startTs = endTs - 86400;
   const isHealthyStandby = !warm && endV >= 12.55;
   const start = warm ? 12.35 : isHealthyStandby ? endV + 0.03 : Math.min(12.74, endV + 0.58);
+  const wibOffsetMs = 7 * 3600 * 1000;
 
-  for (let h = 0; h <= 24; h++) {
-    const k = h / 24;
+  return offsetMins.map((offsetMin, idx) => {
+    const ts = endTs + offsetMin * 60;
+    const k = (ts - startTs) / 86400;
+    const h = k * 24;
     let v: number;
     if (warm) {
       v = h < 18 ? 12.35 + (h / 18) * 0.15 : 12.5 + ((h - 18) / 6) * (endV - 12.5);
     } else if (isHealthyStandby) {
-      v = start - (start - endV) * k + Math.sin(h * 1.3) * 0.004;
+      const wave = Math.sin(h * 1.3 + offsetMin * 0.09) * 0.004;
+      v = start - (start - endV) * k + wave;
     } else {
-      v = start - (start - endV) * Math.pow(k, 1.15) + Math.sin(h * 1.7) * 0.01;
+      const slowWave = Math.sin(h * 1.7) * 0.008;
+      const microRipple = Math.sin(offsetMin * 0.42) * 0.004;
+      v = start - (start - endV) * Math.pow(k, 1.15) + slowWave + microRipple;
     }
-    const clamped = Number(Math.min(warm && h === 24 ? endV : v, 14.4).toFixed(2));
-    pts.push({
-      t: `${String(h).padStart(2, "0")}:00`,
-      v: h === 24 ? Number(endV.toFixed(2)) : clamped,
-      ts: baseTs + h * 3600,
-    });
-  }
-  return pts;
+    const isLast = idx === offsetMins.length - 1;
+    const clamped = Number(Math.min(isLast ? endV : v, 14.4).toFixed(2));
+    const d = new Date((ts + wibOffsetMs / 1000) * 1000);
+    const hh = String(d.getUTCHours()).padStart(2, "0");
+    const mm = String(d.getUTCMinutes()).padStart(2, "0");
+    const diurnal = Math.sin(((h - 6) / 24) * Math.PI * 2) * 2.4;
+    const rtcTempC = Number((29.2 + diurnal + (warm ? 1.8 : 0)).toFixed(1));
+    return {
+      t: `${hh}:${mm}`,
+      v: isLast ? Number(endV.toFixed(2)) : clamped,
+      ts,
+      rtc_temp_c: rtcTempC,
+    };
+  });
 }
 
 export const WARMUP_SESSION: WarmupPoint[] = Array.from({ length: 16 }, (_, i) => {

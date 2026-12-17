@@ -15,15 +15,15 @@ Untuk mencegah hal tersebut, `get_data.php` menyimpan hasil JSON terakhir ke ber
 
 1. Saat menulis cache, PHP mengisi file sementara dengan kunci tulis eksklusif (`LOCK_EX`) lalu mengganti nama file secara atomik (`rename()`) sehingga tidak pernah ada browser yang membaca file setengah tertulis.
 2. Respons HTTP ditandai dengan header `X-Orion-Cache: HIT` (dari file) atau `MISS` (query segar).
-3. Begitu ada data masuk baru lewat `simpan_data.php` atau mutasi konfigurasi dari operator lewat `update_config.php`, file cache langsung dihapus agar tampilan HMI ikut segar pada tarikan polling berikutnya. Untuk inspeksi manual, sertakan query `?nocache=1`. Endpoint juga melayani metode `HEAD` guna pemeriksaan uptime tanpa mengirim isi JSON.
+3. Begitu ada data masuk baru lewat `simpan_data.php`, mutasi konfigurasi lewat `update_config.php`, atau perubahan UI Utama lewat `ui_settings.php`, file cache langsung dihapus agar tampilan HMI ikut segar pada tarikan polling berikutnya. Untuk inspeksi manual, sertakan query `?nocache=1`. Endpoint juga melayani metode `HEAD` guna pemeriksaan uptime tanpa mengirim isi JSON. Endpoint `GET/POST /dipo_api/ui_settings.php` juga menyediakan konfigurasi `primary_ui` global (`gcui` atau `classic`) agar seluruh perangkat operator terbuka dengan konsol yang seragam.
 
 ## 2. Kapan Sebuah Unit Disebut `ONLINE` vs `OFFLINE / DEEP SLEEP`
 
 Suatu unit ditampilkan berstatus `ONLINE` oleh `get_data.php` hanya apabila pengiriman data terakhirnya berumur paling lama `10 detik` (`last_seen_sec <= 10`, memberi kelonggaran untuk siklus kirim 5 detik ditambah jeda pemindaian Wi-Fi `~3,5 detik`) dan terhubung lewat `YARD` atau `TECH_HOTSPOT`. Di luar kondisi tersebut, lencana status otomatis beralih menjadi `OFFLINE / DEEP SLEEP` (bila unit masih tercatat di gudang) atau `OFFLINE / OUT OF YARD`.
 
-Untuk menggambar grafik riwayat `24` titik terakhir tiap kendaraan sekaligus menghitung laju penurunan voltase OLS, PHP menarik seluruh titik lewat satu query jendela SQL `ROW_NUMBER() OVER (PARTITION BY unit_id ORDER BY created_at DESC, id DESC)` sehingga jumlah query tidak membengkak seiring bertambahnya mobil.
+Untuk menggambar grafik riwayat bertingkat (`15m`, `1j`, `6j`, `24j`, hingga `Semua`) sekaligus menghitung laju penurunan voltase OLS, PHP mengambil titik telemetri terbaru secara utuh (`LIMIT 1` pada query utama) dan menarik hingga `720` rekaman historis per unit lewat query jendela SQL `ROW_NUMBER() OVER (PARTITION BY unit_id ORDER BY created_at DESC, id DESC)`, lalu menyaringnya lewat `downsampleTelemetryHistory()` hingga maksimal `~96` titik multi-resolusi (termasuk suhu RTC `rtc_temp_c`) agar ukuran respons tetap ringan untuk polling 3 detik.
 
-## 3. Cara Kerja *Mass Disconnect Guard* (`>= 66%`) dengan Contoh Kasus
+## 3. Cara Kerja _Mass Disconnect Guard_ (`>= 66%`) dengan Contoh Kasus
 
 Misalkan di lapangan gudang ada **6 kendaraan** yang sudah aktif mengirim telemetri normal (`last_seq >= 500`), lalu pada malam hari router Wi-Fi utama gudang padam karena pemadaman listrik. Batas waktu tunggu per unit dihitung dari interval tidurnya masing-masing:
 

@@ -346,38 +346,35 @@ function Landing() {
 
           <nav
             aria-label="Navigasi utama"
-            className={cn(
-              "hidden md:flex items-center gap-4 lg:gap-5 text-sm",
-              isGcuiPrimary ? "text-[var(--gc-ink-secondary)]" : "text-muted-foreground",
-            )}
+            className="hidden md:flex items-center gap-4 lg:gap-5 text-sm text-muted-foreground"
           >
             <a
               href="#alur"
-              className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] items-center px-1 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Cara Kerja
             </a>
             <a
               href="#metrik"
-              className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] items-center px-1 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Batas Tegangan
             </a>
             <a
               href="#antarmuka"
-              className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] items-center px-1 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Antarmuka
             </a>
             <a
               href="#operasional"
-              className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] items-center px-1 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Operasional
             </a>
             <a
               href="/docs/"
-              className="inline-flex min-h-[44px] items-center px-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] items-center px-1 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Dokumentasi
             </a>
@@ -428,31 +425,31 @@ function Landing() {
         >
           <a
             href="#alur"
-            className="inline-flex min-h-[44px] items-center px-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] items-center px-1.5 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Cara Kerja
           </a>
           <a
             href="#metrik"
-            className="inline-flex min-h-[44px] items-center px-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] items-center px-1.5 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Tegangan
           </a>
           <a
             href="#antarmuka"
-            className="inline-flex min-h-[44px] items-center px-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] items-center px-1.5 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Antarmuka
           </a>
           <a
             href="#operasional"
-            className="inline-flex min-h-[44px] items-center px-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] items-center px-1.5 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Operasional
           </a>
           <a
             href="/docs/"
-            className="inline-flex min-h-[44px] items-center px-1.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] items-center px-1.5 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Docs
           </a>
@@ -514,7 +511,7 @@ function Landing() {
                 <Button
                   asChild
                   className={cn(
-                    "min-h-[48px] px-6 text-sm font-medium rounded-[4px] transition-colors",
+                    "hmi-press min-h-[48px] px-6 text-sm font-medium rounded-[6px] transition-colors",
                     isGcuiPrimary
                       ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
                       : "bg-foreground hover:bg-foreground/90 text-background",
@@ -528,7 +525,7 @@ function Landing() {
                   asChild
                   variant="outline"
                   className={cn(
-                    "min-h-[48px] px-5 text-sm font-medium rounded-[4px] transition-colors",
+                    "hmi-press min-h-[48px] px-5 text-sm font-medium rounded-[6px] transition-colors",
                     isGcuiPrimary
                       ? "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)] hover:bg-[var(--gc-hover)]"
                       : "border-input bg-card/90 text-foreground hover:bg-secondary",
@@ -589,8 +586,8 @@ function Landing() {
                       Bay A-01 · Mirage Exceed CVT
                     </span>
                     <p className="mt-0.5 num text-xs text-muted-foreground">
-                      MITSUBISHI-STOCK-01 ·{" "}
-                      <span className="whitespace-nowrap">Node ORION v2.0</span>
+                      MITSUBISHI-STOCK-01 · ISO 3779 A03A ·{" "}
+                      <span className="whitespace-nowrap">1.2L 3A92 MIVEC</span>
                     </p>
                   </div>
                   <span
@@ -606,7 +603,7 @@ function Landing() {
                 </div>
 
                 {/* Voltage health scale bar vs critical threshold 11.80 V */}
-                <div className="mt-3.5 space-y-1.5">
+                <div className="mt-4 space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                     <span>Contoh acuan voltase baterai</span>
                     <span className="num whitespace-nowrap text-right font-medium text-foreground">
@@ -679,7 +676,7 @@ function Landing() {
               </div>
             </div>
 
-            <div className="mt-8 md:mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+            <div className="hmi-stagger-grid mt-8 md:mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
               {HARDWARE_PIPELINE.map((p) => {
                 const Icon = p.Icon;
                 const isCoreUnit = p.step === "03";
@@ -798,7 +795,7 @@ function Landing() {
             </div>
 
             <div className="mt-8 overflow-hidden rounded-[6px] border border-hairline bg-card">
-              <div className="hidden lg:grid lg:grid-cols-12 gap-4 px-5 py-3.5 border-b border-hairline bg-secondary/60 text-xs font-medium text-muted-foreground">
+              <div className="hidden lg:grid lg:grid-cols-12 gap-4 px-5 py-4 border-b border-hairline bg-secondary/60 text-xs font-medium text-muted-foreground">
                 <div className="col-span-3">Tingkat &amp; batas voltase</div>
                 <div className="col-span-3">Contoh skenario acuan</div>
                 <div className="col-span-2">Arus tidur (shunt 10 Ω)</div>
@@ -932,7 +929,7 @@ function Landing() {
               </div>
             )}
 
-            <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="hmi-stagger-grid mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
               {DASHBOARD_UI_OPTIONS.map((opt) => {
                 const isPrimary = primaryUi === opt.id;
                 const highlights = UI_HIGHLIGHTS[opt.id];
@@ -983,8 +980,8 @@ function Landing() {
                         {highlights.map((item) => (
                           <li key={item} className="flex items-start gap-2.5">
                             <CheckCircle2
-                              size={15}
-                              strokeWidth={1.75}
+                              size={16}
+                              strokeWidth={1.5}
                               aria-hidden="true"
                               className="mt-0.5 shrink-0 text-emerald"
                             />
@@ -1000,7 +997,7 @@ function Landing() {
                         disabled={isPrimary || isSavingUi}
                         onClick={() => void handleSetPrimary(opt.id, opt.label)}
                         className={cn(
-                          "inline-flex min-h-[44px] items-center justify-center rounded-[4px] px-4 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "hmi-press inline-flex min-h-[44px] items-center justify-center rounded-[6px] px-4 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           isPrimary
                             ? "cursor-default border border-hairline bg-secondary text-foreground/80"
                             : isGcuiPrimary
@@ -1014,7 +1011,7 @@ function Landing() {
                       <Button
                         asChild
                         variant="outline"
-                        className="min-h-[44px] gap-1.5 rounded-[4px] border-input bg-background px-4 text-xs font-medium text-foreground hover:bg-secondary"
+                        className="hmi-press min-h-[44px] gap-1.5 rounded-[6px] border-input bg-background px-4 text-xs font-medium text-foreground hover:bg-secondary"
                       >
                         <Link to={opt.route} onClick={handleOpenDashboard}>
                           <span>Buka {opt.shortLabel}</span>
@@ -1077,7 +1074,7 @@ function Landing() {
                   <Button
                     asChild
                     className={cn(
-                      "min-h-[44px] w-full justify-center px-5 text-sm font-medium rounded-[4px] transition-colors",
+                      "min-h-[44px] w-full justify-center px-5 text-sm font-medium rounded-[6px] transition-colors",
                       isGcuiPrimary
                         ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
                         : "bg-foreground hover:bg-foreground/90 text-background",
@@ -1088,7 +1085,7 @@ function Landing() {
                     </Link>
                   </Button>
                   <p className="num text-center text-xs text-muted-foreground">
-                    Mendukung mode Live MySQL API dan data simulasi lokal.
+                    Mendukung mode Live MySQL API dan data simulasi lokal
                   </p>
                 </div>
               </div>

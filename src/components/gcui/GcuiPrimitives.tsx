@@ -62,7 +62,7 @@ export function GcuiPageHeader({
         </nav>
         <h1 className="text-xl font-medium tracking-tight text-[var(--gc-ink)]">{title}</h1>
         {subtitle && (
-          <p className="mt-1 text-[13px] leading-snug text-[var(--gc-ink-muted)]">{subtitle}</p>
+          <p className="mt-1 text-sm leading-snug text-[var(--gc-ink-muted)]">{subtitle}</p>
         )}
       </div>
       {actions && (
@@ -165,7 +165,7 @@ export function GcuiKpiCard({
         <span className="text-xs font-medium text-[var(--gc-ink-muted)]">{label}</span>
       </div>
       <div className="mt-2 flex items-baseline gap-1.5">
-        <span className="gcui-mono text-2xl font-medium tracking-tight text-[var(--gc-ink)]">
+        <span className="gcui-mono text-[28px] leading-none font-medium text-[var(--gc-ink)]">
           {value}
         </span>
         {unit && <span className="text-xs font-medium text-[var(--gc-ink-muted)]">{unit}</span>}
@@ -174,7 +174,7 @@ export function GcuiKpiCard({
         <p className="text-xs text-[var(--gc-ink-secondary)]">{deltaText}</p>
         {onClick && (
           <ArrowUpRight
-            className="h-3.5 w-3.5 shrink-0 text-[var(--gc-ink-muted)] opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--gc-primary)] group-hover:opacity-100 group-focus-visible:opacity-100"
+            className="h-3.5 w-3.5 shrink-0 text-[var(--gc-ink-muted)] opacity-60 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--gc-primary)] group-hover:opacity-100 group-focus-visible:opacity-100 lg:opacity-0"
             aria-hidden="true"
           />
         )}
@@ -426,10 +426,10 @@ export function GcuiProgressBar({
     >
       <div
         className={cn(
-          "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
+          "h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
           PROGRESS_TONE[tone],
         )}
-        style={{ width: `${pct}%` }}
+        style={{ transform: `scaleX(${pct / 100})` }}
       />
     </div>
   );
@@ -499,7 +499,7 @@ export function GcuiInfoTip({ label, description }: { label: string; description
         <button
           type="button"
           aria-label={label}
-          className="gcui-focus inline-flex h-5 w-5 items-center justify-center rounded-full text-[var(--gc-ink-muted)] transition-colors hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+          className="gcui-focus relative inline-flex h-5 w-5 items-center justify-center rounded-full text-[var(--gc-ink-muted)] transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
         >
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

@@ -295,8 +295,38 @@
   box-shadow: var(--gc-shadow-sm);
 }
 
+.gcui-interactive-card {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gcui-interactive-card:hover:not(:disabled) {
+    transform: translateY(-1.5px);
+    box-shadow: var(--gc-shadow-md);
+  }
+  .gcui-interactive-card:active:not(:disabled) {
+    transform: translateY(0) scale(0.992);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gcui-interactive-card {
+    transition:
+      border-color 160ms ease,
+      background-color 160ms ease;
+  }
+}
+
 .gcui-control {
   border: 1px solid var(--gc-control-border);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease;
 }
 .gcui-control:hover:not(:disabled) {
   border-color: var(--gc-control-border-hover);
@@ -306,6 +336,11 @@
   background-color: var(--gc-primary);
   color: var(--gc-primary-ink);
   border: 1px solid transparent;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gcui-btn-primary:hover:not(:disabled) {
   background-color: var(--gc-primary-hover);
@@ -315,10 +350,22 @@
   background-color: var(--gc-surface);
   color: var(--gc-ink);
   border: 1px solid var(--gc-control-border);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gcui-btn-secondary:hover:not(:disabled) {
   background-color: var(--gc-hover);
   border-color: var(--gc-control-border-hover);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gcui-btn-primary:active:not(:disabled),
+  .gcui-btn-secondary:active:not(:disabled) {
+    transform: scale(0.985);
+  }
 }
 
 .gcui-focus:focus-visible {
@@ -350,6 +397,14 @@
   scroll-snap-align: start;
   position: relative;
   min-height: 44px;
+  transition:
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gcui-tab-item:active {
+    transform: scale(0.985);
+  }
 }
 @media (min-width: 1024px) {
   .gcui-tab-item {
@@ -367,6 +422,9 @@
   position: sticky;
   top: 0;
   z-index: 1;
+}
+.gcui-table-region tbody tr {
+  transition: background-color 140ms ease;
 }
 
 .gcui-nav-active {
@@ -474,6 +532,33 @@
   .gcui-spin {
     animation: gcuiSpin 0.8s linear infinite;
   }
+
+  @keyframes gcuiCardRise {
+    from {
+      transform: translateY(8px);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+  .gcui-stagger-grid > * {
+    animation: gcuiCardRise 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .gcui-stagger-grid > *:nth-child(2) {
+    animation-delay: 28ms;
+  }
+  .gcui-stagger-grid > *:nth-child(3) {
+    animation-delay: 56ms;
+  }
+  .gcui-stagger-grid > *:nth-child(4) {
+    animation-delay: 84ms;
+  }
+  .gcui-stagger-grid > *:nth-child(5) {
+    animation-delay: 112ms;
+  }
+  .gcui-stagger-grid > *:nth-child(6) {
+    animation-delay: 140ms;
+  }
 }
 
 @property --gc-fade-start {
@@ -524,8 +609,8 @@
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 160ms;
-  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

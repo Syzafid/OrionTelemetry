@@ -9,6 +9,7 @@ export interface BatteryHistoryPoint {
   ts?: number;
   rpm?: number;
   temp_c?: number;
+  rtc_temp_c?: number;
   engine_on?: boolean;
 }
 

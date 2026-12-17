@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import * as m from "motion/react-m";
 import {
   flexRender,
   getCoreRowModel,
@@ -40,6 +41,7 @@ import {
   matchesFleetSearch,
   type FleetStatusFilter,
 } from "@/lib/fleet-filter";
+import { resolveUnitVinMetadata } from "@/lib/vin-decoder";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -48,6 +50,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SPRING_TAB } from "@/lib/motion-tokens";
 import { LiveNumber } from "@/components/shared/LiveNumber";
 import { useSmoothList } from "@/hooks/useSmoothList";
 import {
@@ -72,6 +75,8 @@ interface GcuiFleetTablePageProps {
   gcuiTheme: GcuiTheme;
   onInspectUnit: (unitId: string) => void;
   onOpenRegister: () => void;
+  onOpenExport?: (format: "EXCEL" | "CSV", unitIds?: string[]) => void;
+  onOpenPdiCertificate?: (unitId: string) => void;
 }
 
 type ZoneFilter = "ALL" | "YARD" | "TECH_HOTSPOT" | "OFFLINE";
@@ -88,6 +93,8 @@ export function GcuiFleetTablePage({
   gcuiTheme,
   onInspectUnit,
   onOpenRegister,
+  onOpenExport,
+  onOpenPdiCertificate,
 }: GcuiFleetTablePageProps) {
   const { units, configs, history, auditLogs, tickets, dataSource, pollNow } = useTelemetry();
   const isCompact = useGcuiIsCompact();
@@ -96,6 +103,8 @@ export function GcuiFleetTablePage({
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<FleetStatusFilter>("ALL");
   const [zoneFilter, setZoneFilter] = useState<ZoneFilter>("ALL");
+  const [modelFilter, setModelFilter] = useState<string>("ALL");
+  const [dtcOnly, setDtcOnly] = useState<boolean>(false);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({
@@ -107,6 +116,10 @@ export function GcuiFleetTablePage({
   const mobileCardsRef = useSmoothList<HTMLUListElement>();
 
   const statusCounts = useMemo(() => computeFleetStatusCounts(units, configs), [units, configs]);
+  const modelOptions = useMemo(
+    () => Array.from(new Set(units.map((u) => u.model))).sort(),
+    [units],
+  );
 
   const filteredData = useMemo(() => {
     return units.filter((u) => {
@@ -123,9 +136,30 @@ export function GcuiFleetTablePage({
 
       if (statusFilter !== "ALL" && healthCat !== statusFilter) return false;
       if (zoneFilter !== "ALL" && zoneKey !== zoneFilter) return false;
+      if (modelFilter !== "ALL" && u.model !== modelFilter) return false;
+      if (
+        dtcOnly &&
+        !(
+          u.telemetry.dtc_cnt > 0 ||
+          (u.telemetry.dtc && u.telemetry.dtc !== "NONE") ||
+          Boolean(u.last_obd_snapshot?.dtc_cnt && u.last_obd_snapshot.dtc_cnt > 0)
+        )
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [units, configs, searchQuery, statusFilter, zoneFilter, savedPreset, dataSource]);
+  }, [
+    units,
+    configs,
+    searchQuery,
+    statusFilter,
+    zoneFilter,
+    modelFilter,
+    dtcOnly,
+    savedPreset,
+    dataSource,
+  ]);
 
   const activeChips = useMemo(() => {
     const chips: Array<{ id: string; label: string; onRemove: () => void }> = [];
@@ -155,6 +189,20 @@ export function GcuiFleetTablePage({
         onRemove: () => setZoneFilter("ALL"),
       });
     }
+    if (modelFilter !== "ALL") {
+      chips.push({
+        id: "model",
+        label: `Model: ${modelFilter}`,
+        onRemove: () => setModelFilter("ALL"),
+      });
+    }
+    if (dtcOnly) {
+      chips.push({
+        id: "dtc",
+        label: "Ada DTC Aktif",
+        onRemove: () => setDtcOnly(false),
+      });
+    }
     if (savedPreset !== "all") {
       const presetMap: Record<Exclude<SavedPresetView, "all">, string> = {
         action_needed: "Tampilan: Perlu Tindakan",
@@ -168,7 +216,7 @@ export function GcuiFleetTablePage({
       });
     }
     return chips;
-  }, [searchQuery, statusFilter, zoneFilter, savedPreset]);
+  }, [searchQuery, statusFilter, zoneFilter, modelFilter, dtcOnly, savedPreset]);
 
   const columns = useMemo<ColumnDef<VehicleUnit>[]>(
     () => [
@@ -219,7 +267,7 @@ export function GcuiFleetTablePage({
                   e.stopPropagation();
                   onInspectUnit(u.unit_id);
                 }}
-                className="gcui-focus text-left text-[13px] font-medium text-[var(--gc-primary)] hover:underline"
+                className="gcui-focus text-left text-sm font-medium text-[var(--gc-primary)] hover:underline"
               >
                 {u.model} {u.trim}
               </button>
@@ -237,11 +285,25 @@ export function GcuiFleetTablePage({
         id: "vin",
         accessorKey: "vin",
         header: "VIN",
-        cell: ({ row }) => (
-          <span className="gcui-mono text-xs text-[var(--gc-ink-secondary)]">
-            {row.original.vin}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const vinMeta = resolveUnitVinMetadata(row.original);
+          return (
+            <div>
+              <span className="gcui-mono text-xs text-[var(--gc-ink)]">{row.original.vin}</span>
+              {vinMeta && (
+                <span className="mt-0.5 block text-xs text-[var(--gc-ink-muted)]">
+                  {[
+                    vinMeta.chassis_code ?? vinMeta.brand ?? "ISO 3779",
+                    vinMeta.year ? String(vinMeta.year) : null,
+                    vinMeta.country,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              )}
+            </div>
+          );
+        },
       },
       {
         id: "status",
@@ -293,7 +355,7 @@ export function GcuiFleetTablePage({
               <div className="gcui-mono">
                 <span
                   className={cn(
-                    "text-[13px] font-medium",
+                    "text-sm font-medium",
                     u.telemetry.v_bat < critV ? "text-[var(--gc-danger)]" : "text-[var(--gc-ink)]",
                   )}
                 >
@@ -418,22 +480,37 @@ export function GcuiFleetTablePage({
         id: "actions",
         header: "",
         cell: ({ row }) => (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onInspectUnit(row.original.unit_id);
-            }}
-            className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[32px]"
-          >
-            Inspeksi
-          </button>
+          <div className="flex items-center justify-end gap-1.5">
+            {onOpenPdiCertificate && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenPdiCertificate(row.original.unit_id);
+                }}
+                aria-label={`Sertifikat PDI ${row.original.unit_id}`}
+                className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[32px]"
+              >
+                PDI
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onInspectUnit(row.original.unit_id);
+              }}
+              className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[32px]"
+            >
+              Inspeksi
+            </button>
+          </div>
         ),
         enableSorting: false,
         enableHiding: false,
       },
     ],
-    [configs, history, dataSource, onInspectUnit],
+    [configs, history, dataSource, onInspectUnit, onOpenPdiCertificate],
   );
 
   const table = useReactTable({
@@ -504,6 +581,8 @@ export function GcuiFleetTablePage({
     setSearchQuery("");
     setStatusFilter("ALL");
     setZoneFilter("ALL");
+    setModelFilter("ALL");
+    setDtcOnly(false);
   };
 
   const pageIndex = table.getState().pagination.pageIndex;
@@ -524,7 +603,7 @@ export function GcuiFleetTablePage({
               <button
                 type="button"
                 onClick={pollNow}
-                className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+                className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Segarkan</span>
@@ -533,23 +612,37 @@ export function GcuiFleetTablePage({
             <button
               type="button"
               onClick={() => window.print()}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <Printer className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Cetak</span>
             </button>
             <button
               type="button"
-              onClick={handleExportCsv}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+              onClick={() =>
+                onOpenExport
+                  ? onOpenExport(
+                      "CSV",
+                      filteredData.map((u) => u.unit_id),
+                    )
+                  : handleExportCsv()
+              }
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>CSV</span>
             </button>
             <button
               type="button"
-              onClick={() => handleExportExcel()}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+              onClick={() =>
+                onOpenExport
+                  ? onOpenExport(
+                      "EXCEL",
+                      filteredData.map((u) => u.unit_id),
+                    )
+                  : handleExportExcel()
+              }
+              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ekspor Excel</span>
@@ -557,7 +650,7 @@ export function GcuiFleetTablePage({
             <button
               type="button"
               onClick={onOpenRegister}
-              className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3.5 text-xs font-medium lg:min-h-[36px]"
+              className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3.5 text-xs font-medium lg:min-h-[36px]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Daftarkan Unit</span>
@@ -592,13 +685,21 @@ export function GcuiFleetTablePage({
                 e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" });
               }}
               className={cn(
-                "gcui-focus gcui-tab-item shrink-0 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
+                "gcui-focus gcui-tab-item after:hidden shrink-0 px-4 py-3 text-xs font-medium transition-colors whitespace-nowrap",
                 isActive
                   ? "text-[var(--gc-primary)]"
                   : "text-[var(--gc-ink-muted)] hover:text-[var(--gc-ink)]",
               )}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              {isActive && (
+                <m.span
+                  layoutId="gcui-fleet-tab-indicator"
+                  transition={SPRING_TAB}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--gc-primary)]"
+                />
+              )}
             </button>
           );
         })}
@@ -620,7 +721,7 @@ export function GcuiFleetTablePage({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter model, bay, unit ID, atau VIN"
                   aria-label="Filter inventaris armada"
-                  className="gcui-focus gcui-control h-11 w-full rounded-[4px] bg-[var(--gc-surface)] pl-8 pr-9 text-xs text-[var(--gc-ink)] placeholder:text-[var(--gc-ink-muted)] sm:w-[260px] lg:h-9"
+                  className="gcui-focus gcui-control h-11 w-full rounded-[6px] bg-[var(--gc-surface)] pl-8 pr-9 text-xs text-[var(--gc-ink)] placeholder:text-[var(--gc-ink-muted)] sm:w-[260px] lg:h-9"
                 />
                 {searchQuery && (
                   <button
@@ -652,7 +753,7 @@ export function GcuiFleetTablePage({
                     type="button"
                     onClick={() => setStatusFilter(item.key)}
                     className={cn(
-                      "gcui-focus min-h-[44px] rounded-[4px] border px-3 text-xs font-medium transition-colors lg:min-h-[32px]",
+                      "gcui-focus min-h-[44px] rounded-[6px] border px-3 text-xs font-medium transition-colors lg:min-h-[36px]",
                       statusFilter === item.key
                         ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
                         : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
@@ -666,10 +767,38 @@ export function GcuiFleetTablePage({
 
             <div className="flex flex-wrap items-center gap-2">
               <select
+                aria-label="Filter model kendaraan"
+                value={modelFilter}
+                onChange={(e) => setModelFilter(e.target.value)}
+                className="gcui-focus gcui-control h-11 rounded-[6px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
+              >
+                <option value="ALL">Semua Model</option>
+                {modelOptions.map((modelName) => (
+                  <option key={modelName} value={modelName}>
+                    {modelName}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                aria-pressed={dtcOnly}
+                onClick={() => setDtcOnly((prev) => !prev)}
+                className={cn(
+                  "gcui-focus min-h-[44px] rounded-[6px] border px-3 text-xs font-medium transition-colors lg:min-h-[36px]",
+                  dtcOnly
+                    ? "border-[var(--gc-danger)] bg-[var(--gc-danger-bg)] text-[var(--gc-danger)]"
+                    : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
+                )}
+              >
+                Hanya Ada DTC
+              </button>
+
+              <select
                 aria-label="Filter zona jaringan"
                 value={zoneFilter}
                 onChange={(e) => setZoneFilter(e.target.value as ZoneFilter)}
-                className="gcui-focus gcui-control h-11 rounded-[4px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
+                className="gcui-focus gcui-control h-11 rounded-[6px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] lg:h-9"
               >
                 <option value="ALL">Semua Zona</option>
                 <option value="YARD">Di Dalam Yard (YARD)</option>
@@ -682,7 +811,7 @@ export function GcuiFleetTablePage({
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+                      className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
                     >
                       <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Kolom</span>
@@ -737,7 +866,7 @@ export function GcuiFleetTablePage({
                   key={chip.id}
                   type="button"
                   onClick={chip.onRemove}
-                  className="gcui-focus inline-flex min-h-[44px] items-center gap-1 rounded-[4px] border border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-3 py-0.5 text-xs font-medium text-[var(--gc-info)] hover:opacity-90 lg:min-h-[32px] lg:px-2.5"
+                  className="gcui-focus inline-flex min-h-[44px] items-center gap-1 rounded-[6px] border border-[var(--gc-info-border)] bg-[var(--gc-info-bg)] px-3 py-0.5 text-xs font-medium text-[var(--gc-info)] hover:opacity-90 lg:min-h-[32px] lg:px-2.5"
                 >
                   <span>{chip.label}</span>
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -769,8 +898,12 @@ export function GcuiFleetTablePage({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => handleExportExcel(selectedIds)}
-                  className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[36px]"
+                  onClick={() =>
+                    onOpenExport
+                      ? onOpenExport("EXCEL", selectedIds)
+                      : handleExportExcel(selectedIds)
+                  }
+                  className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1 rounded-[6px] px-2.5 text-xs font-medium lg:min-h-[36px]"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Ekspor Terpilih</span>
@@ -789,7 +922,7 @@ export function GcuiFleetTablePage({
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[4px] px-3 text-xs font-medium lg:min-h-[36px]"
+                    className="gcui-focus gcui-btn-secondary min-h-[44px] rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
                   >
                     Reset Filter
                   </button>
@@ -917,14 +1050,23 @@ export function GcuiFleetTablePage({
                       </span>
                     </div>
 
-                    <div>
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => onInspectUnit(u.unit_id)}
-                        className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] w-full items-center justify-center rounded-[4px] px-3 text-xs font-medium"
+                        className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[6px] px-3 text-xs font-medium"
                       >
                         Inspeksi
                       </button>
+                      {onOpenPdiCertificate && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenPdiCertificate(u.unit_id)}
+                          className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-[6px] px-3 text-xs font-medium"
+                        >
+                          Sertifikat PDI
+                        </button>
+                      )}
                     </div>
                   </li>
                 );
@@ -981,7 +1123,7 @@ export function GcuiFleetTablePage({
                 aria-label="Jumlah baris per halaman"
                 value={pageSize}
                 onChange={(e) => table.setPageSize(Number(e.target.value))}
-                className="gcui-focus gcui-control h-11 rounded-[4px] bg-[var(--gc-surface)] px-2 gcui-mono text-xs text-[var(--gc-ink)] lg:h-8"
+                className="gcui-focus gcui-control h-11 rounded-[6px] bg-[var(--gc-surface)] px-2 gcui-mono text-xs text-[var(--gc-ink)] lg:h-8"
               >
                 {[10, 25, 50].map((size) => (
                   <option key={size} value={size}>
@@ -1001,7 +1143,7 @@ export function GcuiFleetTablePage({
                   onClick={() => table.previousPage()}
                   disabled={!table.getCanPreviousPage()}
                   aria-label="Halaman sebelumnya"
-                  className="gcui-focus gcui-btn-secondary inline-flex h-11 w-11 items-center justify-center rounded-[4px] disabled:opacity-40 lg:h-8 lg:w-8"
+                  className="gcui-focus gcui-btn-secondary inline-flex h-11 w-11 items-center justify-center rounded-[6px] disabled:opacity-40 lg:h-8 lg:w-8"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -1010,7 +1152,7 @@ export function GcuiFleetTablePage({
                   onClick={() => table.nextPage()}
                   disabled={!table.getCanNextPage()}
                   aria-label="Halaman berikutnya"
-                  className="gcui-focus gcui-btn-secondary inline-flex h-11 w-11 items-center justify-center rounded-[4px] disabled:opacity-40 lg:h-8 lg:w-8"
+                  className="gcui-focus gcui-btn-secondary inline-flex h-11 w-11 items-center justify-center rounded-[6px] disabled:opacity-40 lg:h-8 lg:w-8"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>

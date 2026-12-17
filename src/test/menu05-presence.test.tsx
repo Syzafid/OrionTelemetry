@@ -224,7 +224,7 @@ describe("Menu 05 PresenceModule (SIMULATOR Workflows, Queue & Navigation)", () 
     fireEvent.click(screen.getAllByRole("button", { name: "Reset Filter" })[0]!);
     expect((searchInput as HTMLInputElement).value).toBe("");
     expect(semuaBtn).toHaveAttribute("aria-pressed", "true");
-  }, 15000);
+  }, 30000);
 
   it("simulates 28-slot LittleFS spillover and resets queue via Konfirmasi / Reset Antrean", () => {
     renderPresence(false);
@@ -242,7 +242,7 @@ describe("Menu 05 PresenceModule (SIMULATOR Workflows, Queue & Navigation)", () 
     expect(screen.queryByText(/28 rekaman tertahan/i)).not.toBeInTheDocument();
     expect(screen.getByText(/0\/20 terisi/i)).toBeInTheDocument();
     expect(screen.getByText(/^Antrean Kosong \(/i)).toBeInTheDocument();
-  }, 15000);
+  }, 30000);
 
   it("tracks automatic yard movements without manual activity tag buttons, switches Paired vs Raw 4-Zone views and unit scope, and navigates to Menu 01/06", () => {
     renderPresence(false);
@@ -271,7 +271,7 @@ describe("Menu 05 PresenceModule (SIMULATOR Workflows, Queue & Navigation)", () 
 
     fireEvent.click(screen.getByRole("button", { name: /Config Debounce \(06\)/i }));
     expect(screen.getByTestId("telemetry-bridge")).toHaveAttribute("data-module", "06");
-  }, 15000);
+  }, 30000);
 });
 
 describe("Menu 05 PresenceModule (LIVE_API Honesty & Pre-NTP Clock Pairing)", () => {

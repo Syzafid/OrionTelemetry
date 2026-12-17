@@ -9,6 +9,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { type ReactNode } from "react";
+import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { DashboardUiProvider } from "@/context/DashboardUiContext";
 
@@ -23,20 +24,36 @@ const THEME_INIT_SCRIPT = `(function(){try{var k='orion_theme';var s=localStorag
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-semibold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Halaman tidak ditemukan</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Halaman yang Anda cari tidak tersedia atau telah dipindahkan.
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
+      <div className="w-full max-w-lg rounded-[6px] border border-hairline bg-card p-6 text-center shadow-sm sm:p-8">
+        <OrionLogo variant="emblem" className="mx-auto h-12 w-12" />
+        <p className="mt-4 num text-5xl font-semibold tracking-tight text-foreground">404</p>
+        <h1 className="mt-2 font-display text-xl font-semibold text-foreground">
+          Halaman Tidak Ditemukan
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Alamat yang Anda buka tidak tersedia di sistem ORION. Pilih salah satu ruang kerja di
+          bawah ini untuk melanjutkan pemantauan.
         </p>
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <Link
+            to="/dashboard"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Buka Dashboard
+          </Link>
           <Link
             to="/"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-[2px] bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] border border-input bg-background px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Kembali ke Beranda
+            Beranda (/)
           </Link>
+          <a
+            href="/docs/"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] border border-input bg-background px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Dokumentasi Teknis
+          </a>
         </div>
       </div>
     </div>
@@ -48,30 +65,38 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Halaman gagal dimuat
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
+      <div className="w-full max-w-lg rounded-[6px] border border-hairline bg-card p-6 text-center shadow-sm sm:p-8">
+        <OrionLogo variant="emblem" className="mx-auto h-12 w-12" />
+        <h1 className="mt-4 font-display text-xl font-semibold tracking-tight text-foreground">
+          Halaman Gagal Dimuat
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Terjadi gangguan saat memuat halaman. Silakan muat ulang atau kembali ke beranda.
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Terjadi gangguan sementara saat menyiapkan modul ORION. Muat ulang halaman ini atau buka
+          ruang kerja cadangan.
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
           <button
             type="button"
             onClick={() => {
               router.invalidate();
               reset();
             }}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-[2px] bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[6px] bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Coba Lagi
+            Coba Muat Ulang
           </button>
           <a
-            href="/"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            href="/gcui/dashboard"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] border border-input bg-background px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Kembali ke Beranda
+            Cloud Console
+          </a>
+          <a
+            href="/classic"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] border border-input bg-background px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            HMI Klasik
           </a>
         </div>
       </div>

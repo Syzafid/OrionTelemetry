@@ -93,7 +93,7 @@ export function GcuiTopologyDiagram({
     battery: {
       title: `01 · Aki 12V ${profile.batteryAh} & Pembagi Tegangan Q2`,
       location: "Ruang Mesin Sisi Kiri (Dekat Box Filter Udara)",
-      reading: `${t.v_bat.toFixed(2)} V (ADC ${t.adc_raw_mv} mV) · Sleep ${t.shunt_sleep_ua} uA`,
+      reading: `${t.v_bat.toFixed(2)} V (ADC ${t.adc_raw_mv} mV) · Sleep ${t.shunt_sleep_ua} µA`,
       tone: batteryTone,
     },
     alternator: {
@@ -258,7 +258,7 @@ export function GcuiTopologyDiagram({
               aria-pressed={selected}
               onClick={() => onSelectNode(btn.id)}
               className={cn(
-                "gcui-focus min-h-[40px] rounded-full border px-3 text-xs font-medium transition-colors lg:min-h-[30px]",
+                "gcui-focus min-h-[44px] rounded-[6px] border px-3 text-xs font-medium transition-colors lg:min-h-[32px]",
                 selected
                   ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
                   : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",

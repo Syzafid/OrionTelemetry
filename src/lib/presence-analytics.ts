@@ -101,6 +101,7 @@ export interface NormalizedTripRow {
   exitTime: string;
   returnTime: string | null;
   isStillAway: boolean;
+  durationSec: number | null;
   durationLabel: string;
   clockAdjusted: boolean;
   zoneRoute: string;
@@ -175,6 +176,7 @@ export function buildMovementTripRows(
           exitTime: pair.exit_time,
           returnTime: pair.enter_time,
           isStillAway: Boolean(pair.masih_di_luar),
+          durationSec: typeof pair.durasi_di_luar_sec === "number" ? pair.durasi_di_luar_sec : null,
           durationLabel: formatTripDuration(pair.durasi_di_luar_sec, null, clockAdjusted),
           clockAdjusted,
           zoneRoute,
@@ -202,6 +204,12 @@ export function buildMovementTripRows(
           exitTime: ev.departed,
           returnTime: rawStatus.isStillAway ? null : rawStatus.label,
           isStillAway: rawStatus.isStillAway,
+          durationSec:
+            typeof ev.durasi_di_luar_sec === "number"
+              ? ev.durasi_di_luar_sec
+              : typeof ev.away_min === "number"
+                ? Math.round(ev.away_min * 60)
+                : null,
           durationLabel: formatTripDuration(ev.durasi_di_luar_sec, ev.away_min, clockAdjusted),
           clockAdjusted,
           zoneRoute,

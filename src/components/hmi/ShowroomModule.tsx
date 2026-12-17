@@ -6,6 +6,7 @@ import { matchesFleetSearch } from "@/lib/fleet-filter";
 import { Led, Panel, Stat, unitTone, fmtV } from "./primitives";
 import { cn } from "@/lib/utils";
 import { formatRssiSafe, formatUnitStatusLabel } from "@/lib/telemetry-formatters";
+import { resolveUnitVinMetadata } from "@/lib/vin-decoder";
 import {
   formatDurationCompact,
   formatSleepInterval,
@@ -36,6 +37,7 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
   const selectedConfig = configs[selected.unit_id];
   const tone = unitTone(selected, selectedConfig?.crit_v ?? 11.8);
   const conn = getUnitConnectionState(selected, dataSource === "LIVE_API");
+  const vinMeta = resolveUnitVinMetadata(selected);
 
   const filteredSidebarUnits = useMemo(
     () => units.filter((u) => matchesFleetSearch(u, sidebarQuery)),
@@ -61,6 +63,28 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
           data-guide-target="m01-header"
           className="stage-heading relative z-10 flex shrink-0 flex-col border-b border-hairline px-4 py-3"
         >
+          {/* Compact mobile jump-to selector when fleet exceeds 6 units */}
+          {units.length > 6 && (
+            <div className="mb-2 flex items-center gap-2 lg:hidden">
+              <label htmlFor="showroom-mobile-jump" className="label-hmi shrink-0 text-xs">
+                Pilih Cepat:
+              </label>
+              <select
+                id="showroom-mobile-jump"
+                aria-label="Lompat cepat ke unit"
+                value={selected.unit_id}
+                onChange={(e) => selectUnit(e.target.value)}
+                className="min-h-[44px] w-full min-w-0 rounded-[4px] border border-input bg-background px-2.5 text-xs text-foreground num focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {units.map((u) => (
+                  <option key={u.unit_id} value={u.unit_id}>
+                    Bay {u.bay} · {u.model} ({fmtV(u.telemetry.v_bat)}V)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Quick unit switcher pill row for mobile screens */}
           <div
             data-guide-target="m01-unit-list"
@@ -122,7 +146,7 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                       : "Sinkronisasi paksa endpoint get_data.php sekarang"
                   }
                   className={cn(
-                    "num inline-flex min-h-[44px] sm:min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "num inline-flex min-h-[44px] sm:min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     apiStatus === "FALLBACK_ERROR" || isOfflineSnapshot
                       ? "border-amber/60 bg-amber/15 text-amber hover:bg-amber/25"
                       : "border-input bg-card text-foreground hover:border-foreground/60",
@@ -140,7 +164,12 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                 </button>
               )}
               <div className="hidden shrink-0 rounded-[4px] border border-hairline bg-background/80 px-3 py-1 text-right sm:block">
-                <div className="label-hmi text-xs">VIN · {selected.color}</div>
+                <div className="label-hmi text-xs">
+                  VIN · {selected.color}
+                  {vinMeta
+                    ? ` · ${vinMeta.chassis_code ?? vinMeta.brand ?? "ISO 3779"}${vinMeta.year ? ` (${vinMeta.year})` : ""}`
+                    : ""}
+                </div>
                 <div className="num text-xs font-medium text-foreground">{selected.vin}</div>
               </div>
             </div>

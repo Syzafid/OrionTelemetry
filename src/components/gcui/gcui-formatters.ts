@@ -12,15 +12,14 @@ export {
   type SparklineGeometry,
 } from "@/lib/telemetry-formatters";
 
-export type GcuiTimeRange = "15m" | "1h" | "6h" | "24h" | "all";
-
-export const GCUI_TIME_RANGE_OPTIONS: ReadonlyArray<{ id: GcuiTimeRange; label: string }> = [
-  { id: "15m", label: "15m" },
-  { id: "1h", label: "1j" },
-  { id: "6h", label: "6j" },
-  { id: "24h", label: "24j" },
-  { id: "all", label: "Semua" },
-];
+export {
+  filterSeriesByTimeRange,
+  GCUI_TIME_RANGE_OPTIONS,
+  prepareChartTimeSeries,
+  type ChartTimeSeriesModel,
+  type EnrichedChartPoint,
+  type GcuiTimeRange,
+} from "@/lib/chart-time-series";
 
 /**
  * Computes Y-axis bounds guaranteeing the critical threshold (e.g. 11.80V) always stays inside the plot.
@@ -39,46 +38,6 @@ export function computeVoltageChartDomain(
     return [Number((low - 0.2).toFixed(1)), Number((high + 0.2).toFixed(1))];
   }
   return [low, high];
-}
-
-const RANGE_SECONDS: Record<Exclude<GcuiTimeRange, "all">, number> = {
-  "15m": 15 * 60,
-  "1h": 3600,
-  "6h": 6 * 3600,
-  "24h": 24 * 3600,
-};
-
-const RANGE_TAIL_COUNT: Record<Exclude<GcuiTimeRange, "all">, number> = {
-  "15m": 8,
-  "1h": 16,
-  "6h": 32,
-  "24h": 64,
-};
-
-/**
- * Filters a telemetry series by selected cloud monitoring window using real epoch timestamps when spanning >= 60s.
- */
-export function filterSeriesByTimeRange<T extends { ts?: number }>(
-  series: readonly T[],
-  range: GcuiTimeRange,
-): T[] {
-  if (range === "all" || series.length <= 2) {
-    return series.slice();
-  }
-  const withTs = series.filter(
-    (pt) => typeof pt.ts === "number" && Number.isFinite(pt.ts) && pt.ts > 0,
-  );
-  if (withTs.length === series.length) {
-    const firstTs = withTs[0]!.ts as number;
-    const lastTs = withTs[withTs.length - 1]!.ts as number;
-    if (lastTs - firstTs >= 60) {
-      const cutoff = lastTs - RANGE_SECONDS[range];
-      const sliced = series.filter((pt) => (pt.ts as number) >= cutoff);
-      return sliced.length >= 2 ? sliced : series.slice(-Math.min(series.length, 4));
-    }
-  }
-  const keepCount = RANGE_TAIL_COUNT[range];
-  return series.slice(-Math.min(series.length, keepCount));
 }
 
 /**

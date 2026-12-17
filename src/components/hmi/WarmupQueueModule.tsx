@@ -3,11 +3,14 @@ import {
   BatteryCharging,
   CheckCircle2,
   Clock,
+  Download,
   History,
   Power,
   RefreshCw,
+  RotateCcw,
   Thermometer,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   CartesianGrid,
   Line,
@@ -28,6 +31,18 @@ import {
 } from "@/data/mockTelemetry";
 import { computeBatteryPrediction } from "@/lib/battery-analytics";
 import {
+  buildWarmupHistoryCsv,
+  DAY_OF_WEEK_OPTIONS,
+  DEFAULT_TEMPORAL_FILTER,
+  downloadCsvFile,
+  filterWarmupSessions,
+  formatShortDayLabel,
+  hasActiveTemporalFilter,
+  toLocalIsoDate,
+  type TemporalFilterState,
+  type WarmupSopFilter,
+} from "@/lib/log-filters";
+import {
   formatPredictionStatusId,
   formatUnitStatusLabel,
   formatWarmupMmSs,
@@ -38,8 +53,15 @@ import {
 import { ResolveCheck } from "./motion-bits";
 import { Led, Panel, fmtV, unitTone } from "./primitives";
 import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
+import { TimeRangeSelector } from "@/components/shared/TimeRangeSelector";
 import { UnitQuickSelector } from "./UnitQuickSelector";
 import { cn } from "@/lib/utils";
+import { computeVoltageChartDomain } from "@/components/gcui/gcui-formatters";
+import {
+  formatCompactCategoryTick,
+  prepareChartTimeSeries,
+  type GcuiTimeRange,
+} from "@/lib/chart-time-series";
 
 const WARMUP_TARGET_SEC = 600; // 10 minutes SOP Mitsubishi alternator charge
 
@@ -59,6 +81,7 @@ const SIMULATOR_COMPLETED_LOGS: CompletedWarmupLog[] = [
     bay: "A-04",
     model: "XFORCE",
     timestamp: "08:15 WIB",
+    rawTimestamp: `${toLocalIsoDate(new Date())} 08:15:00`,
     durationSec: 620,
     peakV: 14.18,
     sopStatus: "PASS",
@@ -69,6 +92,7 @@ const SIMULATOR_COMPLETED_LOGS: CompletedWarmupLog[] = [
     bay: "A-01",
     model: "PAJERO SPORT",
     timestamp: "09:05 WIB",
+    rawTimestamp: `${toLocalIsoDate(new Date())} 09:05:00`,
     durationSec: 280,
     peakV: 13.85,
     sopStatus: "INCOMPLETE",
@@ -104,6 +128,11 @@ export function WarmupQueueModule() {
   const [warmupStartTimes, setWarmupStartTimes] = useState<Record<string, number>>({});
   const [liveCurveMap, setLiveCurveMap] = useState<Record<string, LiveWarmupSample[]>>({});
   const [recordedSessions, setRecordedSessions] = useState<CompletedWarmupLog[]>([]);
+  const [historyUnitId, setHistoryUnitId] = useState<string>("ALL");
+  const [historySop, setHistorySop] = useState<WarmupSopFilter>("ALL");
+  const [historyTemporal, setHistoryTemporal] =
+    useState<TemporalFilterState>(DEFAULT_TEMPORAL_FILTER);
+  const [standbyRange, setStandbyRange] = useState<GcuiTimeRange>("all");
   const [, setTick] = useState(0);
 
   const hasRunningUnit = units.some((u) => u.in_yard && isUnitWarmingUp(u, ALT_VERIFY_V));
@@ -156,17 +185,18 @@ export function WarmupQueueModule() {
         const durationSec = Math.floor((now - startedAt) / 1000);
         const peakV = nextPeaks[u.unit_id] ?? u.telemetry.v_bat;
         if (durationSec >= 5) {
-          const timeStr = new Date(now).toLocaleTimeString("id-ID", {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-          });
+          const dt = new Date(now);
+          const hh = String(dt.getHours()).padStart(2, "0");
+          const mm = String(dt.getMinutes()).padStart(2, "0");
+          const ss = String(dt.getSeconds()).padStart(2, "0");
+          const timeStr = `${hh}:${mm}`;
           newLogs.push({
             id: `LOG-${now.toString().slice(-4)}-${u.bay}`,
             unit_id: u.unit_id,
             bay: u.bay,
             model: u.model,
             timestamp: `${timeStr} WIB`,
+            rawTimestamp: `${toLocalIsoDate(dt)} ${hh}:${mm}:${ss}`,
             durationSec,
             peakV,
             sopStatus:
@@ -273,6 +303,41 @@ export function WarmupQueueModule() {
 
   const selectedLastSession = visibleCompletedLogs.find((l) => l.unit_id === selected.unit_id);
 
+  const filteredCompletedLogs = useMemo(
+    () =>
+      filterWarmupSessions(visibleCompletedLogs, {
+        unitId: historyUnitId,
+        sopStatus: historySop,
+        temporal: historyTemporal,
+      }),
+    [visibleCompletedLogs, historyUnitId, historySop, historyTemporal],
+  );
+
+  const hasHistoryFilters =
+    historyUnitId !== "ALL" || historySop !== "ALL" || hasActiveTemporalFilter(historyTemporal);
+
+  const resetHistoryFilters = () => {
+    setHistoryUnitId("ALL");
+    setHistorySop("ALL");
+    setHistoryTemporal(DEFAULT_TEMPORAL_FILTER);
+  };
+
+  const handleExportWarmupCsv = () => {
+    const csv = buildWarmupHistoryCsv(filteredCompletedLogs);
+    downloadCsvFile(csv, `orion-hmi-pemanasan-${toLocalIsoDate(new Date())}.csv`);
+    toast.success(`Ekspor CSV sesi pemanasan (${filteredCompletedLogs.length} baris) dimulai.`);
+  };
+
+  const standbyChartModel = useMemo(
+    () => prepareChartTimeSeries(selectedHistory, standbyRange, { maxTicks: 5 }),
+    [selectedHistory, standbyRange],
+  );
+
+  const standbyYDomain = useMemo(
+    () => computeVoltageChartDomain(standbyChartModel.points, critV),
+    [standbyChartModel.points, critV],
+  );
+
   // Honest dynamic telemetry curve aligned to unit state & data source
   const chartData = useMemo(() => {
     if (isEngineOn) {
@@ -299,10 +364,15 @@ export function WarmupQueueModule() {
       ];
     }
 
-    return selectedHistory.map((pt) => ({
+    return standbyChartModel.points.map((pt) => ({
       t: pt.t,
+      ts: pt.ts,
+      tooltipTime: pt.tooltipTime,
       rpm: 0,
-      temp: Number(t.rtc_temp_c.toFixed(1)),
+      temp:
+        typeof pt.rtc_temp_c === "number" && Number.isFinite(pt.rtc_temp_c)
+          ? Number(pt.rtc_temp_c.toFixed(1))
+          : Number(t.rtc_temp_c.toFixed(1)),
       v: Number(pt.v.toFixed(2)),
     }));
   }, [
@@ -315,7 +385,7 @@ export function WarmupQueueModule() {
     t.temp_c,
     t.v_bat,
     t.rtc_temp_c,
-    selectedHistory,
+    standbyChartModel.points,
   ]);
 
   const handleToggleSandboxContact = () => {
@@ -843,9 +913,17 @@ export function WarmupQueueModule() {
                   <span className="text-amber">Coolant (Amber)</span>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 num text-xs">
-                  <span className="text-emerald">Voltase V (Hijau)</span>
-                  <span className="text-amber">Suhu RTC (Amber)</span>
+                <div className="flex flex-wrap items-center gap-2 num text-xs">
+                  <TimeRangeSelector
+                    value={standbyRange}
+                    onChange={setStandbyRange}
+                    layoutId="hmi-warmup-range"
+                    ariaLabel="Rentang waktu kurva standby"
+                    variant="classic"
+                    compact
+                  />
+                  <span className="text-emerald">Voltase V</span>
+                  <span className="text-amber">RTC °C</span>
                 </div>
               )
             }
@@ -854,16 +932,42 @@ export function WarmupQueueModule() {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
                   <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-                  <XAxis
-                    dataKey="t"
-                    tick={{
-                      fill: "var(--muted-foreground)",
-                      fontSize: 10,
-                      fontFamily: "JetBrains Mono",
-                    }}
-                    axisLine={{ stroke: "var(--chart-grid)" }}
-                    tickLine={false}
-                  />
+                  {!isEngineOn && standbyChartModel.useNumericAxis ? (
+                    <XAxis
+                      dataKey="ts"
+                      type="number"
+                      domain={standbyChartModel.domain}
+                      ticks={standbyChartModel.ticks}
+                      tickFormatter={standbyChartModel.formatTick}
+                      minTickGap={42}
+                      interval="preserveStartEnd"
+                      padding={{ left: 6, right: 10 }}
+                      tick={{
+                        fill: "var(--muted-foreground)",
+                        fontSize: 11,
+                        fontFamily: "JetBrains Mono",
+                      }}
+                      axisLine={{ stroke: "var(--chart-grid)" }}
+                      tickLine={false}
+                    />
+                  ) : (
+                    <XAxis
+                      dataKey="t"
+                      interval="preserveStartEnd"
+                      minTickGap={40}
+                      padding={{ left: 6, right: 10 }}
+                      tickFormatter={(val: string) =>
+                        formatCompactCategoryTick(String(val), chartData.length)
+                      }
+                      tick={{
+                        fill: "var(--muted-foreground)",
+                        fontSize: 11,
+                        fontFamily: "JetBrains Mono",
+                      }}
+                      axisLine={{ stroke: "var(--chart-grid)" }}
+                      tickLine={false}
+                    />
+                  )}
                   {isEngineOn ? (
                     <YAxis
                       yAxisId="left"
@@ -880,7 +984,8 @@ export function WarmupQueueModule() {
                   ) : (
                     <YAxis
                       yAxisId="left"
-                      domain={[11.0, 14.8]}
+                      domain={standbyYDomain}
+                      tickFormatter={(val: number) => `${Number(val).toFixed(1)}`}
                       tick={{
                         fill: "var(--emerald)",
                         fontSize: 10,
@@ -952,13 +1057,25 @@ export function WarmupQueueModule() {
               </ResponsiveContainer>
             </div>
             <div className="mt-2 num text-xs leading-relaxed text-muted-foreground">
-              {isEngineOn
-                ? dataSource === "LIVE_API"
-                  ? "Sampel telemetri live selama sesi pemanasan berjalan. Target pengisian SOP 10 menit terverifikasi pada voltase >=" +
-                    ALT_VERIFY_V.toFixed(2) +
-                    "V."
-                  : "Profil pemanasan mesin standar: idle awal 1.350 RPM turun menuju 850 RPM saat coolant mencapai suhu kerja optimal."
-                : `Unit sedang Standby (mesin mati). Grafik menampilkan ${selectedHistory.length} titik riwayat voltase aki nyata terhadap ambang kritis (${critV.toFixed(2)}V) dan target alternator (${ALT_VERIFY_V.toFixed(2)}V).`}
+              {isEngineOn ? (
+                dataSource === "LIVE_API" ? (
+                  "Sampel telemetri live selama sesi pemanasan berjalan. Target pengisian SOP 10 menit terverifikasi pada voltase >=" +
+                  ALT_VERIFY_V.toFixed(2) +
+                  "V."
+                ) : (
+                  "Profil pemanasan mesin standar: idle awal 1.350 RPM turun menuju 850 RPM saat coolant mencapai suhu kerja optimal."
+                )
+              ) : (
+                <div className="space-y-1">
+                  <p>
+                    {standbyChartModel.windowCaption}. Ambang kritis ({critV.toFixed(2)}V) vs target
+                    alternator ({ALT_VERIFY_V.toFixed(2)}V).
+                  </p>
+                  {standbyChartModel.sparseNotice && (
+                    <p className="text-foreground/90">{standbyChartModel.sparseNotice}</p>
+                  )}
+                </div>
+              )}
             </div>
           </Panel>
 
@@ -968,22 +1085,121 @@ export function WarmupQueueModule() {
             code="LOG"
             guideTarget="m03-history"
             right={
-              <div className="flex items-center gap-1.5 num text-xs text-muted-foreground">
-                <History size={12} aria-hidden="true" />
-                <span>{visibleCompletedLogs.length} Catatan</span>
+              <div className="flex flex-wrap items-center gap-2 num text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <History size={12} aria-hidden="true" />
+                  <span>{filteredCompletedLogs.length} Catatan</span>
+                </div>
+                {hasHistoryFilters && (
+                  <button
+                    type="button"
+                    onClick={resetHistoryFilters}
+                    className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-2 py-0.5 text-xs font-semibold text-foreground hover:border-foreground/60"
+                  >
+                    <RotateCcw size={12} aria-hidden="true" />
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleExportWarmupCsv}
+                  disabled={filteredCompletedLogs.length === 0}
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-2 py-0.5 text-xs font-semibold text-foreground hover:border-foreground/60 disabled:opacity-40"
+                >
+                  <Download size={12} aria-hidden="true" />
+                  Ekspor CSV
+                </button>
               </div>
             }
             className="min-h-[200px] flex-1 lg:min-h-0"
           >
-            {visibleCompletedLogs.length === 0 ? (
+            <div className="mb-2.5 flex flex-wrap items-center gap-2 rounded-[4px] border border-hairline bg-card/50 p-2 num text-xs">
+              <select
+                aria-label="Filter unit riwayat pemanasan"
+                value={historyUnitId}
+                onChange={(e) => setHistoryUnitId(e.target.value)}
+                className="min-h-[36px] rounded-[4px] border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="ALL">Semua Unit</option>
+                {units.map((u) => (
+                  <option key={u.unit_id} value={u.unit_id}>
+                    {u.bay} · {u.model}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter status SOP pemanasan"
+                value={historySop}
+                onChange={(e) => setHistorySop(e.target.value as WarmupSopFilter)}
+                className="min-h-[36px] rounded-[4px] border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="ALL">Semua Status SOP</option>
+                <option value="PASS">Status: Lolos SOP</option>
+                <option value="STARTED">Status: Dimulai</option>
+                <option value="INCOMPLETE">Status: Belum Tuntas</option>
+              </select>
+
+              <select
+                aria-label="Filter hari sesi pemanasan"
+                value={historyTemporal.dayOfWeek}
+                onChange={(e) =>
+                  setHistoryTemporal((prev) => ({
+                    ...prev,
+                    dayOfWeek: e.target.value as TemporalFilterState["dayOfWeek"],
+                  }))
+                }
+                className="min-h-[36px] rounded-[4px] border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {DAY_OF_WEEK_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="date"
+                aria-label="Tanggal mulai riwayat pemanasan"
+                value={historyTemporal.fromDate}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setHistoryTemporal((prev) => ({
+                    ...prev,
+                    fromDate: val,
+                    timePreset: val || prev.toDate ? "CUSTOM" : "ALL",
+                  }));
+                }}
+                className="min-h-[36px] rounded-[4px] border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              <input
+                type="date"
+                aria-label="Tanggal akhir riwayat pemanasan"
+                value={historyTemporal.toDate}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setHistoryTemporal((prev) => ({
+                    ...prev,
+                    toDate: val,
+                    timePreset: val || prev.fromDate ? "CUSTOM" : "ALL",
+                  }));
+                }}
+                className="min-h-[36px] rounded-[4px] border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </div>
+
+            {filteredCompletedLogs.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-6 text-center num text-xs text-muted-foreground">
                 <Clock size={22} className="mb-2 text-muted-foreground" aria-hidden="true" />
                 <span className="font-medium text-foreground">
-                  Belum ada sesi pemanasan mesin tercatat pada shift ini
+                  {visibleCompletedLogs.length === 0
+                    ? "Belum ada sesi pemanasan mesin tercatat pada shift ini"
+                    : "Tidak ada sesi pemanasan yang cocok dengan filter"}
                 </span>
                 <span className="text-xs text-muted-foreground mt-0.5">
-                  Sesi otomatis tercatat saat server mendeteksi mesin menyala (RPM &gt; 0 atau
-                  voltase &gt;= 13.50V) hingga selesai.
+                  {visibleCompletedLogs.length === 0
+                    ? "Sesi otomatis tercatat saat server mendeteksi mesin menyala (RPM > 0 atau voltase >= 13.50V) hingga selesai."
+                    : "Ubah pilihan unit, status SOP, atau tanggal filter."}
                 </span>
               </div>
             ) : (
@@ -999,7 +1215,7 @@ export function WarmupQueueModule() {
                     </tr>
                   </thead>
                   <tbody className="block space-y-2 md:table-row-group md:space-y-0 md:divide-y md:divide-hairline">
-                    {visibleCompletedLogs.map((log) => (
+                    {filteredCompletedLogs.map((log) => (
                       <tr
                         key={log.id}
                         className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-[4px] border border-hairline bg-background/40 p-2.5 transition-colors hover:bg-secondary/20 md:table-row md:rounded-none md:border-0 md:bg-transparent md:p-0"
@@ -1010,7 +1226,17 @@ export function WarmupQueueModule() {
                           <span className="text-xs text-muted-foreground">({log.model})</span>
                         </td>
                         <td className="text-right text-muted-foreground md:py-2 md:px-2.5 md:text-left">
-                          {log.timestamp}
+                          {(() => {
+                            const day = formatShortDayLabel(log.rawTimestamp ?? log.timestamp);
+                            return day ? (
+                              <>
+                                <span>{day} · </span>
+                                <span>{log.timestamp}</span>
+                              </>
+                            ) : (
+                              log.timestamp
+                            );
+                          })()}
                         </td>
                         <td className="md:py-2 md:px-2.5">
                           <span className="text-muted-foreground md:hidden">Durasi: </span>

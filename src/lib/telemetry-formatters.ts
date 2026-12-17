@@ -121,6 +121,7 @@ export interface ParsedWarmupSessionRow {
   bay: string;
   model: string;
   timestamp: string;
+  rawTimestamp?: string;
   durationSec: number | null;
   peakV: number | null;
   sopStatus: "PASS" | "INCOMPLETE" | "STARTED";
@@ -161,6 +162,7 @@ export function parseWarmupAuditEvent(
       bay,
       model,
       timestamp: timeText,
+      rawTimestamp: ev.created_at,
       durationSec: null,
       peakV: peakV !== null && Number.isFinite(peakV) ? peakV : null,
       sopStatus: "STARTED",
@@ -192,6 +194,7 @@ export function parseWarmupAuditEvent(
     bay,
     model,
     timestamp: timeText,
+    rawTimestamp: ev.created_at,
     durationSec: durationSec !== null && Number.isFinite(durationSec) ? durationSec : null,
     peakV: peakV !== null && Number.isFinite(peakV) ? peakV : null,
     sopStatus: isPass ? "PASS" : "INCOMPLETE",
@@ -205,6 +208,7 @@ export interface ResolvedVoltagePoint {
   ts?: number;
   rpm?: number;
   temp_c?: number;
+  rtc_temp_c?: number;
   engine_on?: boolean;
 }
 

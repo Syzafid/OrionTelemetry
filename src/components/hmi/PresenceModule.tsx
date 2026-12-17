@@ -1,19 +1,39 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
+  Download,
   HardDriveUpload,
   History,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldAlert,
   WifiOff,
   X,
 } from "lucide-react";
 import * as m from "motion/react-m";
+import { toast } from "sonner";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { getUnitConnectionState } from "@/data/mockTelemetry";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
-import { DURATION, EASE_STANDARD } from "@/lib/motion-tokens";
+import {
+  buildGateMovementCsv,
+  DAY_OF_WEEK_OPTIONS,
+  DEFAULT_TEMPORAL_FILTER,
+  downloadCsvFile,
+  filterMovementTrips,
+  formatShortDayLabel,
+  hasActiveTemporalFilter,
+  matchesTemporalFilter,
+  SHIFT_WINDOW_OPTIONS,
+  summarizeMovementTrips,
+  TIME_PRESET_OPTIONS,
+  toLocalIsoDate,
+  type TemporalFilterState,
+  type TripStatusFilter,
+  type TripZoneFilter,
+} from "@/lib/log-filters";
+import { DURATION, EASE_SMOOTH } from "@/lib/motion-tokens";
 import {
   buildMovementTripRows,
   evaluateMassDisconnectGuard,
@@ -65,6 +85,11 @@ export function PresenceModule() {
   const [unitScope, setUnitScope] = useState<UnitScopeMode>("ALL");
   const [logPage, setLogPage] = useState(0);
   const [logPageSize, setLogPageSize] = useState(5);
+  const [logUnitId, setLogUnitId] = useState<string>("ALL");
+  const [tripStatusFilter, setTripStatusFilter] = useState<TripStatusFilter>("ALL");
+  const [tripZoneFilter, setTripZoneFilter] = useState<TripZoneFilter>("ALL");
+  const [temporalFilter, setTemporalFilter] =
+    useState<TemporalFilterState>(DEFAULT_TEMPORAL_FILTER);
   const rowsMountedRef = useRef(false);
 
   useEffect(() => {
@@ -73,7 +98,16 @@ export function PresenceModule() {
 
   useEffect(() => {
     setLogPage(0);
-  }, [logViewMode, unitScope, presenceFilter, searchQuery]);
+  }, [
+    logViewMode,
+    unitScope,
+    presenceFilter,
+    searchQuery,
+    logUnitId,
+    tripStatusFilter,
+    tripZoneFilter,
+    temporalFilter,
+  ]);
 
   const isLiveApi = dataSource === "LIVE_API";
   const used = selected.buffer_used;
@@ -102,26 +136,45 @@ export function PresenceModule() {
     [movement, movementPairs, isLiveApi],
   );
 
-  const filteredTripRows = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return tripRows.filter((row) => {
-      if (unitScope === "SELECTED" && row.unit_id !== selected.unit_id) return false;
-      if (!q) return true;
-      const u = units.find((x) => x.unit_id === row.unit_id);
-      return (
-        row.id.toLowerCase().includes(q) ||
-        row.unit_id.toLowerCase().includes(q) ||
-        row.zoneRoute.toLowerCase().includes(q) ||
-        (row.tag && row.tag.toLowerCase().includes(q)) ||
-        (u && matchesFleetSearch(u, q))
-      );
-    });
-  }, [tripRows, unitScope, selected.unit_id, searchQuery, units]);
+  const effectiveLogUnitId = unitScope === "SELECTED" ? selected.unit_id : logUnitId;
+
+  const filteredTripRows = useMemo(
+    () =>
+      filterMovementTrips(tripRows, units, {
+        unitId: effectiveLogUnitId,
+        status: tripStatusFilter,
+        zone: tripZoneFilter,
+        query: searchQuery,
+        temporal: temporalFilter,
+      }),
+    [
+      tripRows,
+      units,
+      effectiveLogUnitId,
+      tripStatusFilter,
+      tripZoneFilter,
+      searchQuery,
+      temporalFilter,
+    ],
+  );
+
+  const tripSummary = useMemo(() => summarizeMovementTrips(filteredTripRows), [filteredTripRows]);
 
   const filteredRawMovement = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return movement.filter((e) => {
-      if (unitScope === "SELECTED" && e.unit_id !== selected.unit_id) return false;
+      if (effectiveLogUnitId !== "ALL" && e.unit_id !== effectiveLogUnitId) return false;
+      if (tripZoneFilter !== "ALL") {
+        const dest = (e.to_zone ?? "").toUpperCase();
+        const origin = (e.from_zone ?? "").toUpperCase();
+        if (!dest.includes(tripZoneFilter) && !origin.includes(tripZoneFilter)) return false;
+      }
+      if (tripStatusFilter !== "ALL") {
+        const rawSt = resolveRawEventStatus(e);
+        if (tripStatusFilter === "AWAY" && !rawSt.isStillAway) return false;
+        if (tripStatusFilter === "RETURNED" && rawSt.isStillAway) return false;
+      }
+      if (!matchesTemporalFilter(e.departed, temporalFilter)) return false;
       if (!q) return true;
       const u = units.find((x) => x.unit_id === e.unit_id);
       return (
@@ -133,7 +186,15 @@ export function PresenceModule() {
         (u && matchesFleetSearch(u, q))
       );
     });
-  }, [movement, unitScope, selected.unit_id, searchQuery, units]);
+  }, [
+    movement,
+    effectiveLogUnitId,
+    tripZoneFilter,
+    tripStatusFilter,
+    temporalFilter,
+    searchQuery,
+    units,
+  ]);
 
   const burstSyncAuditRows = useMemo(
     () => auditLogs.filter((ev) => /BURST_SYNC/i.test(ev.event_type)).slice(0, 4),
@@ -144,10 +205,31 @@ export function PresenceModule() {
     setSearchQuery("");
     setPresenceFilter("ALL");
     setUnitScope("ALL");
+    setLogUnitId("ALL");
+    setTripStatusFilter("ALL");
+    setTripZoneFilter("ALL");
+    setTemporalFilter(DEFAULT_TEMPORAL_FILTER);
   };
 
   const hasActiveFilter =
-    searchQuery.trim().length > 0 || presenceFilter !== "ALL" || unitScope !== "ALL";
+    searchQuery.trim().length > 0 ||
+    presenceFilter !== "ALL" ||
+    unitScope !== "ALL" ||
+    logUnitId !== "ALL" ||
+    tripStatusFilter !== "ALL" ||
+    tripZoneFilter !== "ALL" ||
+    hasActiveTemporalFilter(temporalFilter);
+
+  const handleExportTripsCsv = () => {
+    const csv = buildGateMovementCsv(filteredTripRows, units);
+    downloadCsvFile(csv, `orion-hmi-gerbang-${toLocalIsoDate(new Date())}.csv`);
+    toast.success(`Ekspor CSV pergerakan (${filteredTripRows.length} sesi) dimulai.`);
+  };
+
+  const formatWithShortDay = (ts: string) => {
+    const day = formatShortDayLabel(ts);
+    return day ? `${day} · ${ts}` : ts;
+  };
   const visibleRowCount =
     logViewMode === "PAIRED" ? filteredTripRows.length : filteredRawMovement.length;
 
@@ -240,7 +322,7 @@ export function PresenceModule() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari Bay, Model, VIN, ID Event, Zona..."
+              placeholder="Cari Bay, Model, VIN, atau Zona"
               aria-label="Cari unit presensi dan log pergerakan"
               className="min-h-[44px] w-full rounded-[4px] border border-input bg-background pl-8 pr-11 py-1.5 num text-xs text-foreground placeholder:text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
@@ -485,7 +567,7 @@ export function PresenceModule() {
                   </span>
                   <span
                     className={cn(
-                      "num text-xs font-semibold tracking-tight",
+                      "num text-xs font-semibold",
                       occupied ? "text-amber" : "text-dim",
                     )}
                   >
@@ -705,10 +787,13 @@ export function PresenceModule() {
                 <button
                   type="button"
                   aria-pressed={unitScope === "ALL"}
-                  onClick={() => setUnitScope("ALL")}
+                  onClick={() => {
+                    setUnitScope("ALL");
+                    setLogUnitId("ALL");
+                  }}
                   className={cn(
                     "num min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    unitScope === "ALL"
+                    unitScope === "ALL" && logUnitId === "ALL"
                       ? "border-foreground/70 bg-foreground/10 text-foreground"
                       : "border-input text-muted-foreground hover:text-foreground",
                   )}
@@ -718,7 +803,10 @@ export function PresenceModule() {
                 <button
                   type="button"
                   aria-pressed={unitScope === "SELECTED"}
-                  onClick={() => setUnitScope("SELECTED")}
+                  onClick={() => {
+                    setUnitScope("SELECTED");
+                    setLogUnitId("ALL");
+                  }}
                   className={cn(
                     "num min-h-[44px] md:min-h-[36px] cursor-pointer rounded-[4px] border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     unitScope === "SELECTED"
@@ -761,9 +849,189 @@ export function PresenceModule() {
                   Transisi 4-Zona
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={handleExportTripsCsv}
+                disabled={filteredTripRows.length === 0}
+                className="inline-flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-input bg-secondary/40 px-2.5 py-1 num text-xs font-semibold text-foreground hover:border-foreground/60 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Download size={13} strokeWidth={1.6} aria-hidden="true" />
+                Ekspor CSV
+              </button>
             </div>
           }
         >
+          {/* Advanced Operational Filter Toolbar (Unit, Tanggal, Hari, Jam, Zona, Status) */}
+          <div className="mb-3 space-y-2 rounded-[4px] border border-hairline bg-card/50 p-2.5">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+              <select
+                aria-label="Pilih unit untuk filter log"
+                value={effectiveLogUnitId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setUnitScope("ALL");
+                  setLogUnitId(val);
+                }}
+                className="min-h-[44px] md:min-h-[36px] w-full rounded-[4px] border border-input bg-background px-2 num text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="ALL">Semua Unit ({units.length})</option>
+                {units.map((u) => (
+                  <option key={u.unit_id} value={u.unit_id}>
+                    {u.model} (Bay {u.bay})
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Rentang waktu log"
+                value={temporalFilter.timePreset}
+                onChange={(e) => {
+                  const preset = e.target.value as TemporalFilterState["timePreset"];
+                  setTemporalFilter((prev) => ({
+                    ...prev,
+                    timePreset: preset,
+                    ...(preset !== "CUSTOM" ? { fromDate: "", toDate: "" } : {}),
+                  }));
+                }}
+                className="min-h-[44px] md:min-h-[36px] w-full rounded-[4px] border border-input bg-background px-2 num text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {TIME_PRESET_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Hari dalam seminggu log"
+                value={temporalFilter.dayOfWeek}
+                onChange={(e) =>
+                  setTemporalFilter((prev) => ({
+                    ...prev,
+                    dayOfWeek: e.target.value as TemporalFilterState["dayOfWeek"],
+                  }))
+                }
+                className="min-h-[44px] md:min-h-[36px] w-full rounded-[4px] border border-input bg-background px-2 num text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {DAY_OF_WEEK_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Rentang jam kerja log"
+                value={temporalFilter.shift}
+                onChange={(e) =>
+                  setTemporalFilter((prev) => ({
+                    ...prev,
+                    shift: e.target.value as TemporalFilterState["shift"],
+                  }))
+                }
+                className="min-h-[44px] md:min-h-[36px] w-full rounded-[4px] border border-input bg-background px-2 num text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {SHIFT_WINDOW_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <select
+                  aria-label="Status perjalanan log"
+                  value={tripStatusFilter}
+                  onChange={(e) => setTripStatusFilter(e.target.value as TripStatusFilter)}
+                  className="min-h-[44px] md:min-h-[36px] w-full rounded-[4px] border border-input bg-background px-2 num text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="ALL">Status: Semua</option>
+                  <option value="AWAY">Masih Di Luar</option>
+                  <option value="RETURNED">Sudah Kembali</option>
+                </select>
+
+                <select
+                  aria-label="Zona tujuan log"
+                  value={tripZoneFilter}
+                  onChange={(e) => setTripZoneFilter(e.target.value as TripZoneFilter)}
+                  className="min-h-[44px] md:min-h-[36px] w-full rounded-[4px] border border-input bg-background px-2 num text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="ALL">Zona: Semua</option>
+                  <option value="TECH_HOTSPOT">TECH Hotspot</option>
+                  <option value="OFFLINE">Luar / Offline</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs num">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <span>Dari</span>
+                  <input
+                    type="date"
+                    aria-label="Tanggal mulai filter log"
+                    value={temporalFilter.fromDate}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTemporalFilter((prev) => ({
+                        ...prev,
+                        fromDate: val,
+                        timePreset: val || prev.toDate ? "CUSTOM" : "ALL",
+                      }));
+                    }}
+                    className="min-h-[44px] md:min-h-[34px] rounded-[4px] border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <span>Sampai</span>
+                  <input
+                    type="date"
+                    aria-label="Tanggal akhir filter log"
+                    value={temporalFilter.toDate}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTemporalFilter((prev) => ({
+                        ...prev,
+                        toDate: val,
+                        timePreset: val || prev.fromDate ? "CUSTOM" : "ALL",
+                      }));
+                    }}
+                    className="min-h-[44px] md:min-h-[34px] rounded-[4px] border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </label>
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="inline-flex min-h-[44px] md:min-h-[34px] cursor-pointer items-center gap-1 rounded-[4px] border border-input bg-secondary/40 px-2.5 text-xs font-semibold text-foreground hover:border-foreground/60"
+                  >
+                    <RotateCcw size={12} aria-hidden="true" />
+                    Reset Filter
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                <span>
+                  <strong className="text-foreground">{tripSummary.totalTrips}</strong> sesi
+                </span>
+                <span>
+                  <strong className="text-foreground">{tripSummary.uniqueUnitsCount}</strong> unit
+                </span>
+                <span>
+                  <strong className="text-foreground">{tripSummary.activeAwayCount}</strong> di luar
+                </span>
+                <span>
+                  Rata-rata:{" "}
+                  <strong className="text-foreground">
+                    {tripSummary.avgDurationSec !== null
+                      ? formatTripDuration(tripSummary.avgDurationSec)
+                      : "--"}
+                  </strong>
+                </span>
+              </div>
+            </div>
+          </div>
           {visibleRowCount === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-[4px] border border-dashed border-hairline p-8 text-center num text-xs text-muted-foreground space-y-2">
               <div className="font-semibold text-foreground">
@@ -809,7 +1077,9 @@ export function PresenceModule() {
                       <div className="grid grid-cols-2 gap-2 border-t border-hairline/50 pt-2 text-xs">
                         <div>
                           <span className="text-muted-foreground block text-xs">Keluar:</span>
-                          <span className="text-foreground">{row.exitTime}</span>
+                          <span className="text-foreground">
+                            {formatWithShortDay(row.exitTime)}
+                          </span>
                         </div>
                         <div>
                           <span className="text-muted-foreground block text-xs">Kembali:</span>
@@ -818,7 +1088,9 @@ export function PresenceModule() {
                               Masih di Luar
                             </span>
                           ) : (
-                            <span className="text-foreground">{row.returnTime ?? "Selesai"}</span>
+                            <span className="text-foreground">
+                              {row.returnTime ? formatWithShortDay(row.returnTime) : "Selesai"}
+                            </span>
                           )}
                         </div>
                       </div>
@@ -857,7 +1129,7 @@ export function PresenceModule() {
                           key={row.id}
                           initial={rowsMountedRef.current ? { opacity: 0, y: -4 } : false}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: DURATION.instant, ease: EASE_STANDARD }}
+                          transition={{ duration: DURATION.instant, ease: EASE_SMOOTH }}
                           className="border-b border-hairline/60"
                         >
                           <td className="num py-2.5 pr-3 text-xs font-medium text-foreground">
@@ -877,7 +1149,7 @@ export function PresenceModule() {
                             </div>
                           </td>
                           <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">
-                            {row.exitTime}
+                            {formatWithShortDay(row.exitTime)}
                           </td>
                           <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">
                             {row.isStillAway ? (
@@ -885,7 +1157,9 @@ export function PresenceModule() {
                                 Masih di Luar
                               </span>
                             ) : (
-                              <span>{row.returnTime ?? "Selesai"}</span>
+                              <span>
+                                {row.returnTime ? formatWithShortDay(row.returnTime) : "Selesai"}
+                              </span>
                             )}
                           </td>
                           <td
@@ -938,7 +1212,7 @@ export function PresenceModule() {
                         -&gt; {e.to_zone ?? "OFFLINE"}
                       </div>
                       <div className="flex items-center justify-between text-xs">
-                        <span>{e.departed}</span>
+                        <span>{formatWithShortDay(e.departed)}</span>
                         <span>
                           {durLabel} · {resolveRawDebounceLabel(e)}
                         </span>
@@ -1011,7 +1285,7 @@ export function PresenceModule() {
                             </span>
                           </td>
                           <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">
-                            {e.departed}
+                            {formatWithShortDay(e.departed)}
                           </td>
                           <td className="num py-2.5 pr-3 text-xs whitespace-nowrap">
                             {rawStatus.isStillAway ? (

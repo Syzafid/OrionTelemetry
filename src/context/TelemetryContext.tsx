@@ -28,9 +28,11 @@ import {
   type VoltagePoint,
 } from "@/data/mockTelemetry";
 import { resolveSafeSelectedUnitId } from "@/lib/fleet-filter";
+import { computeDirection } from "@/lib/motion-tokens";
 import { applyRemoteUpdate } from "@/lib/telemetry-sync";
 
 export type ModuleId = "01" | "02" | "03" | "04" | "05" | "06";
+const MODULE_ORDER: ReadonlyArray<ModuleId> = ["01", "02", "03", "04", "05", "06"];
 export type DataSource = "SIMULATOR" | "LIVE_API";
 export type ApiStatus = "SANDBOX" | "CONNECTING" | "CONNECTED" | "FALLBACK_ERROR";
 export type FleetScale = 3 | 12;
@@ -131,6 +133,7 @@ export interface MutationResult {
 
 interface Ctx {
   activeModule: ModuleId;
+  moduleTransitionDir: 1 | -1;
   setActiveModule: (m: ModuleId) => void;
   units: VehicleUnit[];
   allUnits: VehicleUnit[];
@@ -184,7 +187,19 @@ interface Ctx {
 const TelemetryContext = createContext<Ctx | null>(null);
 
 export function TelemetryProvider({ children }: { children: ReactNode }) {
-  const [activeModule, setActiveModule] = useState<ModuleId>("01");
+  const [activeModule, setActiveModuleState] = useState<ModuleId>("01");
+  const [moduleTransitionDir, setModuleTransitionDir] = useState<1 | -1>(1);
+  const prevModuleRef = useRef<ModuleId>("01");
+  const setActiveModule = useCallback((next: ModuleId) => {
+    const prev = prevModuleRef.current;
+    if (prev !== next) {
+      setModuleTransitionDir(
+        computeDirection(MODULE_ORDER.indexOf(prev), MODULE_ORDER.indexOf(next)),
+      );
+      prevModuleRef.current = next;
+    }
+    setActiveModuleState(next);
+  }, []);
   const [allUnits, setAllUnits] = useState<VehicleUnit[]>(() =>
     EXPANDED_YARD_UNITS.map((u) => ({ ...u, telemetry: { ...u.telemetry } })),
   );
@@ -890,6 +905,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Ctx>(
     () => ({
       activeModule,
+      moduleTransitionDir,
       setActiveModule,
       units,
       allUnits,
@@ -926,6 +942,8 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
     }),
     [
       activeModule,
+      moduleTransitionDir,
+      setActiveModule,
       units,
       allUnits,
       fleetScale,

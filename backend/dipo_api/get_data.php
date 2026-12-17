@@ -56,6 +56,79 @@ function formatObdSnapshot(array $r): array {
     ];
 }
 
+/**
+ * Downsample telemetry history rows in ascending time order so 15m/1h windows stay detailed
+ * while 6h/24h horizons stay lightweight (max ~96 points instead of a tiny LIMIT 24 window).
+ */
+function downsampleTelemetryHistory(array $ascRows, int $now): array {
+    $total = count($ascRows);
+    if ($total <= 96) {
+        return $ascRows;
+    }
+
+    $resolveTs = static function (array $r, int $idx) use ($total, $now): int {
+        $rawTs = isset($r['ts_epoch']) ? (int)$r['ts_epoch'] : 0;
+        if ($rawTs > 0) {
+            return $rawTs;
+        }
+        $createdTs = isset($r['created_ts']) ? (int)$r['created_ts'] : 0;
+        if ($createdTs > 0) {
+            return $createdTs;
+        }
+        return $now - ($total - $idx) * 300;
+    };
+
+    $latestTs = $resolveTs($ascRows[$total - 1], $total - 1);
+    $kept = [];
+    $buckets = [];
+    $recentRows = [];
+
+    foreach ($ascRows as $idx => $r) {
+        $ts = $resolveTs($r, $idx);
+        $age = max(0, $latestTs - $ts);
+        if ($age <= 900) {
+            $recentRows[] = ['idx' => $idx, 'row' => $r];
+            continue;
+        }
+        if ($age <= 3600) {
+            $step = 120;
+            $tier = '1h';
+        } elseif ($age <= 21600) {
+            $step = 900;
+            $tier = '6h';
+        } else {
+            $step = 2700;
+            $tier = '24h';
+        }
+        $bKey = $tier . ':' . (string)intdiv($ts, $step);
+        $buckets[$bKey] = ['idx' => $idx, 'row' => $r];
+    }
+
+    foreach ($buckets as $entry) {
+        $kept[$entry['idx']] = $entry['row'];
+    }
+
+    $recentCount = count($recentRows);
+    if ($recentCount <= 36) {
+        foreach ($recentRows as $entry) {
+            $kept[$entry['idx']] = $entry['row'];
+        }
+    } else {
+        $maxRecent = 36;
+        for ($i = 0; $i < $maxRecent; $i++) {
+            $pick = (int)round($i * ($recentCount - 1) / ($maxRecent - 1));
+            $entry = $recentRows[$pick];
+            $kept[$entry['idx']] = $entry['row'];
+        }
+    }
+
+    // Selalu sertakan titik terlama dan titik terbaru tanpa terpotong
+    $kept[0] = $ascRows[0];
+    $kept[$total - 1] = $ascRows[$total - 1];
+    ksort($kept);
+    return array_values($kept);
+}
+
 $reqMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $isHead = ($reqMethod === 'HEAD');
 if ($reqMethod !== 'GET' && !$isHead) {
@@ -98,29 +171,40 @@ try {
     $timedOutUnits = [];
     $now = time();
 
-    // 2. Ambil 24 log terakhir per unit langsung via index idx_unit_created (hindari full-table scan ROW_NUMBER)
+    // 2. Ambil log terbaru penuh + riwayat multi-resolusi per unit via index idx_unit_created
     $latestLogs = [];
     $historyMap = [];
     foreach ($vehicles as $v) {
         $historyMap[$v['unit_id']] = [];
     }
     $rawHistoryByUnit = [];
+    $stmtLatest = $pdo->prepare("
+        SELECT *
+        FROM `telemetry_logs`
+        WHERE `unit_id` = :uid
+        ORDER BY `created_at` DESC, `id` DESC
+        LIMIT 1
+    ");
     $stmtHist = $pdo->prepare("
-        SELECT *,
+        SELECT `id`, `v_bat`, `rpm`, `temp_c`, `rtc_temp_c`, `engine_on`, `ts_epoch`,
                DATE_FORMAT(`created_at`, '%H:%i:%s') AS `t`,
                UNIX_TIMESTAMP(`created_at`) AS `created_ts`
         FROM `telemetry_logs`
         WHERE `unit_id` = :uid
         ORDER BY `created_at` DESC, `id` DESC
-        LIMIT 24
+        LIMIT 720
     ");
     foreach ($vehicles as $v) {
         $uid = $v['unit_id'];
+        $stmtLatest->execute([':uid' => $uid]);
+        $latestRow = $stmtLatest->fetch();
+        if ($latestRow) {
+            $latestLogs[$uid] = $latestRow;
+        }
         $stmtHist->execute([':uid' => $uid]);
         $rows = $stmtHist->fetchAll();
         if (!empty($rows)) {
-            $latestLogs[$uid] = $rows[0];
-            $rawHistoryByUnit[$uid] = array_reverse($rows);
+            $rawHistoryByUnit[$uid] = downsampleTelemetryHistory(array_reverse($rows), $now);
         } else {
             $rawHistoryByUnit[$uid] = [];
         }
@@ -137,7 +221,7 @@ try {
                 $ts = $lastTs + 1;
             }
             $lastTs = $ts;
-            $points[] = [
+            $point = [
                 't'         => (string)$r['t'],
                 'v'         => (float)$r['v_bat'],
                 'ts'        => $ts,
@@ -145,6 +229,10 @@ try {
                 'temp_c'    => isset($r['temp_c']) ? (int)$r['temp_c'] : 0,
                 'engine_on' => !empty($r['engine_on']),
             ];
+            if (isset($r['rtc_temp_c']) && $r['rtc_temp_c'] !== null && is_numeric($r['rtc_temp_c'])) {
+                $point['rtc_temp_c'] = (float)$r['rtc_temp_c'];
+            }
+            $points[] = $point;
         }
         $historyMap[$uid] = $points;
     }
@@ -415,7 +503,7 @@ try {
             SELECT * FROM (
                 SELECT * FROM `movement_events`
                 ORDER BY `event_epoch` DESC, `departed` DESC, `id` DESC
-                LIMIT 200
+                LIMIT 500
             ) recent_mv
             ORDER BY `unit_id` ASC, `boot_id` ASC, `seq_no` ASC, `event_epoch` ASC, `id` ASC
         ");
@@ -627,12 +715,12 @@ try {
             }
             return strcmp((string)($b['id'] ?? ''), (string)($a['id'] ?? ''));
         });
-        $movementRows = array_slice($recentMoves, 0, 50);
+        $movementRows = array_slice($recentMoves, 0, 150);
     } else {
         try {
-            $stmtMovements = $pdo->query("SELECT * FROM `movement_events` ORDER BY `event_epoch` DESC, `departed` DESC, `id` DESC LIMIT 50");
+            $stmtMovements = $pdo->query("SELECT * FROM `movement_events` ORDER BY `event_epoch` DESC, `departed` DESC, `id` DESC LIMIT 150");
         } catch (Exception $e) {
-            $stmtMovements = $pdo->query("SELECT * FROM `movement_events` ORDER BY `departed` DESC LIMIT 50");
+            $stmtMovements = $pdo->query("SELECT * FROM `movement_events` ORDER BY `departed` DESC LIMIT 150");
         }
         $movementRows = $stmtMovements->fetchAll();
     }
@@ -672,10 +760,10 @@ try {
         ];
     }
 
-    // 7. Query 15 baris terakhir system_events untuk Operational Audit Trail
+    // 7. Query 250 baris terakhir system_events untuk Operational Audit Trail & Riwayat Pemanasan
     $auditLogsList = [];
     try {
-        $stmtAudit = $pdo->query("SELECT * FROM `system_events` ORDER BY `id` DESC LIMIT 15");
+        $stmtAudit = $pdo->query("SELECT * FROM `system_events` ORDER BY `id` DESC LIMIT 250");
         foreach ($stmtAudit->fetchAll() as $ev) {
             $auditLogsList[] = [
                 'id'         => (int)$ev['id'],

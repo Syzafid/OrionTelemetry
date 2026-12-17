@@ -1,21 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  BookOpen,
   Check,
   ChevronDown,
   ExternalLink,
+  FileBadge2,
+  FileSpreadsheet,
+  HelpCircle,
   Home,
   Layers,
+  Maximize2,
   Menu,
+  Minimize2,
   Monitor,
   Moon,
+  Plus,
   Radio,
   RefreshCw,
   Search,
   Sun,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { useSafeNavigate } from "@/hooks/useSafeNavigate";
 import {
   buildCrossUiSwitchPath,
@@ -25,6 +35,7 @@ import {
 } from "@/lib/dashboard-ui-preference";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { classifyUnitHealthCategory } from "@/lib/fleet-filter";
+import { resolveUnitVinMetadata } from "@/lib/vin-decoder";
 import {
   Dialog,
   DialogContent,
@@ -56,6 +67,12 @@ interface GcuiTopBarProps {
   activeView: GcuiViewId;
   onNavigateView: (view: GcuiViewId) => void;
   onSelectUnitForDrawer: (unitId: string) => void;
+  onOpenRegister?: () => void;
+  onOpenExport?: (format: "EXCEL" | "CSV") => void;
+  onOpenPdiCertificate?: (unitId: string) => void;
+  alarmArmed?: boolean;
+  onToggleAlarm?: () => void;
+  onOpenShortcuts?: () => void;
   searchOpen: boolean;
   onSearchOpenChange: (open: boolean) => void;
 }
@@ -67,6 +84,12 @@ export function GcuiTopBar({
   activeView,
   onNavigateView,
   onSelectUnitForDrawer,
+  onOpenRegister,
+  onOpenExport,
+  onOpenPdiCertificate,
+  alarmArmed = false,
+  onToggleAlarm,
+  onOpenShortcuts,
   searchOpen,
   onSearchOpenChange,
 }: GcuiTopBarProps) {
@@ -85,6 +108,7 @@ export function GcuiTopBar({
   } = useTelemetry();
   const { primaryUi, isSaving: isSavingUi, setPrimaryUi } = useDashboardUi();
   const { navigate, createLinkClickHandler } = useSafeNavigate();
+  const { isFullscreen, isSupported: fsSupported, toggle: toggleFullscreen } = useFullscreen();
 
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [syncMenuOpen, setSyncMenuOpen] = useState(false);
@@ -249,22 +273,22 @@ export function GcuiTopBar({
             type="button"
             onClick={onToggleSidebar}
             aria-label="Toggle menu navigasi"
-            className="gcui-focus inline-flex h-11 w-11 items-center justify-center rounded-[4px] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] lg:h-9 lg:w-9"
+            className="gcui-focus inline-flex h-11 w-11 items-center justify-center rounded-[6px] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] lg:h-9 lg:w-9"
           >
-            <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            <Menu className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
           </button>
 
           <button
             type="button"
             onClick={() => onNavigateView("overview")}
-            className="gcui-focus flex min-h-[44px] items-center gap-2 rounded-[4px] px-1.5 py-1 text-left hover:bg-[var(--gc-hover)] lg:min-h-[36px]"
+            className="gcui-focus flex min-h-[44px] items-center gap-2 rounded-[6px] px-1.5 py-1 text-left hover:bg-[var(--gc-hover)] lg:min-h-[36px]"
           >
             <OrionLogo variant="emblem" theme={gcuiTheme} mode="svg" className="h-7 w-7 shrink-0" />
-            <span className="hidden text-sm tracking-tight text-[var(--gc-ink)] lg:inline whitespace-nowrap">
+            <span className="hidden text-sm text-[var(--gc-ink)] lg:inline whitespace-nowrap">
               <span className="font-semibold">ORION</span>{" "}
               <span className="font-normal text-[var(--gc-ink-secondary)]">Cloud Console</span>
             </span>
-            <span className="text-sm font-semibold tracking-tight text-[var(--gc-ink)] lg:hidden whitespace-nowrap">
+            <span className="text-sm font-semibold text-[var(--gc-ink)] lg:hidden whitespace-nowrap">
               ORION
             </span>
           </button>
@@ -274,7 +298,7 @@ export function GcuiTopBar({
               <button
                 type="button"
                 aria-label="Pilih sumber data dan profil yard"
-                className="gcui-focus gcui-control hidden min-h-[36px] items-center gap-1.5 rounded-[4px] bg-[var(--gc-surface-alt)] px-2.5 py-1 text-xs font-medium text-[var(--gc-ink)] hover:bg-[var(--gc-hover)] xl:inline-flex"
+                className="gcui-focus gcui-control hidden min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[var(--gc-surface-alt)] px-2.5 py-1 text-xs font-medium text-[var(--gc-ink)] hover:bg-[var(--gc-hover)] xl:inline-flex"
               >
                 <Layers className="h-3.5 w-3.5 text-[var(--gc-ink-muted)]" aria-hidden="true" />
                 <span className="max-w-[180px] truncate">Dipo Stock Yard · Mitsubishi</span>
@@ -300,7 +324,7 @@ export function GcuiTopBar({
             type="button"
             onClick={() => onSearchOpenChange(true)}
             aria-label="Cari sumber daya, unit kendaraan, atau halaman konsol"
-            className="gcui-focus gcui-control flex h-11 w-full max-w-[460px] items-center justify-between gap-2 rounded-[4px] bg-[var(--gc-surface-alt)] px-3 text-xs text-[var(--gc-ink-secondary)] transition-colors hover:bg-[var(--gc-hover)] md:min-w-[160px] lg:h-9"
+            className="gcui-focus gcui-control flex h-11 w-full max-w-[460px] items-center justify-between gap-2 rounded-[6px] bg-[var(--gc-surface-alt)] px-3 text-xs text-[var(--gc-ink-secondary)] transition-colors hover:bg-[var(--gc-hover)] md:min-w-[160px] lg:h-9"
           >
             <span className="flex min-w-0 items-center gap-2">
               <Search className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]" aria-hidden="true" />
@@ -344,13 +368,63 @@ export function GcuiTopBar({
               onClick={handleManualRefresh}
               title="Ambil data terbaru dari server"
               aria-label="Segarkan data telemetri"
-              className="gcui-focus inline-flex h-11 w-11 items-center justify-center rounded-[4px] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] lg:h-9 lg:w-9"
+              className="gcui-focus inline-flex h-11 w-11 items-center justify-center rounded-[6px] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] lg:h-9 lg:w-9"
             >
               <RefreshCw
                 className={cn("h-4 w-4", isSyncing && "gcui-spin")}
-                strokeWidth={1.75}
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
+            </button>
+          )}
+
+          {onToggleAlarm && (
+            <button
+              type="button"
+              aria-pressed={alarmArmed}
+              onClick={onToggleAlarm}
+              aria-label={alarmArmed ? "Matikan alarm suara kritis" : "Aktifkan alarm suara kritis"}
+              title={alarmArmed ? "Alarm suara kritis aktif" : "Aktifkan alarm suara kritis"}
+              className={cn(
+                "gcui-focus hidden h-9 w-9 items-center justify-center rounded-[6px] transition-colors xl:inline-flex",
+                alarmArmed
+                  ? "bg-[var(--gc-danger-bg)] text-[var(--gc-danger)]"
+                  : "text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
+              )}
+            >
+              {alarmArmed ? (
+                <Volume2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <VolumeX className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              )}
+            </button>
+          )}
+
+          {fsSupported && (
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              aria-label={isFullscreen ? "Keluar layar penuh" : "Buka layar penuh"}
+              title={isFullscreen ? "Keluar Layar Penuh" : "Layar Penuh Ruang Kontrol"}
+              className="gcui-focus hidden h-9 w-9 items-center justify-center rounded-[6px] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] xl:inline-flex"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              )}
+            </button>
+          )}
+
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              onClick={onOpenShortcuts}
+              aria-label="Pintasan keyboard dan bantuan cepat"
+              title="Pintasan Keyboard (?)"
+              className="gcui-focus hidden h-9 w-9 items-center justify-center rounded-[6px] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] xl:inline-flex"
+            >
+              <HelpCircle className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             </button>
           )}
 
@@ -359,26 +433,26 @@ export function GcuiTopBar({
             onClick={onToggleTheme}
             aria-label={gcuiTheme === "light" ? "Aktifkan mode gelap" : "Aktifkan mode terang"}
             title={gcuiTheme === "light" ? "Beralih ke Dark Console" : "Beralih ke Light Console"}
-            className="gcui-focus inline-flex h-11 w-11 items-center justify-center rounded-[4px] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] lg:h-9 lg:w-9"
+            className="gcui-focus inline-flex h-11 w-11 items-center justify-center rounded-[6px] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] lg:h-9 lg:w-9"
           >
             {gcuiTheme === "light" ? (
-              <Moon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <Moon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             ) : (
-              <Sun className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <Sun className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             )}
           </button>
 
-          <div className="gcui-control hidden items-center overflow-hidden rounded-[4px] bg-[var(--gc-surface)] sm:inline-flex">
+          <div className="gcui-control hidden items-center overflow-hidden rounded-[6px] bg-[var(--gc-surface)] sm:inline-flex">
             <a
               href={classicSwitchHref}
               onClick={createLinkClickHandler(classicSwitchHref)}
-              className="gcui-focus inline-flex min-h-[34px] items-center gap-1.5 px-2.5 text-xs font-medium text-[var(--gc-ink)] transition-colors hover:bg-[var(--gc-hover)]"
+              className="gcui-focus inline-flex min-h-[36px] items-center gap-1.5 px-2.5 text-xs font-medium text-[var(--gc-ink)] transition-colors hover:bg-[var(--gc-hover)]"
               title={`Buka HMI Klasik (${targetClassicLabel} · ${selected.bay})`}
             >
               <span>HMI Klasik</span>
               <ExternalLink
                 className="h-3.5 w-3.5 text-[var(--gc-ink-muted)]"
-                strokeWidth={1.75}
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
             </a>
@@ -388,7 +462,7 @@ export function GcuiTopBar({
                   type="button"
                   aria-label="Opsi antarmuka dan UI utama"
                   title="Pilih UI Utama atau pindah tampilan"
-                  className="gcui-focus inline-flex min-h-[34px] w-7 items-center justify-center border-l border-[var(--gc-border)] text-[var(--gc-ink-secondary)] transition-colors hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+                  className="gcui-focus inline-flex min-h-[36px] w-7 items-center justify-center border-l border-[var(--gc-border)] text-[var(--gc-ink-secondary)] transition-colors hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
                 >
                   <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -421,7 +495,7 @@ export function GcuiTopBar({
                         <div
                           key={opt.id}
                           className={cn(
-                            "rounded-[4px] border p-2.5 text-xs",
+                            "rounded-[6px] border p-2.5 text-xs",
                             isPrimary
                               ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)]/45"
                               : "border-[var(--gc-border)] bg-[var(--gc-surface-alt)]/50",
@@ -452,7 +526,7 @@ export function GcuiTopBar({
                                 }
                               }}
                               className={cn(
-                                "min-h-[32px] rounded-[4px] px-2.5 text-xs font-medium",
+                                "min-h-[32px] rounded-[6px] px-2.5 text-xs font-medium",
                                 isPrimary
                                   ? "gcui-btn-secondary text-[var(--gc-ink-secondary)]"
                                   : "gcui-focus gcui-btn-primary",
@@ -466,7 +540,7 @@ export function GcuiTopBar({
                                 onClick={createLinkClickHandler(classicSwitchHref, () =>
                                   setUiMenuOpen(false),
                                 )}
-                                className="gcui-focus gcui-btn-secondary inline-flex min-h-[32px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium"
+                                className="gcui-focus gcui-btn-secondary inline-flex min-h-[32px] items-center gap-1 rounded-[6px] px-2.5 text-xs font-medium"
                               >
                                 <span>Buka sekarang</span>
                                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -497,6 +571,30 @@ export function GcuiTopBar({
                     >
                       <span>Pengaturan lengkap</span>
                     </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--gc-border)] pt-2 text-xs">
+                    <a
+                      href="/docs/"
+                      onClick={() => setUiMenuOpen(false)}
+                      className="gcui-focus inline-flex items-center gap-1 rounded-[4px] px-1.5 py-1 font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Dokumentasi (/docs/)</span>
+                    </a>
+                    {onOpenShortcuts && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUiMenuOpen(false);
+                          onOpenShortcuts();
+                        }}
+                        className="gcui-focus inline-flex items-center gap-1 rounded-[4px] px-1.5 py-1 font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+                      >
+                        <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Pintasan (?)</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </PopoverContent>
@@ -536,6 +634,9 @@ export function GcuiTopBar({
               <CommandGroup heading="Unit Kendaraan">
                 {units.map((u) => {
                   const cat = classifyUnitHealthCategory(u, configs[u.unit_id]?.crit_v ?? 11.8);
+                  const vinMeta = resolveUnitVinMetadata(u);
+                  const hasDtc =
+                    u.telemetry.dtc_cnt > 0 || (u.telemetry.dtc && u.telemetry.dtc !== "NONE");
                   const voltageClass =
                     cat === "CRITICAL"
                       ? "text-[var(--gc-danger)]"
@@ -545,12 +646,12 @@ export function GcuiTopBar({
                   return (
                     <CommandItem
                       key={u.unit_id}
-                      value={`${u.unit_id} ${u.model} ${u.trim} ${u.bay} ${u.vin} ${u.telemetry.dtc}`}
+                      value={`${u.unit_id} ${u.model} ${u.trim} ${u.bay} ${u.vin} ${u.telemetry.dtc} ${vinMeta?.chassis_code ?? ""}`}
                       onSelect={() => {
                         onSearchOpenChange(false);
                         onSelectUnitForDrawer(u.unit_id);
                       }}
-                      className="flex cursor-pointer items-center justify-between gap-2 rounded-[4px] px-2.5 py-2 text-xs"
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-xs"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span
@@ -565,12 +666,22 @@ export function GcuiTopBar({
                           </p>
                           <p className="truncate gcui-mono text-xs text-[var(--gc-ink-muted)]">
                             {u.unit_id} · VIN {u.vin}
+                            {vinMeta?.chassis_code ? ` (${vinMeta.chassis_code})` : ""}
                           </p>
                         </div>
                       </div>
-                      <span className={cn("gcui-mono shrink-0 text-xs font-medium", voltageClass)}>
-                        {u.telemetry.v_bat.toFixed(2)} V
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {hasDtc && (
+                          <span className="gcui-mono rounded-[4px] border border-[var(--gc-danger-border)] bg-[var(--gc-danger-bg)] px-1.5 py-0.5 text-xs font-medium text-[var(--gc-danger)]">
+                            [{u.telemetry.dtc !== "NONE" ? u.telemetry.dtc : "DTC"}]
+                          </span>
+                        )}
+                        <span
+                          className={cn("gcui-mono shrink-0 text-xs font-medium", voltageClass)}
+                        >
+                          {u.telemetry.v_bat.toFixed(2)} V
+                        </span>
+                      </div>
                     </CommandItem>
                   );
                 })}
@@ -609,6 +720,39 @@ export function GcuiTopBar({
               <CommandSeparator className="my-1 bg-[var(--gc-border)]" />
 
               <CommandGroup heading="Tindakan Cepat">
+                {onOpenRegister && (
+                  <CommandItem
+                    value="Daftarkan Unit Baru Node ORION Pairing"
+                    onSelect={() => {
+                      onSearchOpenChange(false);
+                      onOpenRegister();
+                    }}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-xs"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Plus className="h-4 w-4 text-[var(--gc-primary)]" aria-hidden="true" />
+                      <span>Daftarkan Unit Baru</span>
+                    </span>
+                  </CommandItem>
+                )}
+                {onOpenExport && (
+                  <CommandItem
+                    value="Konfigurasi Ekspor Laporan Excel CSV Telemetri"
+                    onSelect={() => {
+                      onSearchOpenChange(false);
+                      onOpenExport("EXCEL");
+                    }}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-xs"
+                  >
+                    <span className="flex items-center gap-2">
+                      <FileSpreadsheet
+                        className="h-4 w-4 text-[var(--gc-primary)]"
+                        aria-hidden="true"
+                      />
+                      <span>Konfigurasi Ekspor Laporan (Excel / CSV)</span>
+                    </span>
+                  </CommandItem>
+                )}
                 <CommandItem
                   value={`Beralih ke HMI Klasik ${targetClassicLabel} ${selected.unit_id}`}
                   onSelect={() => {
@@ -649,6 +793,101 @@ export function GcuiTopBar({
                     <Monitor className="h-4 w-4 text-[var(--gc-ink-muted)]" aria-hidden="true" />
                     <span>Pengaturan UI Utama (Saat ini: {primaryMeta.shortLabel})</span>
                   </span>
+                </CommandItem>
+                {onOpenPdiCertificate && (
+                  <CommandItem
+                    value={`Cetak Sertifikat PDI ${selected.unit_id} ${selected.bay}`}
+                    onSelect={() => {
+                      onSearchOpenChange(false);
+                      onOpenPdiCertificate(selected.unit_id);
+                    }}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-xs"
+                  >
+                    <span className="flex items-center gap-2">
+                      <FileBadge2 className="h-4 w-4 text-[var(--gc-primary)]" aria-hidden="true" />
+                      <span>Cetak Sertifikat PDI ({selected.bay})</span>
+                    </span>
+                  </CommandItem>
+                )}
+                {onToggleAlarm && (
+                  <CommandItem
+                    value="Toggle Alarm Audio Suara Tegangan Kritis"
+                    onSelect={() => {
+                      onSearchOpenChange(false);
+                      onToggleAlarm();
+                    }}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-xs"
+                  >
+                    <span className="flex items-center gap-2">
+                      {alarmArmed ? (
+                        <Volume2 className="h-4 w-4 text-[var(--gc-danger)]" aria-hidden="true" />
+                      ) : (
+                        <VolumeX
+                          className="h-4 w-4 text-[var(--gc-ink-muted)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{alarmArmed ? "Matikan Alarm Kritis" : "Aktifkan Alarm Kritis"}</span>
+                    </span>
+                  </CommandItem>
+                )}
+                {fsSupported && (
+                  <CommandItem
+                    value="Toggle Layar Penuh Fullscreen Ruang Kontrol"
+                    onSelect={() => {
+                      onSearchOpenChange(false);
+                      void toggleFullscreen();
+                    }}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-xs"
+                  >
+                    <span className="flex items-center gap-2">
+                      {isFullscreen ? (
+                        <Minimize2
+                          className="h-4 w-4 text-[var(--gc-ink-muted)]"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Maximize2
+                          className="h-4 w-4 text-[var(--gc-ink-muted)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{isFullscreen ? "Keluar Layar Penuh" : "Mode Layar Penuh"}</span>
+                    </span>
+                  </CommandItem>
+                )}
+                {onOpenShortcuts && (
+                  <CommandItem
+                    value="Pintasan Keyboard Bantuan Cepat"
+                    onSelect={() => {
+                      onSearchOpenChange(false);
+                      onOpenShortcuts();
+                    }}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-xs"
+                  >
+                    <span className="flex items-center gap-2">
+                      <HelpCircle
+                        className="h-4 w-4 text-[var(--gc-ink-muted)]"
+                        aria-hidden="true"
+                      />
+                      <span>Pintasan Keyboard (?)</span>
+                    </span>
+                    <kbd className="gcui-mono text-xs text-[var(--gc-ink-muted)]">?</kbd>
+                  </CommandItem>
+                )}
+                <CommandItem
+                  value="Buka Dokumentasi Teknis ORION Docs"
+                  onSelect={() => {
+                    onSearchOpenChange(false);
+                    if (typeof window !== "undefined") window.location.assign("/docs/");
+                  }}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-xs"
+                >
+                  <span className="flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-[var(--gc-ink-muted)]" aria-hidden="true" />
+                    <span>Dokumentasi Teknis (/docs/)</span>
+                  </span>
+                  <span className="gcui-mono text-xs text-[var(--gc-ink-muted)]">/docs/</span>
                 </CommandItem>
                 <CommandItem
                   value="Segarkan polling data live server"

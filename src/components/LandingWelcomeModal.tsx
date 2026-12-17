@@ -116,7 +116,7 @@ export function LandingWelcomeModal({
         </DialogHeader>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-[4px] border border-hairline bg-secondary/60 p-3 space-y-2">
+          <div className="rounded-[6px] border border-hairline bg-secondary/60 p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="font-display text-sm font-medium text-foreground">
                 Mode Simulasi
@@ -129,7 +129,7 @@ export function LandingWelcomeModal({
             </p>
           </div>
 
-          <div className="rounded-[4px] border border-hairline bg-secondary/60 p-3 space-y-2">
+          <div className="rounded-[6px] border border-hairline bg-secondary/60 p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="font-display text-sm font-medium text-foreground">
                 Mode Live API
@@ -144,7 +144,7 @@ export function LandingWelcomeModal({
         </div>
 
         {canOfferFullscreen && (
-          <div className="flex items-start gap-3 rounded-[4px] border border-hairline bg-background/70 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
+          <div className="flex items-start gap-3 rounded-[6px] border border-hairline bg-background/70 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
             <Maximize2
               size={16}
               strokeWidth={1.5}
@@ -177,7 +177,7 @@ export function LandingWelcomeModal({
                 type="button"
                 variant="outline"
                 onClick={dismiss}
-                className="min-h-[44px] rounded-[4px] border-input bg-background text-foreground hover:bg-secondary cursor-pointer"
+                className="min-h-[44px] rounded-[6px] border-input bg-background text-foreground hover:bg-secondary cursor-pointer"
               >
                 Tutup &amp; Lihat Beranda
               </Button>
@@ -185,7 +185,7 @@ export function LandingWelcomeModal({
                 type="button"
                 onClick={handleEnterFullscreen}
                 className={cn(
-                  "min-h-[44px] gap-2 rounded-[4px] cursor-pointer",
+                  "min-h-[44px] gap-2 rounded-[6px] cursor-pointer",
                   isGcui
                     ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
                     : "bg-foreground text-background hover:bg-foreground/90",
@@ -200,7 +200,7 @@ export function LandingWelcomeModal({
               type="button"
               onClick={dismiss}
               className={cn(
-                "min-h-[44px] rounded-[4px] cursor-pointer",
+                "min-h-[44px] rounded-[6px] cursor-pointer",
                 isGcui
                   ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
                   : "bg-foreground text-background hover:bg-foreground/90",

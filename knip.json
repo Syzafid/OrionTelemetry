@@ -20,7 +20,6 @@
     "embla-carousel-react",
     "input-otp",
     "react-day-picker",
-    "react-resizable-panels",
-    "vaul"
+    "react-resizable-panels"
   ]
 }

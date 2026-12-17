@@ -1,12 +1,26 @@
 {
-  "name": "ORION — Onboard Reporting for Inventory & Operational Notifications",
+  "name": "ORION: Pemantauan Telemetri & Digital Twin Stok Kendaraan",
   "short_name": "ORION HMI",
-  "description": "Industrial IoT Piggyback Telemetry & Digital Twin Workbench for Vehicle Stock Yards",
+  "description": "Sistem pemantauan kesehatan aki 12V, diagnostik OBD-II CAN bus, jadwal pemanasan mesin, dan posisi unit area gudang stok kendaraan.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#0E1116",
-  "theme_color": "#8E1218",
+  "background_color": "#F8F9FA",
+  "theme_color": "#1967D2",
   "orientation": "any",
+  "shortcuts": [
+    {
+      "name": "ORION Cloud Console",
+      "short_name": "Cloud Console",
+      "url": "/gcui/dashboard",
+      "description": "Buka antarmuka operasional utama bergaya Google Cloud Console"
+    },
+    {
+      "name": "ORION HMI Klasik",
+      "short_name": "HMI Klasik",
+      "url": "/classic",
+      "description": "Buka antarmuka instrumen ruang kontrol klasik"
+    }
+  ],
   "icons": [
     {
       "src": "/logo/orion_icon_dark.svg",
@@ -28,4 +42,3 @@
     }
   ]
 }
-

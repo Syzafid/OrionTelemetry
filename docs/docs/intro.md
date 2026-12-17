@@ -6,7 +6,7 @@ slug: /
 
 # ORION Telemetry & Digital Twin Workbench
 
-ORION (*Onboard Reporting for Inventory & Operational Notifications*) memantau kesehatan aki 12V, membaca data diagnostik ECU via port OBD-II tanpa menulis ke memori mobil (*read-only*), menjadwalkan pemanasan mesin 10 menit, dan mencatat keluar-masuk kendaraan di area parkir gudang (*stock yard*).
+ORION (_Onboard Reporting for Inventory & Operational Notifications_) memantau kesehatan aki 12V, membaca data diagnostik ECU via port OBD-II tanpa menulis ke memori mobil (_read-only_), menjadwalkan pemanasan mesin 10 menit, dan mencatat keluar-masuk kendaraan di area parkir gudang (_stock yard_).
 
 Satu unit alat ORION terpasang non-invasif di soket OBD-II setiap kendaraan stok. Selama kendaraan terparkir berbulan-bulan, modul ESP32 tertidur lelap dengan arus diam di bawah `500 uA`, lalu bangun sejenak setiap siklus (`5 menit` hingga `6 jam`) untuk mengukur voltase aki, memeriksa bus CAN, dan melapor ke server melalui Wi-Fi gudang.
 
@@ -15,19 +15,19 @@ Satu unit alat ORION terpasang non-invasif di soket OBD-II setiap kendaraan stok
 ```mermaid
 flowchart LR
   ECU["Kendaraan (Port J1962 OBD-II)"] -->|"12V Power + CAN 500 kbps"| HW["PCB Node ORION v1.0 / v2.0 (AO3401A + WCMCU-230 + DS3231SN)"]
-  HW -->|"GPIO27 40ms Pulse / TWAI RX"| FW["ESP32 Firmware v1.6.0 (20 RTC + 2.000 LittleFS)"]
+  HW -->|"GPIO27 40ms Pulse / TWAI RX"| FW["ESP32 Firmware v1.6.x (20 RTC + 2.000 LittleFS)"]
   FW -->|"HTTPS POST simpan_data.php + Piggyback ACK"| API["Backend PHP 8 + MySQL (JawsDB)"]
-  API -->|"REST JSON Polling 3s (get_data.php) + Mutasi"| HMI["Web Console HMI (/dashboard) - 6 Modul Operasi"]
+  API -->|"REST JSON Polling 3s (get_data.php) + Mutasi"| HMI["Web Console HMI (/dashboard -> /gcui/dashboard atau /classic)"]
 ```
 
 ## Pembagian Tugas Empat Lapisan Sistem
 
-| Lapisan | Perangkat & Teknologi | Tugas Utama di Lapangan |
-| :--- | :--- | :--- |
-| Node Lapangan (*Edge*) | ESP32-WROOM-32, DS3231SN, SN65HVD230 | Mengukur voltase aki lewat sakelar MOSFET `40 ms`, membaca 15 parameter mesin Mode `0x01` dan kode gangguan Mode `0x03`, lalu menyimpan hingga `2.020` rekaman cadangan saat sinyal hilang. |
-| Jaringan Dual-SSID | Wi-Fi Station 4-Zona | Mengatur perpindahan otomatis antara AP Gudang (`YARD`), Hotspot Teknisi (`TECH_HOTSPOT`), dan mode pencatatan luring (`OFFLINE`) dengan penahan sinyal goyang dan penghitung waktu keluar yang konsisten. |
-| Server & Basis Data | PHP 8 + PDO MySQL 8 | Menerima paket tunggal maupun unggahan burst (`simpan_data.php`), menyajikan status terkini dengan cache `2,0 detik` (`get_data.php`), menyisipkan konfigurasi baru lewat balasan POST, dan mengekspor laporan CSV atau Excel 3 sheet. |
-| Konsol Operator (HMI) | React 19, TanStack Start, Vite 8 | Menyediakan 6 modul kerja untuk staf gudang dan teknisi, sekaligus memisahkan mode Sandbox (simulasi) dari mode Live MySQL agar grafik tidak pernah menampilkan data rekayasa saat mobil sedang offline. |
+| Lapisan                | Perangkat & Teknologi                | Tugas Utama di Lapangan                                                                                                                                                                                                                                                                                                                           |
+| :--------------------- | :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Node Lapangan (_Edge_) | ESP32-WROOM-32, DS3231SN, SN65HVD230 | Mengukur voltase aki lewat sakelar MOSFET `40 ms`, membaca 15 parameter mesin Mode `0x01` dan kode gangguan Mode `0x03`, membaca VIN Mode `0x09` untuk dekode merek/model ISO 3779 otomatis, lalu menyimpan hingga `2.020` rekaman cadangan saat sinyal hilang.                                                                                   |
+| Jaringan Dual-SSID     | Wi-Fi Station 4-Zona                 | Mengatur perpindahan otomatis antara AP Gudang (`YARD`), Hotspot Teknisi (`TECH_HOTSPOT`), dan mode pencatatan luring (`OFFLINE`) dengan penahan sinyal goyang dan penghitung waktu keluar yang konsisten.                                                                                                                                        |
+| Server & Basis Data    | PHP 8 + PDO MySQL 8                  | Menerima paket tunggal maupun unggahan burst (`simpan_data.php`), menyajikan status terkini dengan cache `2,0 detik` dan ringkasan histori multi-resolusi (`get_data.php`), menyimpan preferensi antarmuka global (`ui_settings.php`), menyisipkan konfigurasi baru lewat balasan POST, dan mengekspor laporan CSV atau Excel 3 sheet.            |
+| Konsol Operator (HMI)  | React 19, TanStack Start, Vite 8     | Menyediakan dua antarmuka penuh tanpa duplikasi backend: **Google Cloud Console UI** (`/gcui/dashboard`, default terang) dan **Classic HMI** (`/classic`, konsol industri gelap) yang dapat dipilih global lewat `/dashboard`, lengkap dengan pemisahan mode Sandbox dari Live MySQL serta grafik bertingkat (`15m`, `1j`, `6j`, `24j`, `Semua`). |
 
 ## Peta Dokumentasi Teknis
 

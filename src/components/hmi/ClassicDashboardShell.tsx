@@ -2,7 +2,8 @@ import { lazy, Suspense } from "react";
 import { AnimatePresence, LazyMotion, MotionConfig } from "motion/react";
 import * as m from "motion/react-m";
 import { motionFeatures } from "@/lib/motion-features";
-import { DURATION, EASE_EXIT, EASE_STANDARD } from "@/lib/motion-tokens";
+import { DURATION, EASE_EXIT, EASE_SMOOTH } from "@/lib/motion-tokens";
+import { Toaster } from "@/components/ui/sonner";
 import {
   loadConfigModule,
   loadDiagnosticsModule,
@@ -50,10 +51,24 @@ function ModuleLoadingFallback() {
   );
 }
 
+const MODULE_PANEL_VARIANTS = {
+  enter: (dir: number) => ({ x: dir * 18, scale: 0.996 }),
+  center: {
+    x: 0,
+    scale: 1,
+    transition: { duration: DURATION.view, ease: EASE_SMOOTH },
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: dir * -10,
+    transition: { duration: DURATION.instant, ease: EASE_EXIT },
+  }),
+};
+
 function Workspace() {
-  const { activeModule, dataSource, apiStatus } = useTelemetry();
+  const { activeModule, moduleTransitionDir, dataSource, apiStatus } = useTelemetry();
   return (
-    <main className="workspace flex flex-1 min-h-0 flex-col lg:overflow-hidden p-3 sm:p-4 md:p-5">
+    <main className="workspace flex flex-1 min-h-0 flex-col overflow-x-clip lg:overflow-hidden p-3 sm:p-4 md:p-5">
       {dataSource === "LIVE_API" && apiStatus === "CONNECTING" && (
         <div
           role="status"
@@ -63,28 +78,30 @@ function Workspace() {
           <span>Menghubungkan ke server Live API (MySQL)... Mengambil data terbaru.</span>
         </div>
       )}
-      {/* Topologi Kelistrikan & Transduser stays mounted; only its opacity fades in. */}
+      {/* Topologi Kelistrikan & Transduser stays mounted; horizontal settle + opacity fade. */}
       <m.div
         data-guide-target="module-01"
         className={activeModule === "01" ? "showroom-host flex-1 min-h-0 flex flex-col" : "hidden"}
         initial={false}
-        animate={{ opacity: activeModule === "01" ? 1 : 0 }}
-        transition={{ duration: DURATION.quick, ease: EASE_STANDARD }}
+        animate={{
+          opacity: activeModule === "01" ? 1 : 0,
+          x: activeModule === "01" ? 0 : -12,
+        }}
+        transition={{ duration: DURATION.view, ease: EASE_SMOOTH }}
       >
         <ShowroomModule active={activeModule === "01"} />
       </m.div>
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="wait" initial={false} custom={moduleTransitionDir}>
         {activeModule !== "01" && (
           <m.div
             key={activeModule}
+            custom={moduleTransitionDir}
+            variants={MODULE_PANEL_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
             data-guide-target={`module-${activeModule}`}
             className="module-host flex flex-1 min-h-0 flex-col lg:overflow-hidden"
-            initial={{ y: 4 }}
-            animate={{
-              y: 0,
-              transition: { duration: DURATION.quick, ease: EASE_STANDARD },
-            }}
-            exit={{ opacity: 0, transition: { duration: DURATION.instant, ease: EASE_EXIT } }}
           >
             {activeModule === "02" ||
             activeModule === "03" ||
@@ -118,6 +135,7 @@ export function ClassicDashboardShell() {
             <TopNav />
             <Workspace />
           </div>
+          <Toaster position="bottom-right" />
         </LazyMotion>
       </MotionConfig>
     </TelemetryProvider>

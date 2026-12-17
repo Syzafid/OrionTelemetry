@@ -240,7 +240,7 @@ function buildHarnessSpecs(
         {
           code: "STEP 03",
           instruction:
-            "Amati arus tidur pada resistor shunt R-Sense saat unit tidur (target <= 450 uA).",
+            "Amati arus tidur pada resistor shunt R-Sense saat unit tidur (target <= 450 µA).",
         },
       ],
     },
@@ -251,7 +251,7 @@ function buildHarnessSpecs(
         "Terminal M8 B+ -> Pembagi Tegangan 100k/27k (v2.0) / 300k/68k (v1.0) -> GPIO34 ADC ESP32",
       spec: `${profile.batterySpec}. Shunt 10 Ohm R-Sense arus parasitik.`,
       diagProcedure:
-        "Cek tegangan terminal (acuan normal >= 12,40 V) dan arus deep sleep (normal <= 450 uA, perlu perhatian > 450 uA).",
+        "Cek tegangan terminal (acuan normal >= 12,40 V) dan arus deep sleep (normal <= 450 µA, perlu perhatian > 450 µA).",
       sopSteps: [
         {
           code: "SOP B.1",
@@ -266,7 +266,7 @@ function buildHarnessSpecs(
         {
           code: "SOP B.3",
           instruction:
-            "Matikan kunci kontak, tunggu sekitar 120 detik hingga ECU tidur, lalu cek bacaan arus pada shunt (acuan <= 450 uA).",
+            "Matikan kunci kontak, tunggu sekitar 120 detik hingga ECU tidur, lalu cek bacaan arus pada shunt (acuan <= 450 µA).",
         },
       ],
     },

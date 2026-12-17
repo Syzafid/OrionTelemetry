@@ -1,11 +1,11 @@
-import { ChevronLeft, ChevronRight, ExternalLink, Home, Monitor } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Home, Monitor } from "lucide-react";
 import * as m from "motion/react-m";
 import { toast } from "sonner";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { useSafeNavigate } from "@/hooks/useSafeNavigate";
 import { buildCrossUiSwitchPath, getDashboardUiMeta } from "@/lib/dashboard-ui-preference";
-import { SPRING_LAYOUT } from "@/lib/motion-tokens";
+import { SPRING_PILL, SPRING_TAB } from "@/lib/motion-tokens";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
 import {
   Sheet,
@@ -80,30 +80,41 @@ function SidebarNavContent({
                   aria-label={collapsed ? item.label : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "gcui-focus group relative flex min-h-[44px] w-full items-center rounded-[4px] px-3 py-2 text-[13px] font-medium transition-colors lg:min-h-[36px]",
+                    "gcui-focus group relative flex min-h-[44px] w-full items-center rounded-[6px] px-3 py-2 text-sm font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.985] lg:min-h-[36px]",
                     collapsed ? "justify-center px-2" : "justify-between gap-2.5",
                     isActive
-                      ? "bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
+                      ? "text-[var(--gc-active-fg)]"
                       : "text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]",
                   )}
                 >
+                  {isActive && (
+                    <m.span
+                      layoutId={`gcui-sidebar-pill-${scopeId}`}
+                      transition={SPRING_PILL}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded-[6px] bg-[var(--gc-active-bg)]"
+                    />
+                  )}
                   {isActive && !collapsed && (
                     <m.span
                       layoutId={`gcui-sidebar-active-${scopeId}`}
-                      transition={SPRING_LAYOUT}
+                      transition={SPRING_TAB}
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-1.5 left-0 w-[3px] rounded-r-[3px] bg-[var(--gc-primary)]"
+                      className="pointer-events-none absolute inset-y-1.5 left-0 z-10 w-1 rounded-r-sm bg-[var(--gc-primary)]"
                     />
                   )}
-                  <span className={cn("relative flex min-w-0 items-center", !collapsed && "gap-3")}>
+                  <span
+                    className={cn("relative z-10 flex min-w-0 items-center", !collapsed && "gap-3")}
+                  >
                     <Icon
                       className={cn(
-                        "h-[18px] w-[18px] shrink-0",
+                        "h-4 w-4 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                        collapsed ? "group-hover:scale-110" : "group-hover:translate-x-0.5",
                         isActive
                           ? "text-[var(--gc-active-fg)]"
                           : "text-[var(--gc-ink-muted)] group-hover:text-[var(--gc-ink)]",
                       )}
-                      strokeWidth={1.75}
+                      strokeWidth={1.5}
                       aria-hidden="true"
                     />
                     {collapsed && badgeCount > 0 && (
@@ -123,7 +134,7 @@ function SidebarNavContent({
                   {!collapsed && badgeCount > 0 && (
                     <span
                       className={cn(
-                        "gcui-mono shrink-0 text-xs font-medium",
+                        "gcui-mono relative z-10 shrink-0 text-xs font-medium",
                         item.id === "fleet"
                           ? "text-[var(--gc-danger)]"
                           : "text-[var(--gc-ink-muted)]",
@@ -194,7 +205,7 @@ export function GcuiSidebar({
       <aside
         aria-label="Navigasi samping konsol"
         className={cn(
-          "gcui-no-print hidden shrink-0 flex-col border-r border-[var(--gc-border)] bg-[var(--gc-surface)] transition-[width] duration-200 lg:flex",
+          "gcui-no-print hidden shrink-0 flex-col border-r border-[var(--gc-border)] bg-[var(--gc-surface)] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex",
           collapsed ? "w-16" : "w-64",
         )}
       >
@@ -235,6 +246,33 @@ export function GcuiSidebar({
             <Tooltip>
               <TooltipTrigger asChild>
                 <a
+                  href="/docs/"
+                  aria-label="Buka Dokumentasi Teknis"
+                  className="gcui-focus flex min-h-[36px] w-full items-center justify-center rounded-[4px] px-2 text-xs font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+                >
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </TooltipTrigger>
+              <TooltipContent
+                side="right"
+                className="border border-[var(--gc-tooltip-border)] bg-[var(--gc-tooltip-bg)] px-2.5 py-1.5 text-xs text-[var(--gc-tooltip-ink)] shadow-md"
+              >
+                Dokumentasi (/docs/)
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <a
+              href="/docs/"
+              className="gcui-focus flex min-h-[36px] w-full items-center gap-2.5 rounded-[4px] px-2.5 text-xs font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+            >
+              <BookOpen className="h-4 w-4 text-[var(--gc-ink-muted)]" aria-hidden="true" />
+              <span>Dokumentasi Teknis</span>
+            </a>
+          )}
+          {collapsed ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <a
                   href="/"
                   onClick={createLinkClickHandler("/")}
                   aria-label="Kembali ke Beranda"
@@ -258,6 +296,33 @@ export function GcuiSidebar({
             >
               <Home className="h-4 w-4 text-[var(--gc-ink-muted)]" aria-hidden="true" />
               <span>Beranda (/)</span>
+            </a>
+          )}
+          {collapsed ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <a
+                  href="/docs/"
+                  aria-label="Buka Dokumentasi Teknis"
+                  className="gcui-focus flex min-h-[36px] w-full items-center justify-center rounded-[4px] px-2 text-xs font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+                >
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </TooltipTrigger>
+              <TooltipContent
+                side="right"
+                className="border border-[var(--gc-tooltip-border)] bg-[var(--gc-tooltip-bg)] px-2.5 py-1.5 text-xs text-[var(--gc-tooltip-ink)] shadow-md"
+              >
+                Dokumentasi (/docs/)
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <a
+              href="/docs/"
+              className="gcui-focus flex min-h-[36px] w-full items-center gap-2.5 rounded-[4px] px-2.5 text-xs font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+            >
+              <BookOpen className="h-4 w-4 text-[var(--gc-ink-muted)]" aria-hidden="true" />
+              <span>Dokumentasi Teknis</span>
             </a>
           )}
           <button
@@ -400,6 +465,14 @@ export function GcuiSidebar({
               >
                 <span>Buka HMI Klasik</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href="/docs/"
+                onClick={() => onMobileOpenChange(false)}
+                className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center justify-between rounded-[4px] px-3 text-xs font-medium"
+              >
+                <span>Dokumentasi Teknis (/docs/)</span>
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
               <a
                 href="/"

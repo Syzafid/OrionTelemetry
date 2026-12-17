@@ -269,12 +269,15 @@ async function seedStorageAndNavigate(cdp, url, storageEntries) {
     cdp,
     `new Promise((resolve) => {
       const targetGcuiTheme = ${JSON.stringify(storageEntries.orion_gcui_theme ?? null)};
+      const targetLandingUi = ${JSON.stringify(storageEntries.orion_primary_dashboard_ui ?? null)};
       const deadline = Date.now() + 4000;
       function check() {
         const ready = document.readyState === "complete";
         const gcuiEl = document.querySelector("[data-gcui-theme]");
         const themeOk = !targetGcuiTheme || !gcuiEl || gcuiEl.getAttribute("data-gcui-theme") === targetGcuiTheme;
-        if ((ready && themeOk) || Date.now() > deadline) {
+        const landingEl = document.querySelector("[data-landing-ui]");
+        const landingOk = !targetLandingUi || !landingEl || landingEl.getAttribute("data-landing-ui") === targetLandingUi;
+        if ((ready && themeOk && landingOk) || Date.now() > deadline) {
           setTimeout(resolve, 350);
           return;
         }

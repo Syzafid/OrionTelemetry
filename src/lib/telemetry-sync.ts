@@ -1,4 +1,9 @@
-import type { ObdLastSnapshot, TelemetryPayload, VehicleUnit } from "@/data/mockTelemetry";
+import type {
+  ObdLastSnapshot,
+  TelemetryPayload,
+  VehicleUnit,
+  VinDecodedMetadata,
+} from "@/data/mockTelemetry";
 
 const NUM_KEYS = [
   "seq",
@@ -147,6 +152,59 @@ function isSameObdSnapshot(
   );
 }
 
+function sanitizeVinDecoded(raw: unknown): VinDecodedMetadata | null {
+  const rec = asRecord(raw);
+  if (!rec) return null;
+  const vin = typeof rec["vin"] === "string" ? rec["vin"].trim().toUpperCase() : "";
+  const wmi = typeof rec["wmi"] === "string" ? rec["wmi"].trim().toUpperCase() : "";
+  const vds = typeof rec["vds"] === "string" ? rec["vds"].trim().toUpperCase() : "";
+  const summary = typeof rec["summary"] === "string" ? rec["summary"].trim() : "";
+  if (!vin || !wmi || !vds || !summary) return null;
+
+  const confRaw = rec["confidence"];
+  const confidence: VinDecodedMetadata["confidence"] =
+    confRaw === "high" || confRaw === "medium" ? confRaw : "low";
+  const yearRaw = rec["year"];
+  const year = typeof yearRaw === "number" && Number.isFinite(yearRaw) ? yearRaw : null;
+
+  return {
+    vin,
+    wmi,
+    brand: typeof rec["brand"] === "string" ? rec["brand"] : null,
+    manufacturer: typeof rec["manufacturer"] === "string" ? rec["manufacturer"] : null,
+    country: typeof rec["country"] === "string" ? rec["country"] : null,
+    vds,
+    chassis_code: typeof rec["chassis_code"] === "string" ? rec["chassis_code"] : null,
+    model: typeof rec["model"] === "string" ? rec["model"] : null,
+    body_type: typeof rec["body_type"] === "string" ? rec["body_type"] : null,
+    engine_family: typeof rec["engine_family"] === "string" ? rec["engine_family"] : null,
+    year,
+    confidence,
+    is_placeholder: Boolean(rec["is_placeholder"]),
+    summary,
+  };
+}
+
+function isSameVinDecoded(
+  a: VinDecodedMetadata | null | undefined,
+  b: VinDecodedMetadata | null | undefined,
+): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return (
+    a.vin === b.vin &&
+    a.wmi === b.wmi &&
+    a.vds === b.vds &&
+    a.brand === b.brand &&
+    a.chassis_code === b.chassis_code &&
+    a.model === b.model &&
+    a.year === b.year &&
+    a.confidence === b.confidence &&
+    a.is_placeholder === b.is_placeholder &&
+    a.summary === b.summary
+  );
+}
+
 function mergeUnitRecord(u: VehicleUnit, rec: Record<string, unknown>): VehicleUnit {
   const telemetry = asRecord(rec["telemetry"]);
   const nextTelemetry = telemetry
@@ -163,11 +221,22 @@ function mergeUnitRecord(u: VehicleUnit, rec: Record<string, unknown>): VehicleU
     "last_obd_snapshot" in rec ? sanitizeObdSnapshot(rec["last_obd_snapshot"]) : null;
   const obdChanged = !isSameObdSnapshot(u.last_obd_snapshot ?? null, nextObdSnapshot);
 
+  const hasVinDecodedField = "vin_decoded" in rec;
+  const nextVinDecoded = hasVinDecodedField ? sanitizeVinDecoded(rec["vin_decoded"]) : null;
+  const vinDecodedChanged =
+    hasVinDecodedField && !isSameVinDecoded(u.vin_decoded ?? null, nextVinDecoded);
+
   const uRecord = u as unknown as Record<string, unknown>;
   const metaPatch: Record<string, unknown> = {};
   let hasMetaChanges = false;
   for (const k of Object.keys(rec)) {
-    if (k === "telemetry" || k === "unit_id" || k === "buffer_used" || k === "last_obd_snapshot") {
+    if (
+      k === "telemetry" ||
+      k === "unit_id" ||
+      k === "buffer_used" ||
+      k === "last_obd_snapshot" ||
+      k === "vin_decoded"
+    ) {
       continue;
     }
     if (uRecord[k] !== rec[k]) {
@@ -180,6 +249,7 @@ function mergeUnitRecord(u: VehicleUnit, rec: Record<string, unknown>): VehicleU
     nextTelemetry === u.telemetry &&
     sanitizedBuffer === u.buffer_used &&
     !obdChanged &&
+    !vinDecodedChanged &&
     !hasMetaChanges
   ) {
     return u;
@@ -190,6 +260,11 @@ function mergeUnitRecord(u: VehicleUnit, rec: Record<string, unknown>): VehicleU
     ...metaPatch,
     buffer_used: sanitizedBuffer,
     last_obd_snapshot: obdChanged ? nextObdSnapshot : (u.last_obd_snapshot ?? null),
+    ...(vinDecodedChanged
+      ? { vin_decoded: nextVinDecoded }
+      : u.vin_decoded !== undefined
+        ? { vin_decoded: u.vin_decoded }
+        : {}),
     telemetry: nextTelemetry,
   };
 }

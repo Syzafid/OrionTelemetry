@@ -1,16 +1,20 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, act, waitFor } from "@testing-library/react";
+import { render, act, fireEvent, waitFor } from "@testing-library/react";
+import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import { useRef } from "react";
 import {
   DURATION,
   DURATION_MS,
   EASE_STANDARD,
   SPRING_GAUGE,
+  SPRING_PILL,
+  computeDirection,
   prefersReducedMotion,
 } from "../lib/motion-tokens";
 import { useAnime } from "../hooks/useAnime";
 import { useSmoothList } from "../hooks/useSmoothList";
 import { LiveNumber } from "../components/shared/LiveNumber";
+import { TimeRangeSelector } from "../components/shared/TimeRangeSelector";
 import { runViewTransition } from "../lib/view-transition";
 import { ResolveCheck, useCriticalEdges } from "../components/hmi/motion-bits";
 import { UnitQrCode } from "../components/hmi/UnitQrCode";
@@ -259,5 +263,50 @@ describe("ORION Motion Upgrade (motion.dev + anime.js)", () => {
     expect(getByTestId("smooth-list").children.length).toBe(2);
     rerender(<SmoothListProbe items={["A", "B", "C"]} />);
     expect(getByTestId("smooth-list").children.length).toBe(3);
+  });
+
+  it("computes navigation direction accurately and renders spring TimeRangeSelector for gcui & classic", () => {
+    expect(SPRING_PILL.stiffness).toBeGreaterThanOrEqual(450);
+    expect(computeDirection(0, 3)).toBe(1);
+    expect(computeDirection(2, 2)).toBe(1);
+    expect(computeDirection(4, 1)).toBe(-1);
+
+    const onChangeGcui = vi.fn();
+    const { getByRole, rerender } = render(
+      <MotionConfig reducedMotion="always">
+        <LazyMotion features={domAnimation}>
+          <TimeRangeSelector
+            value="24h"
+            onChange={onChangeGcui}
+            layoutId="test-gcui-range"
+            ariaLabel="Test range gcui"
+            variant="gcui"
+          />
+        </LazyMotion>
+      </MotionConfig>,
+    );
+
+    expect(getByRole("button", { name: "24j" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(getByRole("button", { name: "15m" }));
+    expect(onChangeGcui).toHaveBeenCalledWith("15m");
+
+    const onChangeClassic = vi.fn();
+    rerender(
+      <MotionConfig reducedMotion="always">
+        <LazyMotion features={domAnimation}>
+          <TimeRangeSelector
+            value="all"
+            onChange={onChangeClassic}
+            layoutId="test-classic-range"
+            ariaLabel="Test range classic"
+            variant="classic"
+            compact
+          />
+        </LazyMotion>
+      </MotionConfig>,
+    );
+    expect(getByRole("button", { name: "Semua" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(getByRole("button", { name: "1j" }));
+    expect(onChangeClassic).toHaveBeenCalledWith("1h");
   });
 });

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { LazyMotion, MotionConfig } from "motion/react";
 import { motionFeatures } from "@/lib/motion-features";
+import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { Toaster } from "@/components/ui/sonner";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { TelemetryProvider } from "@/context/TelemetryContext";
@@ -13,17 +14,33 @@ const LazyGcuiShell = lazy(() =>
   import("@/components/gcui/GcuiShell").then((mod) => ({ default: mod.GcuiShell })),
 );
 
-function GatewayLoadingFallback() {
+function GatewayLoadingFallback({ activeUi }: { activeUi: DashboardUiId }) {
+  const isGcui = activeUi === "gcui";
   return (
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background px-4 text-foreground"
+      data-gcui-theme={isGcui ? "light" : undefined}
+      className={
+        isGcui
+          ? "gcui-root flex min-h-screen flex-col items-center justify-center gap-3.5 bg-[var(--gc-bg)] px-4 text-[var(--gc-ink)]"
+          : "flex min-h-screen flex-col items-center justify-center gap-3.5 bg-background px-4 text-foreground"
+      }
     >
-      <div className="hmi-shimmer h-2 w-48 rounded-full" />
-      <span className="num text-xs text-muted-foreground">
-        Menyiapkan ruang kerja telemetri ORION
-      </span>
+      <OrionLogo
+        variant="emblem"
+        theme={isGcui ? "light" : "dark"}
+        mode="svg"
+        className="h-11 w-11"
+      />
+      <p className="text-sm font-medium">
+        {isGcui ? "Menyiapkan ORION Cloud Console..." : "Menyiapkan ORION HMI Klasik..."}
+      </p>
+      <div
+        className={
+          isGcui ? "gcui-shimmer h-1.5 w-48 rounded-full" : "hmi-shimmer h-1.5 w-48 rounded-full"
+        }
+      />
     </div>
   );
 }
@@ -63,7 +80,7 @@ function DashboardGateway() {
 
   if (activeUi === "classic") {
     return (
-      <Suspense fallback={<GatewayLoadingFallback />}>
+      <Suspense fallback={<GatewayLoadingFallback activeUi="classic" />}>
         <LazyClassicDashboardShell />
       </Suspense>
     );
@@ -73,7 +90,7 @@ function DashboardGateway() {
     <TelemetryProvider>
       <MotionConfig reducedMotion="user">
         <LazyMotion features={motionFeatures} strict>
-          <Suspense fallback={<GatewayLoadingFallback />}>
+          <Suspense fallback={<GatewayLoadingFallback activeUi="gcui" />}>
             <LazyGcuiShell />
           </Suspense>
           <Toaster position="bottom-right" />
