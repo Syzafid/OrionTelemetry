@@ -21,6 +21,7 @@
 #include <Wire.h>
 #include <Preferences.h>
 #include <LittleFS.h>
+#include <stdarg.h>
 #include "driver/twai.h"
 #include "esp_sleep.h"
 #include "esp_wifi.h"
@@ -28,13 +29,32 @@
 
 // Forward Declaration untuk Arduino IDE Preprocessor (C++ prototype resolver)
 struct TelemetryItem;
+void consolePrintf(const char* fmt, ...);
+void consolePrintln(const String &msg);
+void processConsoleCommand(char c);
 
 // ======================== PILIH VERSI HARDWARE PCB ===========================
 // Pilih 1 untuk PCB v1.0 (R1=300k, R2=68k) atau 2 untuk PCB v2.0 (R1=100k, R2=27k)
 #define ORION_PCB_VERSION 2
+#define ORION_FW_VERSION  "1.6.3"
 // 0 = Produksi / Mobil Nyata (jangan buat data RPM/Coolant/BBM palsu saat ECU mati)
 // 1 = Bench-Test Simulator Fallback saat sensor/ECU belum terpasang
 #define ORION_BENCH_SIM_FALLBACK 0
+
+// =================== WIRELESS SERIAL CONSOLE (BENCH AUDIT) ===================
+// Set 0 sebelum deploy produksi DIPO agar kode TCP/UDP debug tidak dikompilasi.
+#define ORION_WIFI_DEBUG_CONSOLE 1
+#define WIFI_CONSOLE_PORT        2323
+#define WIFI_BEACON_PORT         4210
+
+#if ORION_WIFI_DEBUG_CONSOLE
+  #include <WiFiUdp.h>
+  WiFiServer wifiConsoleServer(WIFI_CONSOLE_PORT);
+  WiFiClient wifiConsoleClient;
+  WiFiUDP    wifiBeaconUdp;
+  bool       wifiConsoleServerStarted = false;
+  uint32_t   lastWifiBeaconMs         = 0;
+#endif
 
 // ==============================================================================
 // ORION DUAL-SSID WI-FI PROFILES (KONFIGURASI UTAMA LAPANGAN)
@@ -450,9 +470,32 @@ void applyPiggybackAck(const String &resp) {
   }
 
   if (updated) {
-    Serial.printf("[PIGGYBACK APPLIED] tersimpan ke NVS -> CritV=%.2fV | Slope=%.6f | Offset=%.4f | Sleep=%s\n",
+    consolePrintf("[PIGGYBACK APPLIED] tersimpan ke NVS -> CritV=%.2fV | Slope=%.6f | Offset=%.4f | Sleep=%s\n",
                   cfgCritVoltage, cfgAdcSlopeM, cfgAdcOffsetC, cfgSleepMode.c_str());
   }
+}
+
+void consolePrintf(const char* fmt, ...) {
+  char buf[768];
+  va_list args;
+  va_start(args, fmt);
+  vsnprintf(buf, sizeof(buf), fmt, args);
+  va_end(args);
+  Serial.print(buf);
+#if ORION_WIFI_DEBUG_CONSOLE
+  if (wifiConsoleClient && wifiConsoleClient.connected()) {
+    wifiConsoleClient.print(buf);
+  }
+#endif
+}
+
+void consolePrintln(const String &msg) {
+  Serial.println(msg);
+#if ORION_WIFI_DEBUG_CONSOLE
+  if (wifiConsoleClient && wifiConsoleClient.connected()) {
+    wifiConsoleClient.println(msg);
+  }
+#endif
 }
 
 // ========================== UTILITAS I2C DS3231SN ============================
@@ -1147,6 +1190,9 @@ bool pollRealEcuObd2(TelemetryItem &pkt, bool allowActiveProbeOnSilentBus = true
   if (queryObdPid(0x03, 0x00, d, len, 32, 45, useExt29, 0) && len >= 3 && d[0] > 0 && (d[1] != 0 || d[2] != 0)) {
     decodeObdDtcBytes(d[1], d[2], pkt.dtc, sizeof(pkt.dtc));
     if (pkt.dtc_cnt == 0) pkt.dtc_cnt = d[0];
+  } else if (pkt.dtc_cnt > 0 && queryObdPid(0x07, 0x00, d, len, 32, 45, useExt29, 0) && len >= 3 && d[0] > 0 && (d[1] != 0 || d[2] != 0)) {
+    // Fallback Read-Only Mode 0x07 (Pending DTCs) saat Mode 0x03 kosong namun dtc_cnt > 0
+    decodeObdDtcBytes(d[1], d[2], pkt.dtc, sizeof(pkt.dtc));
   } else if (pkt.dtc_cnt == 0) {
     strncpy(pkt.dtc, "NONE", sizeof(pkt.dtc));
     pkt.dtc[sizeof(pkt.dtc) - 1] = '\0';
@@ -1198,22 +1244,22 @@ void setZone(uint8_t newZone, const char* reason = nullptr) {
 
   // C.1: Cetak log transisi spesifik untuk semua jalur
   if (oldZone == NET_ZONE_YARD && newZone == NET_ZONE_OFFLINE) {
-    Serial.printf("[ZONE TRANSITION] YARD -> OFFLINE%s%s\n",
+    consolePrintf("[ZONE TRANSITION] YARD -> OFFLINE%s%s\n",
                   reason ? " | " : "", reason ? reason : "");
   } else if (oldZone == NET_ZONE_YARD && newZone == NET_ZONE_TECH) {
-    Serial.printf("[ZONE TRANSITION] YARD -> TECH_HOTSPOT%s%s\n",
+    consolePrintf("[ZONE TRANSITION] YARD -> TECH_HOTSPOT%s%s\n",
                   reason ? " | " : "", reason ? reason : "");
   } else if ((oldZone == NET_ZONE_TECH || oldZone == NET_ZONE_OFFLINE) && newZone == NET_ZONE_YARD) {
-    Serial.printf("[ZONE TRANSITION] OUTSIDE -> YARD%s%s\n",
+    consolePrintf("[ZONE TRANSITION] OUTSIDE -> YARD%s%s\n",
                   reason ? " | " : "", reason ? reason : "");
   } else if (oldZone == NET_ZONE_TECH && newZone == NET_ZONE_OFFLINE) {
-    Serial.printf("[ZONE TRANSITION] TECH_HOTSPOT -> OFFLINE%s%s\n",
+    consolePrintf("[ZONE TRANSITION] TECH_HOTSPOT -> OFFLINE%s%s\n",
                   reason ? " | " : "", reason ? reason : "");
   } else if (oldZone == NET_ZONE_OFFLINE && newZone == NET_ZONE_TECH) {
-    Serial.printf("[ZONE TRANSITION] OFFLINE -> TECH_HOTSPOT%s%s\n",
+    consolePrintf("[ZONE TRANSITION] OFFLINE -> TECH_HOTSPOT%s%s\n",
                   reason ? " | " : "", reason ? reason : "");
   } else {
-    Serial.printf("[ZONE TRANSITION] %s -> %s%s%s\n",
+    consolePrintf("[ZONE TRANSITION] %s -> %s%s%s\n",
                   oldStr, newStr,
                   reason ? " | " : "", reason ? reason : "");
   }
@@ -1817,7 +1863,7 @@ void sampleBatteryAndCan(TelemetryItem &pkt) {
   digitalWrite(PIN_GATE_CAN, HIGH); // Matikan kembali daya WCMCU-230 (X8 = 0V)
   bool rawCanOk = canLoopbackOk;
 
-  pkt.crit_alert     = (pkt.v_bat < cfgCritVoltage || simDtcActive || pkt.dtc_cnt > 0) ? 1 : 0;
+  pkt.crit_alert     = (pkt.v_bat < cfgCritVoltage || simDtcActive || pkt.mil_on == 1) ? 1 : 0;
   pkt.shunt_sleep_ua = (pkt.engine_on == 1) ? 0 : ((currentWaveMode == WAVE_PARASITIC_DRAIN) ? 620 : 410);
 
   // 4. Urutan Eksplisit: Sampling Selesai -> Evaluasi Zona Jaringan -> Bit-Packing
@@ -1923,7 +1969,7 @@ bool postBatchRecords(const TelemetryItem *items, uint8_t count, bool isBurst) {
   if (httpCode >= 200 && httpCode < 300) {
     String resp = http.getString();
     if (resp.indexOf("\"pending_ack\":true") != -1 || resp.indexOf("\"pending_ack\":1") != -1) {
-      Serial.printf("[PIGGYBACK ACK] Menerima pembaruan konfigurasi dari Server ORION: %s\n", resp.c_str());
+      consolePrintf("[PIGGYBACK ACK] Menerima pembaruan konfigurasi dari Server ORION: %s\n", resp.c_str());
       applyPiggybackAck(resp);
     }
     http.end();
@@ -1944,11 +1990,11 @@ void flushAllOfflineBuffers() {
   if (tier2Count > 0) {
     uint8_t n = readOldestBatchFromLittleFS(batch, FLUSH_BATCH_SIZE);
     if (n > 0) {
-      Serial.printf("[BURST SYNC] Mengirim %u rekaman dari Tier-2 LittleFS Flash (X-Sync-SSID: %s)...\n",
+      consolePrintf("[BURST SYNC] Mengirim %u rekaman dari Tier-2 LittleFS Flash (X-Sync-SSID: %s)...\n",
                     n, sanitizeSsidHeader(WiFi.SSID()).c_str());
       if (postBatchRecords(batch, n, true)) {
         commitFlushedLittleFSBatch(n);
-        Serial.printf("[BURST SYNC OK] Batch Tier-2 (%u rekaman) terkirim! Sisa Tier-2: %u | Tier-1: %u\n",
+        consolePrintf("[BURST SYNC OK] Batch Tier-2 (%u rekaman) terkirim! Sisa Tier-2: %u | Tier-1: %u\n",
                       n, (unsigned)tier2Count, (unsigned)tier1Count);
       }
     }
@@ -1957,7 +2003,7 @@ void flushAllOfflineBuffers() {
 
   if (tier1Count > 0) {
     uint8_t n = (tier1Count > FLUSH_BATCH_SIZE) ? FLUSH_BATCH_SIZE : tier1Count;
-    Serial.printf("[BURST SYNC] Mengirim %u rekaman dari Tier-1 RTC SRAM (X-Sync-SSID: %s)...\n",
+    consolePrintf("[BURST SYNC] Mengirim %u rekaman dari Tier-1 RTC SRAM (X-Sync-SSID: %s)...\n",
                   n, sanitizeSsidHeader(WiFi.SSID()).c_str());
     if (postBatchRecords(tier1RtcBuf, n, true)) {
       if (tier1Count > n) {
@@ -1965,9 +2011,9 @@ void flushAllOfflineBuffers() {
       }
       tier1Count -= n;
       if (tier1Count == 0) {
-        Serial.println("[BURST SYNC OK] Seluruh antrean Tier-1 & Tier-2 berhasil dikuras (0 tersisa)!");
+        consolePrintln("[BURST SYNC OK] Seluruh antrean Tier-1 & Tier-2 berhasil dikuras (0 tersisa)!");
       } else {
-        Serial.printf("[BURST SYNC OK] Batch Tier-1 (%u rekaman) terkirim! Sisa antrean Tier-1: %u\n",
+        consolePrintf("[BURST SYNC OK] Batch Tier-1 (%u rekaman) terkirim! Sisa antrean Tier-1: %u\n",
                       n, (unsigned)tier1Count);
       }
     }
@@ -1991,6 +2037,8 @@ void printOrionBanner() {
   Serial.println("  [b] Suntikkan 20 Paket Offline Sekaligus (Uji Spillover LittleFS)");
   Serial.println("  [s] Cetak Status Buffer Tier-1/Tier-2 & Kalibrasi NVS Aktif");
   Serial.println("  [r] Reset Parameter Kalibrasi NVS ke Default PCB");
+  Serial.println("  [h] Audit Hardware Bench (ADC OFF/ON, DS3231, CAN Loopback -> JSON)");
+  Serial.println("  [j] Cetak Snapshot Status & Konfigurasi Lengkap (-> JSON)");
 #if ORION_DEBUG_SERIAL
   Serial.println("  [t] Siklus Uji Simulasi Zona (YARD -> TECH_HOTSPOT -> OFFLINE -> AUTO/BURST)");
   Serial.println("  [m] Paksa Evaluasi Scan Jaringan WiFi Segera (Bypass Timer 15/30/60/180s)");
@@ -2162,118 +2210,265 @@ void setup() {
   lastWifiRetryMs = millis();
 }
 
-void handleSerialCommands() {
-  while (Serial.available()) {
-    char c = tolower(Serial.read());
-    if (c == 'w') { currentWaveMode = WAVE_ALTERNATOR_CHARGE; benchWaveRequested = true; lastPollMs = 0; Serial.println("[MODE] Alternator Charging (14.1V)"); }
-    else if (c == 'v') { currentWaveMode = WAVE_PARASITIC_DRAIN; benchWaveRequested = true; lastPollMs = 0; Serial.println("[MODE] Critical Battery Drain (11.6V)"); }
-    else if (c == 'n') { currentWaveMode = WAVE_IDLE_STANDBY; benchWaveRequested = false; lastPollMs = 0; Serial.println("[MODE] Standby Normal (Produksi / Auto Sensor)"); }
-    else if (c == 'd') { simDtcActive = !simDtcActive; lastPollMs = 0; Serial.printf("[DTC] Simulasi P0133: %s\n", simDtcActive ? "AKTIF" : "BERSIH"); }
-    else if (c == 'o') { simOfflineMode = !simOfflineMode; Serial.printf("[NET] Simulasi Offline: %s\n", simOfflineMode ? "ON (Simpan ke Buffer)" : "OFF (Online Flush)"); }
-    else if (c == 'b') {
-      Serial.println("[TEST] Menyuntikkan 20 paket ke antrean offline...");
-      for (int i = 0; i < 20; i++) {
-        TelemetryItem item = {};
-        item.seq  = nextMonotonicSeq();
-        item.boot = rtcBootCount;
+void processConsoleCommand(char c) {
+  if (c == 'w') {
+    currentWaveMode = WAVE_ALTERNATOR_CHARGE;
+    benchWaveRequested = true;
+    lastPollMs = 0;
+    consolePrintln("[MODE] Alternator Charging (14.1V)");
+  } else if (c == 'v') {
+    currentWaveMode = WAVE_PARASITIC_DRAIN;
+    benchWaveRequested = true;
+    lastPollMs = 0;
+    consolePrintln("[MODE] Critical Battery Drain (11.6V)");
+  } else if (c == 'n') {
+    currentWaveMode = WAVE_IDLE_STANDBY;
+    benchWaveRequested = false;
+    lastPollMs = 0;
+    consolePrintln("[MODE] Standby Normal (Produksi / Auto Sensor)");
+  } else if (c == 'd') {
+    simDtcActive = !simDtcActive;
+    lastPollMs = 0;
+    consolePrintf("[DTC] Simulasi P0133: %s\n", simDtcActive ? "AKTIF" : "BERSIH");
+  } else if (c == 'o') {
+    simOfflineMode = !simOfflineMode;
+    consolePrintf("[NET] Simulasi Offline: %s\n", simOfflineMode ? "ON (Simpan ke Buffer)" : "OFF (Online Flush)");
+  } else if (c == 'b') {
+    consolePrintln("[TEST] Menyuntikkan 20 paket ke antrean offline...");
+    for (int i = 0; i < 20; i++) {
+      TelemetryItem item = {};
+      item.seq  = nextMonotonicSeq();
+      item.boot = rtcBootCount;
 
-        uint32_t ep;
-        float tc;
-        rtcHardwareOk   = probeAndReadDS3231(ep, tc);
-        item.ts_epoch   = ep;
-        item.rtc_temp_c = tc;
+      uint32_t ep;
+      float tc;
+      rtcHardwareOk   = probeAndReadDS3231(ep, tc);
+      item.ts_epoch   = ep;
+      item.rtc_temp_c = tc;
 
-        sampleBatteryAndCan(item);
-        item.rssi = -70;
-        enqueueOfflineRecord(item);
-      }
-    }
-#if ORION_DEBUG_SERIAL
-    else if (c == 't') {
-      lastPollMs = 0; // Picu live poll segera
-      if (simZoneOverride == -1) {
-        simZoneOverride = NET_ZONE_YARD;
-        simTransitionLagPending = 0;
-        Serial.println("[TEST SIM] Zone forced: NET_ZONE_YARD (1)");
-      } else if (simZoneOverride == NET_ZONE_YARD) {
-        simZoneOverride = NET_ZONE_TECH;
-        simTransitionLagPending = 2; // Simulasikan lag 2 step (40 detik) pada paket pertama transisi keluar
-        Serial.println("[TEST SIM] Zone forced: NET_ZONE_TECH (2) | lagSteps20s=2 (40s exit lag)");
-      } else if (simZoneOverride == NET_ZONE_TECH) {
-        simZoneOverride = NET_ZONE_OFFLINE;
-        simTransitionLagPending = 0;
-        Serial.println("[TEST SIM] Zone forced: NET_ZONE_OFFLINE (3) | Enqueue to buffer");
-      } else {
-        simZoneOverride = -1;
-        simTransitionLagPending = 0;
-        Serial.println("[TEST SIM] Zone forced: RESET to AUTO/YARD (-1) | Triggering Burst Sync...");
-        flushAllOfflineBuffers();
-      }
-    }
-    else if (c == 'm') {
-      lastZoneEvalMs = 0; // Paksa scan jaringan alami segera
-      triggerWifiScanIfDue();
-      Serial.println("[MANUAL SCAN] Memicu evaluasi scan jaringan alami segera (bypass timer)...");
-    }
-    else if (c == 'p') {
-      Serial.println("\n[TEST DIRECT] Menguji koneksi langsung ke Hotspot Teknisi...");
-      Serial.printf("  SSID Target: '%s' | Password: '%s'\n", wifiTechSsid.c_str(), wifiTechPass.c_str());
-      WiFi.disconnect(false, true);
-      delay(200);
-      WiFi.begin(wifiTechSsid.c_str(), wifiTechPass.c_str());
-      uint32_t t0 = millis();
-      while (WiFi.status() != WL_CONNECTED && (millis() - t0) < 10000) {
-        delay(250);
-        Serial.print(".");
-      }
-      Serial.println("");
-      if (WiFi.status() == WL_CONNECTED) {
-        setZone(NET_ZONE_TECH, "Direct Tech Test Connected");
-        Serial.printf("[TEST DIRECT] BERHASIL TERHUBUNG! IP: %s (Zone diset ke NET_ZONE_TECH)\n\n", WiFi.localIP().toString().c_str());
-      } else {
-        Serial.println("[TEST DIRECT] GAGAL terhubung ke Hotspot Teknisi! Amati alasan [WIFI EVENT] di atas.\n");
-      }
-    }
-    else if (c == 'z') {
-      setZone(NET_ZONE_UNKNOWN, "Manual Reset via Serial Command");
-      rtcYardMissCount  = 0;
-      rtcYardHitCount   = 0;
-      rtcFirstMissEpoch     = 0;
-      pendingFirstMissEpoch = 0;
-      yardRecoveryCount     = 0;
-      lastZoneEvalMs    = 0;
-      lastPollMs        = 0;
-      Serial.println("[ZONE RESET] State machine zona di-reset ke UNKNOWN. Evaluasi scan segera dipicu!");
-    }
-#endif
-    else if (c == 's') {
-      Serial.printf("[STATUS] Boot: %lu | Seq: %lu | Zone: %s (RTC=%u, Miss=%u, Hit=%u, 1stMiss=%lu) | OBD Proto=%s | Tier-1 RTC: %u/20 | Tier-2 LittleFS: %u/%u | Total Antrean: %u\n",
-                    (unsigned long)rtcBootCount, (unsigned long)rtcSeqCounter,
-                    netZoneToString(rtcCurrentZone), rtcCurrentZone, rtcYardMissCount, rtcYardHitCount, (unsigned long)rtcFirstMissEpoch,
-                    obdProtoToString(rtcLockedObdProto),
-                    tier1Count, tier2Count, TIER2_MAX_RECORDS, (uint16_t)(tier1Count + tier2Count));
-      Serial.printf("[WIFI CFG] Yard SSID='%s' | Tech SSID='%s'\n",
-                    wifiYardSsid.c_str(), wifiTechSsid.c_str());
-      Serial.printf("[NVS CFG] Slope=%.6f | Offset=%.4f | CritV=%.2fV | Sleep=%s\n",
-                    cfgAdcSlopeM, cfgAdcOffsetC, cfgCritVoltage, cfgSleepMode.c_str());
-    }
-    else if (c == 'r') {
-      cfgAdcSlopeM   = DEFAULT_SLOPE_M;
-      cfgAdcOffsetC  = DEFAULT_OFFSET_C;
-      cfgCritVoltage = 11.80f;
-      cfgSleepMode   = "6 Hours";
-      nvsStore.putFloat("cfg_slope",  cfgAdcSlopeM);
-      nvsStore.putFloat("cfg_offset", cfgAdcOffsetC);
-      nvsStore.putFloat("cfg_critv",  cfgCritVoltage);
-      nvsStore.putString("cfg_sleep", cfgSleepMode);
-      Serial.printf("[NVS RESET] Konfigurasi dikembalikan ke default PCB v%d.0 -> Slope=%.6f | Offset=%.4f | CritV=%.2fV | Sleep=%s\n",
-                    ORION_PCB_VERSION, cfgAdcSlopeM, cfgAdcOffsetC, cfgCritVoltage, cfgSleepMode.c_str());
+      sampleBatteryAndCan(item);
+      item.rssi = -70;
+      enqueueOfflineRecord(item);
     }
   }
+#if ORION_DEBUG_SERIAL
+  else if (c == 't') {
+    lastPollMs = 0; // Picu live poll segera
+    if (simZoneOverride == -1) {
+      simZoneOverride = NET_ZONE_YARD;
+      simTransitionLagPending = 0;
+      consolePrintln("[TEST SIM] Zone forced: NET_ZONE_YARD (1)");
+    } else if (simZoneOverride == NET_ZONE_YARD) {
+      simZoneOverride = NET_ZONE_TECH;
+      simTransitionLagPending = 2; // Simulasikan lag 2 step (40 detik) pada paket pertama transisi keluar
+      consolePrintln("[TEST SIM] Zone forced: NET_ZONE_TECH (2) | lagSteps20s=2 (40s exit lag)");
+    } else if (simZoneOverride == NET_ZONE_TECH) {
+      simZoneOverride = NET_ZONE_OFFLINE;
+      simTransitionLagPending = 0;
+      consolePrintln("[TEST SIM] Zone forced: NET_ZONE_OFFLINE (3) | Enqueue to buffer");
+    } else {
+      simZoneOverride = -1;
+      simTransitionLagPending = 0;
+      consolePrintln("[TEST SIM] Zone forced: RESET to AUTO/YARD (-1) | Triggering Burst Sync...");
+      flushAllOfflineBuffers();
+    }
+  } else if (c == 'm') {
+    lastZoneEvalMs = 0; // Paksa scan jaringan alami segera
+    triggerWifiScanIfDue();
+    consolePrintln("[MANUAL SCAN] Memicu evaluasi scan jaringan alami segera (bypass timer)...");
+  } else if (c == 'p') {
+    consolePrintln("\n[TEST DIRECT] Menguji koneksi langsung ke Hotspot Teknisi...");
+    consolePrintf("  SSID Target: '%s'\n", wifiTechSsid.c_str());
+    WiFi.disconnect(false, true);
+    delay(200);
+    WiFi.begin(wifiTechSsid.c_str(), wifiTechPass.c_str());
+    uint32_t t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && (millis() - t0) < 10000) {
+      delay(250);
+      Serial.print(".");
+    }
+    Serial.println("");
+    if (WiFi.status() == WL_CONNECTED) {
+      setZone(NET_ZONE_TECH, "Direct Tech Test Connected");
+      consolePrintf("[TEST DIRECT] BERHASIL TERHUBUNG! IP: %s (Zone diset ke NET_ZONE_TECH)\n\n", WiFi.localIP().toString().c_str());
+    } else {
+      consolePrintln("[TEST DIRECT] GAGAL terhubung ke Hotspot Teknisi! Amati alasan [WIFI EVENT].\n");
+    }
+  } else if (c == 'z') {
+    setZone(NET_ZONE_UNKNOWN, "Manual Reset via Console Command");
+    rtcYardMissCount  = 0;
+    rtcYardHitCount   = 0;
+    rtcFirstMissEpoch     = 0;
+    pendingFirstMissEpoch = 0;
+    yardRecoveryCount     = 0;
+    lastZoneEvalMs    = 0;
+    lastPollMs        = 0;
+    consolePrintln("[ZONE] State machine zona di-reset ke UNKNOWN. Evaluasi scan segera dipicu!");
+  }
+#endif
+  else if (c == 's') {
+    consolePrintf("[STATUS] Boot: %lu | Seq: %lu | Zone: %s (RTC=%u, Miss=%u, Hit=%u, 1stMiss=%lu) | OBD Proto=%s | Tier-1 RTC: %u/20 | Tier-2 LittleFS: %u/%u | Total Antrean: %u\n",
+                  (unsigned long)rtcBootCount, (unsigned long)rtcSeqCounter,
+                  netZoneToString(rtcCurrentZone), rtcCurrentZone, rtcYardMissCount, rtcYardHitCount, (unsigned long)rtcFirstMissEpoch,
+                  obdProtoToString(rtcLockedObdProto),
+                  tier1Count, tier2Count, TIER2_MAX_RECORDS, (uint16_t)(tier1Count + tier2Count));
+    consolePrintf("[WIFI CFG] Yard SSID='%s' | Tech SSID='%s'\n",
+                  wifiYardSsid.c_str(), wifiTechSsid.c_str());
+    consolePrintf("[NVS CFG] Slope=%.6f | Offset=%.4f | CritV=%.2fV | Sleep=%s\n",
+                  cfgAdcSlopeM, cfgAdcOffsetC, cfgCritVoltage, cfgSleepMode.c_str());
+  } else if (c == 'r') {
+    cfgAdcSlopeM   = DEFAULT_SLOPE_M;
+    cfgAdcOffsetC  = DEFAULT_OFFSET_C;
+    cfgCritVoltage = 11.80f;
+    cfgSleepMode   = "6 Hours";
+    nvsStore.putFloat("cfg_slope",  cfgAdcSlopeM);
+    nvsStore.putFloat("cfg_offset", cfgAdcOffsetC);
+    nvsStore.putFloat("cfg_critv",  cfgCritVoltage);
+    nvsStore.putString("cfg_sleep", cfgSleepMode);
+    consolePrintf("[NVS RESET] Konfigurasi dikembalikan ke default PCB v%d.0 -> Slope=%.6f | Offset=%.4f | CritV=%.2fV | Sleep=%s\n",
+                  ORION_PCB_VERSION, cfgAdcSlopeM, cfgAdcOffsetC, cfgCritVoltage, cfgSleepMode.c_str());
+  } else if (c == 'h') {
+    // Audit Hardware Bench: ADC OFF, ADC ON (40ms pulse), DS3231, CAN Loopback
+    digitalWrite(PIN_GATE_ADC, LOW);
+    delay(5);
+    uint32_t offSum = 0;
+    for (int i = 0; i < 8; i++) {
+      offSum += analogReadMilliVolts(PIN_ADC_BAT);
+      delay(1);
+    }
+    uint16_t adcOffMv = (uint16_t)(offSum / 8);
+
+    digitalWrite(PIN_GATE_ADC, HIGH);
+    delay(40);
+    uint32_t onSum = 0;
+    for (int i = 0; i < 16; i++) {
+      onSum += analogReadMilliVolts(PIN_ADC_BAT);
+      delay(1);
+    }
+    digitalWrite(PIN_GATE_ADC, LOW);
+    uint16_t adcOnMv = (uint16_t)(onSum / 16);
+    float vBatCalc = (adcOnMv * cfgAdcSlopeM) + cfgAdcOffsetC;
+
+    uint32_t ep = 0;
+    float tc = 0.0f;
+    bool rtcOk = probeAndReadDS3231(ep, tc);
+    rtcHardwareOk = rtcOk;
+
+    digitalWrite(PIN_GATE_CAN, LOW);
+    delay(20);
+    bool canLoopbackOk = runCanTransceiverLoopbackTest();
+    digitalWrite(PIN_GATE_CAN, HIGH);
+
+    consolePrintf(
+      "ORION_HW_AUDIT:{\"fw_ver\":\"%s\",\"pcb_ver\":%d,\"adc_off_mv\":%u,\"adc_on_mv\":%u,"
+      "\"v_bat_calc\":%.3f,\"rtc_ok\":%s,\"rtc_epoch\":%lu,\"rtc_temp_c\":%.2f,"
+      "\"can_loopback_ok\":%s,\"littlefs_ok\":%s,\"free_heap\":%lu}\n",
+      ORION_FW_VERSION, ORION_PCB_VERSION,
+      (unsigned)adcOffMv, (unsigned)adcOnMv, vBatCalc,
+      rtcOk ? "true" : "false", (unsigned long)ep, tc,
+      canLoopbackOk ? "true" : "false",
+      littleFsReady ? "true" : "false",
+      (unsigned long)ESP.getFreeHeap()
+    );
+  } else if (c == 'j') {
+    bool wifiConn = (WiFi.status() == WL_CONNECTED);
+    String curSsid = wifiConn ? sanitizeSsidHeader(WiFi.SSID()) : String("");
+    String curIp = wifiConn ? WiFi.localIP().toString() : String("0.0.0.0");
+    int curRssi = wifiConn ? (int)WiFi.RSSI() : -127;
+    uint32_t activeMsVal = (lastCycleActiveMs > 0 && lastCycleActiveMs < 60000UL) ? lastCycleActiveMs : 0UL;
+
+    consolePrintf(
+      "ORION_STATUS_JSON:{\"unit_id\":\"%s\",\"fw_ver\":\"%s\",\"pcb_ver\":%d,"
+      "\"boot\":%lu,\"seq\":%lu,\"cal_slope\":%.6f,\"cal_offset\":%.4f,"
+      "\"crit_v\":%.2f,\"sleep_cfg\":\"%s\",\"wifi_connected\":%s,"
+      "\"ssid\":\"%s\",\"ip\":\"%s\",\"rssi\":%d,\"net_zone\":\"%s\","
+      "\"obd_proto\":\"%s\",\"tier1_cnt\":%u,\"tier2_cnt\":%u,"
+      "\"active_ms\":%lu,\"free_heap\":%lu}\n",
+      UNIT_ID, ORION_FW_VERSION, ORION_PCB_VERSION,
+      (unsigned long)rtcBootCount, (unsigned long)rtcSeqCounter,
+      cfgAdcSlopeM, cfgAdcOffsetC, cfgCritVoltage, cfgSleepMode.c_str(),
+      wifiConn ? "true" : "false",
+      curSsid.c_str(), curIp.c_str(), curRssi,
+      netZoneToString(rtcCurrentZone),
+      obdProtoToString(rtcLockedObdProto),
+      (unsigned)tier1Count, (unsigned)tier2Count,
+      (unsigned long)activeMsVal, (unsigned long)ESP.getFreeHeap()
+    );
+  }
+}
+
+void handleSerialCommands() {
+  while (Serial.available()) {
+    int raw = Serial.read();
+    if (raw < 0) break;
+    char ch = (char)raw;
+    if (ch == '\r' || ch == '\n' || ch == ' ' || ch == '\t') continue;
+    processConsoleCommand((char)tolower((unsigned char)ch));
+  }
+}
+
+void handleWifiConsole() {
+#if ORION_WIFI_DEBUG_CONSOLE
+  if (WiFi.status() != WL_CONNECTED) {
+    if (wifiConsoleClient) {
+      wifiConsoleClient.stop();
+    }
+    return;
+  }
+
+  if (!wifiConsoleServerStarted) {
+    wifiConsoleServer.begin();
+    wifiConsoleServer.setNoDelay(true);
+    wifiConsoleServerStarted = true;
+  }
+
+  if (wifiConsoleServer.hasClient()) {
+    WiFiClient incoming = wifiConsoleServer.accept();
+    if (incoming) {
+      if (wifiConsoleClient && wifiConsoleClient.connected()) {
+        wifiConsoleClient.stop();
+      }
+      wifiConsoleClient = incoming;
+      wifiConsoleClient.setNoDelay(true);
+      wifiConsoleClient.println("[ORION WIFI CONSOLE CONNECTED]");
+      Serial.printf("[WIFI CONSOLE] Klien TCP terhubung dari %s\n",
+                    wifiConsoleClient.remoteIP().toString().c_str());
+    }
+  }
+
+  if (wifiConsoleClient && wifiConsoleClient.connected()) {
+    while (wifiConsoleClient.available()) {
+      int raw = wifiConsoleClient.read();
+      if (raw < 0) break;
+      char ch = (char)raw;
+      if (ch == '\r' || ch == '\n' || ch == ' ' || ch == '\t') continue;
+      processConsoleCommand((char)tolower((unsigned char)ch));
+    }
+  } else {
+    if (wifiConsoleClient) {
+      wifiConsoleClient.stop();
+    }
+    if (millis() - lastWifiBeaconMs >= 3000UL) {
+      lastWifiBeaconMs = millis();
+      String cleanSsid = sanitizeSsidHeader(WiFi.SSID());
+      String ipStr = WiFi.localIP().toString();
+      char beaconBuf[256];
+      snprintf(
+        beaconBuf, sizeof(beaconBuf),
+        "ORION_BEACON:{\"unit_id\":\"%s\",\"ip\":\"%s\",\"port\":%d,\"ssid\":\"%s\",\"rssi\":%d}\n",
+        UNIT_ID, ipStr.c_str(), WIFI_CONSOLE_PORT, cleanSsid.c_str(), (int)WiFi.RSSI()
+      );
+      wifiBeaconUdp.beginPacket(IPAddress(255, 255, 255, 255), WIFI_BEACON_PORT);
+      wifiBeaconUdp.write((const uint8_t*)beaconBuf, strlen(beaconBuf));
+      wifiBeaconUdp.endPacket();
+    }
+  }
+#endif
 }
 
 void loop() {
   handleSerialCommands();
+  handleWifiConsole();
 
   // B.2: Sinkronisasi waktu RTC DS3231 dengan NTP jika terhubung WiFi & ada selisih > 5 detik
   checkNtpRtcSync();
@@ -2327,7 +2522,7 @@ void loop() {
         enqueueOfflineRecord(pkt);
         flushAllOfflineBuffers();
       } else if (postBatchRecords(&pkt, 1, false)) {
-        Serial.printf("[ORION LIVE] boot=%lu | seq=%lu | V=%.2fV (%umV) | Zone=%s | RTC=%.2fC | CAN=%s | Proto=%s | Buf=%u\n",
+        consolePrintf("[ORION LIVE] boot=%lu | seq=%lu | V=%.2fV (%umV) | Zone=%s | RTC=%.2fC | CAN=%s | Proto=%s | Buf=%u\n",
                       (unsigned long)pkt.boot, (unsigned long)pkt.seq,
                       pkt.v_bat, pkt.adc_raw_mv, netZoneToString(getRecordNetZone(pkt)),
                       pkt.rtc_temp_c,
@@ -2339,7 +2534,7 @@ void loop() {
       }
     } else {
       enqueueOfflineRecord(pkt);
-      Serial.printf("[ORION OFFLINE] boot=%lu | seq=%lu | V=%.2fV (%umV) | Zone=%s | RTC=%.2fC | CAN=%s | Proto=%s | Buf=%u\n",
+      consolePrintf("[ORION OFFLINE] boot=%lu | seq=%lu | V=%.2fV (%umV) | Zone=%s | RTC=%.2fC | CAN=%s | Proto=%s | Buf=%u\n",
                     (unsigned long)pkt.boot, (unsigned long)pkt.seq,
                     pkt.v_bat, pkt.adc_raw_mv, netZoneToString(getRecordNetZone(pkt)),
                     pkt.rtc_temp_c,

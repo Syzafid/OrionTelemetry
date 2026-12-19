@@ -802,19 +802,30 @@ try {
             $cfgRow = $stmtCfg->fetch();
             $critV = $cfgRow ? (float)$cfgRow['crit_v'] : 11.80;
 
+            $dtcCodeVal = strtoupper(trim((string)$newestBatchRec['dtc']));
+            $dtcCntVal = (int)$newestBatchRec['dtc_cnt'];
+            $hasActiveDtcState = ($dtcCntVal > 0 && $dtcCodeVal !== '' && $dtcCodeVal !== 'NONE');
+            $isBatteryCrit = ($vBat < $critV);
+
             // State Machine evaluasi otomatis dari sinyal telemetri
-            if ($critAlert || $vBat < $critV) {
+            if ($isBatteryCrit) {
                 $newState = 'CRITICAL';
                 $newStatusLabel = 'Critical Battery Drain';
             } elseif ($isWarmupActive) {
                 $newState = 'WARMUP';
                 $newStatusLabel = $altCharging ? 'Alternator Charging' : 'Engine Warm-Up Active';
+            } elseif ($hasActiveDtcState) {
+                $newState = 'CRITICAL';
+                $newStatusLabel = 'DTC ' . $dtcCodeVal . ' Active';
             } elseif (!$canOk) {
                 $newState = 'STANDBY';
                 $newStatusLabel = 'CAN Loopback Fault';
             } elseif ($vBat < 12.20) {
                 $newState = 'STANDBY';
                 $newStatusLabel = 'Low Battery Warning';
+            } elseif ($dtcCntVal > 0 || $critAlert) {
+                $newState = 'STANDBY';
+                $newStatusLabel = 'DTC Check Pending';
             } else {
                 $newState = 'STANDBY';
                 $newStatusLabel = 'Standby (Deep Sleep)';
@@ -1026,22 +1037,25 @@ try {
             }
 
             $dtcCode = strtoupper(trim((string)$newestBatchRec['dtc']));
-            $hasActiveDtc = ((int)$newestBatchRec['dtc_cnt'] > 0 && $dtcCode !== '' && $dtcCode !== 'NONE');
+            $dtcCntVal = (int)$newestBatchRec['dtc_cnt'];
+            $hasActiveDtc = ($dtcCntVal > 0 && $dtcCode !== '' && $dtcCode !== 'NONE');
+            $hasSilentDtc = ($dtcCntVal > 0 && !$hasActiveDtc);
+            $isBatteryCritEv = ($vBat < $critV);
 
-            if ($newState === 'CRITICAL' || $hasActiveDtc) {
+            if ($isBatteryCritEv || $hasActiveDtc || $hasSilentDtc) {
                 try {
                     $issueParts = [];
-                    if ($vBat < $critV) {
+                    if ($isBatteryCritEv) {
                         $issueParts[] = sprintf('Tegangan kritis %.2fV (< %.2fV)', $vBat, $critV);
                     }
                     if ($hasActiveDtc) {
                         $issueParts[] = "Kode DTC {$dtcCode} aktif";
-                    }
-                    if (empty($issueParts)) {
-                        $issueParts[] = 'Peringatan kritis telemetri node';
+                    } elseif ($hasSilentDtc) {
+                        $issueParts[] = "ECU melaporkan {$dtcCntVal} kode DTC (Mode 03 kosong, cek Mode 07/UDS)";
                     }
                     $issueSummary = substr(implode(' & ', $issueParts), 0, 128);
-                    $evType = $hasActiveDtc ? 'DTC_ALERT' : 'CRITICAL_BATTERY';
+                    $evType = $isBatteryCritEv ? 'CRITICAL_BATTERY' : 'DTC_ALERT';
+                    $evSeverity = ($isBatteryCritEv || $hasActiveDtc) ? 'CRITICAL' : 'WARNING';
 
                     // Deduplikasi audit log kritis maks 1 entri tiap 15 menit per unit/event_type agar polling 5s tidak memenuhi system_events
                     $stmtRecentEv = $pdo->prepare("
@@ -1054,11 +1068,12 @@ try {
                     if (!$stmtRecentEv->fetch()) {
                         $stmtCritEv = $pdo->prepare("
                             INSERT INTO `system_events` (`unit_id`, `event_type`, `severity`, `message`, `created_at`)
-                            VALUES (:uid, :etype, 'CRITICAL', :msg, NOW())
+                            VALUES (:uid, :etype, :sev, :msg, NOW())
                         ");
                         $stmtCritEv->execute([
                             ':uid'   => $primaryUnitId,
                             ':etype' => $evType,
+                            ':sev'   => $evSeverity,
                             ':msg'   => $issueSummary,
                         ]);
                     }
