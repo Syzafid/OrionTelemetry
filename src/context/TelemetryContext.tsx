@@ -29,7 +29,17 @@ import {
 } from "@/data/mockTelemetry";
 import { resolveSafeSelectedUnitId } from "@/lib/fleet-filter";
 import { computeDirection } from "@/lib/motion-tokens";
-import { isLaravelApiUrl, resolveLaravelApiBase } from "@/lib/orion-auth";
+import {
+  isAuthRequiredEnv,
+  isLaravelApiUrl,
+  isLegacyGetDataUrl,
+  readStoredApiUrl,
+  readStoredAuthToken,
+  resolveDefaultPollingUrl,
+  resolveLaravelApiBase,
+  shouldDeferLivePolling,
+  writeStoredApiUrl,
+} from "@/lib/orion-auth";
 import { applyRemoteUpdate } from "@/lib/telemetry-sync";
 import { useAuth } from "@/context/auth-store";
 
@@ -194,8 +204,14 @@ interface Ctx {
 const TelemetryContext = createContext<Ctx | null>(null);
 
 export function TelemetryProvider({ children }: { children: ReactNode }) {
-  const { getAuthHeaders, clearSessionOnUnauthorized, branchVersion, isAuthenticated, apiBase } =
-    useAuth();
+  const {
+    token,
+    getAuthHeaders,
+    clearSessionOnUnauthorized,
+    branchVersion,
+    isAuthenticated,
+    apiBase,
+  } = useAuth();
   const [activeModule, setActiveModuleState] = useState<ModuleId>("01");
   const [moduleTransitionDir, setModuleTransitionDir] = useState<1 | -1>(1);
   const prevModuleRef = useRef<ModuleId>("01");
@@ -231,7 +247,15 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
   );
   const [unpaired, setUnpaired] = useState<string[]>([]);
   const [dataSource, setDataSource] = useState<DataSource>("SIMULATOR");
-  const [apiUrl, setApiUrl] = useState(DEFAULT_API_URL);
+  const [apiUrl, setApiUrlState] = useState<string>(() => {
+    const envBase = resolveLaravelApiBase();
+    return envBase ? `${envBase}/fleet/live` : DEFAULT_API_URL;
+  });
+  const setApiUrl = useCallback((nextUrl: string) => {
+    const cleaned = nextUrl.trim();
+    setApiUrlState(cleaned);
+    writeStoredApiUrl(cleaned || null);
+  }, []);
   const [apiStatus, setApiStatus] = useState<ApiStatus>("SANDBOX");
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -239,29 +263,52 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
   const [isOfflineSnapshot, setIsOfflineSnapshot] = useState<boolean>(false);
   const pollRef = useRef<(() => Promise<void>) | null>(null);
 
-  // Client-side URL Deep-Link Receiver, LAN Host Auto-Detect & Snapshot Timestamp hydration
+  // Client-side URL Deep-Link Receiver, Laravel Base Auto-Detect & Legacy URL Migration
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
       const host = window.location.hostname;
-      if (host && host !== "localhost" && host !== "127.0.0.1") {
-        const protocol = window.location.protocol === "https:" ? "https:" : "http:";
-        const port = window.location.port;
-        const isDevPort = port === "8080" || port === "5173" || port === "3000";
-        const baseOrigin = isDevPort ? `${protocol}//${host}` : window.location.origin;
-        setApiUrl((prev) =>
-          prev === DEFAULT_API_URL ? `${baseOrigin}/dipo_api/get_data.php` : prev,
-        );
-        if (protocol === "https:" || host.endsWith(".tech") || host.endsWith(".herokuapp.com")) {
-          setDataSource("LIVE_API");
-        }
+      const protocol = window.location.protocol === "https:" ? "https:" : "http:";
+      const port = window.location.port;
+      const isNonLocalHost = Boolean(host && host !== "localhost" && host !== "127.0.0.1");
+      const isDevPort = port === "8080" || port === "5173" || port === "3000";
+      const windowOrigin = isNonLocalHost
+        ? isDevPort
+          ? `${protocol}//${host}`
+          : window.location.origin
+        : null;
+
+      const envBase = resolveLaravelApiBase();
+      const storedUrl = readStoredApiUrl();
+      const nextUrl = resolveDefaultPollingUrl({
+        storedUrl,
+        envApiBase: envBase,
+        windowOrigin,
+        fallbackUrl: DEFAULT_API_URL,
+      });
+
+      if (envBase && storedUrl && isLegacyGetDataUrl(storedUrl)) {
+        writeStoredApiUrl(nextUrl);
+      }
+
+      setApiUrlState((prev) =>
+        prev === DEFAULT_API_URL || isLegacyGetDataUrl(prev) ? nextUrl : prev,
+      );
+
+      if (
+        isNonLocalHost &&
+        (protocol === "https:" || host.endsWith(".tech") || host.endsWith(".herokuapp.com"))
+      ) {
+        setDataSource("LIVE_API");
       }
 
       const resolved = parseDeepLinkParams(window.location.search);
       if (resolved.dataSource) {
         setDataSource(resolved.dataSource);
       } else if (apiBase && isAuthenticated) {
-        setApiUrl((prev) => (prev === DEFAULT_API_URL ? `${apiBase}/fleet/live` : prev));
+        setApiUrlState((prev) =>
+          prev === DEFAULT_API_URL || isLegacyGetDataUrl(prev) ? `${apiBase}/fleet/live` : prev,
+        );
         setDataSource("LIVE_API");
       }
       if (resolved.requires12Scale) {
@@ -291,6 +338,19 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       // Ignore storage access errors in private/restricted browsers
     }
   }, []);
+
+  // Migrate legacy polling URL automatically when AuthProvider resolves Laravel apiBase
+  useEffect(() => {
+    if (!apiBase) return;
+    const migrated = `${apiBase.replace(/\/+$/, "")}/fleet/live`;
+    const storedUrl = readStoredApiUrl();
+    if (!storedUrl || storedUrl === DEFAULT_API_URL || isLegacyGetDataUrl(storedUrl)) {
+      writeStoredApiUrl(migrated);
+    }
+    setApiUrlState((prev) =>
+      prev === DEFAULT_API_URL || isLegacyGetDataUrl(prev) ? migrated : prev,
+    );
+  }, [apiBase]);
 
   const units = useMemo<VehicleUnit[]>(() => {
     if (dataSource === "LIVE_API") {
@@ -691,18 +751,35 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
   }>({});
   const lastSnapshotWriteRef = useRef(0);
 
-  /** Client-side only: fetch the Dipo API with anti-cache timestamp and 2500ms abort timeout, merge safely. */
+  /** Client-side only: fetch the ORION API with anti-cache timestamp and 2500ms abort timeout, merge safely. */
   const poll = useCallback(async () => {
     if (isPollingRef.current) return;
+    const activeToken = token ?? readStoredAuthToken();
+    if (
+      shouldDeferLivePolling({
+        apiUrl,
+        authRequired: isAuthRequiredEnv(),
+        hasToken: Boolean(activeToken),
+      })
+    ) {
+      return;
+    }
     isPollingRef.current = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2500);
     try {
       const cacheBustUrl = `${apiUrl}${apiUrl.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+      const authHeaders: Record<string, string> = {
+        Accept: "application/json",
+        ...getAuthHeaders(),
+      };
+      if (activeToken && !authHeaders["Authorization"]) {
+        authHeaders["Authorization"] = `Bearer ${activeToken}`;
+      }
       const res = await fetch(cacheBustUrl, {
         signal: controller.signal,
         cache: "no-store",
-        headers: getAuthHeaders(),
+        headers: authHeaders,
       });
       if (res.status === 401 && (isLaravelApiUrl(apiUrl) || isAuthenticated)) {
         clearSessionOnUnauthorized();
@@ -850,7 +927,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       isPollingRef.current = false;
     }
-  }, [apiUrl, getAuthHeaders, isAuthenticated, clearSessionOnUnauthorized]);
+  }, [apiUrl, token, getAuthHeaders, isAuthenticated, clearSessionOnUnauthorized]);
 
   const lastBranchVersionRef = useRef(branchVersion);
   useEffect(() => {

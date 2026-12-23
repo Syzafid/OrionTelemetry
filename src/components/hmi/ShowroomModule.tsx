@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search, X } from "lucide-react";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { isLaravelApiUrl } from "@/lib/orion-auth";
 import { getUnitConnectionState } from "@/data/mockTelemetry";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
 import { Led, Panel, Stat, unitTone, fmtV } from "./primitives";
@@ -26,6 +27,7 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
     history,
     pollNow,
     lastSyncTime,
+    apiUrl,
     apiStatus,
     isOfflineSnapshot,
   } = useTelemetry();
@@ -143,7 +145,9 @@ export function ShowroomModule({ active: _active }: { active: boolean }) {
                   title={
                     isOfflineSnapshot || apiStatus === "FALLBACK_ERROR"
                       ? "Koneksi bermasalah (Offline Cache). Klik untuk sinkronisasi ulang."
-                      : "Sinkronisasi paksa endpoint get_data.php sekarang"
+                      : isLaravelApiUrl(apiUrl)
+                        ? "Sinkronisasi paksa endpoint /api/v1/fleet/live sekarang"
+                        : "Sinkronisasi paksa endpoint get_data.php sekarang"
                   }
                   className={cn(
                     "num inline-flex min-h-[44px] sm:min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

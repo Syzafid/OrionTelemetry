@@ -46,6 +46,7 @@ export interface OrionLoginResponse extends OrionAuthMeResponse {
 export const AUTH_TOKEN_STORAGE_KEY = "orion_auth_token";
 export const ACTIVE_BRANCH_STORAGE_KEY = "orion_active_branch_id";
 export const DEMO_SIMULATOR_SESSION_KEY = "orion_demo_simulator";
+export const API_URL_STORAGE_KEY = "orion_api_url";
 
 export const ROLE_LABELS: Record<OrionUserRole, string> = {
   SUPER_ADMIN: "Super Admin",
@@ -94,6 +95,79 @@ export function isAuthRequiredEnv(): boolean {
 
 export function isAuthRequiredForEndpoint(apiUrl?: string | null): boolean {
   return isAuthRequiredEnv() || isLaravelApiUrl(apiUrl);
+}
+
+export function isLegacyGetDataUrl(url?: string | null): boolean {
+  const trimmed = (url ?? "").trim();
+  if (!trimmed) return false;
+  return /\/dipo_api\/get_data\.php(?:\?|$)/i.test(trimmed);
+}
+
+export function readStoredApiUrl(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(API_URL_STORAGE_KEY);
+    return raw && raw.trim() ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeStoredApiUrl(url: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (url && url.trim()) {
+      window.localStorage.setItem(API_URL_STORAGE_KEY, url.trim());
+    } else {
+      window.localStorage.removeItem(API_URL_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Resolves the polling endpoint URL, preferring `${VITE_ORION_API_BASE}/fleet/live`
+ * when Laravel API mode is configured and migrating legacy `/dipo_api/get_data.php` URLs.
+ */
+export function resolveDefaultPollingUrl(options?: {
+  storedUrl?: string | null;
+  envApiBase?: string | null;
+  windowOrigin?: string | null;
+  fallbackUrl?: string;
+}): string {
+  const fallback = options?.fallbackUrl ?? "http://localhost/dipo_api/get_data.php";
+  const rawEnvBase =
+    options?.envApiBase !== undefined ? options.envApiBase : readEnv("VITE_ORION_API_BASE");
+  const envBase = (rawEnvBase ?? "").trim().replace(/\/+$/, "");
+  const stored = (options?.storedUrl ?? "").trim();
+
+  if (envBase) {
+    if (stored && !isLegacyGetDataUrl(stored)) {
+      return stored;
+    }
+    return `${envBase}/fleet/live`;
+  }
+
+  if (stored) {
+    return stored;
+  }
+
+  const origin = (options?.windowOrigin ?? "").trim().replace(/\/+$/, "");
+  if (origin) {
+    return `${origin}/dipo_api/get_data.php`;
+  }
+
+  return fallback;
+}
+
+export function shouldDeferLivePolling(options: {
+  apiUrl: string;
+  authRequired: boolean;
+  hasToken: boolean;
+}): boolean {
+  if (options.hasToken) return false;
+  return options.authRequired || isLaravelApiUrl(options.apiUrl);
 }
 
 export function readStoredAuthToken(): string | null {

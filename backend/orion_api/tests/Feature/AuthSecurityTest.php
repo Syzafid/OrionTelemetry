@@ -253,4 +253,23 @@ class AuthSecurityTest extends TestCase
 
         $logoutResponse->assertOk();
     }
+
+    public function test_api_routes_without_accept_json_return_401_json_not_500(): void
+    {
+        // Tanpa header Accept: application/json dan tanpa token, Laravel tidak boleh
+        // memanggil route('login') yang melempar HTTP 500 Route [login] not defined.
+        $liveRes = $this->call('GET', '/api/v1/fleet/live', [], [], [], [
+            'HTTP_ACCEPT' => '*/*',
+        ]);
+        $this->assertSame(401, $liveRes->getStatusCode());
+        $liveRes->assertHeader('Content-Type', 'application/json');
+        $liveRes->assertJsonPath('message', 'Unauthenticated.');
+
+        $meRes = $this->call('GET', '/api/v1/auth/me', [], [], [], [
+            'HTTP_ACCEPT' => 'text/html',
+        ]);
+        $this->assertSame(401, $meRes->getStatusCode());
+        $meRes->assertHeader('Content-Type', 'application/json');
+        $meRes->assertJsonPath('message', 'Unauthenticated.');
+    }
 }

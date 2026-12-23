@@ -21,6 +21,7 @@ import { useTelemetry } from "@/context/TelemetryContext";
 import { getUnitConnectionState } from "@/data/mockTelemetry";
 import { useSafeNavigate } from "@/hooks/useSafeNavigate";
 import { buildCrossUiSwitchPath, DASHBOARD_UI_OPTIONS } from "@/lib/dashboard-ui-preference";
+import { isLaravelApiUrl, resolveLaravelApiBase } from "@/lib/orion-auth";
 import { olsCalibration } from "@/lib/calibration";
 import { matchesFleetSearch } from "@/lib/fleet-filter";
 import { buildConfigAckSummary, copyTextToClipboard } from "@/lib/log-filters";
@@ -1113,12 +1114,19 @@ export function GcuiConfigPage() {
 
                   <label className="block space-y-1">
                     <span className="font-medium text-[var(--gc-ink-secondary)]">
-                      URL Endpoint Polling (`get_data.php`)
+                      {isLaravelApiUrl(apiUrl) || Boolean(resolveLaravelApiBase())
+                        ? "URL Endpoint Polling (/api/v1/fleet/live)"
+                        : "URL Endpoint Polling (get_data.php)"}
                     </span>
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <input
                         type="url"
                         value={endpointDraft}
+                        placeholder={
+                          isLaravelApiUrl(apiUrl) || Boolean(resolveLaravelApiBase())
+                            ? "https://api.oriontelemetry.tech/api/v1/fleet/live"
+                            : "https://www.oriontelemetry.tech/dipo_api/get_data.php"
+                        }
                         onChange={(e) => setEndpointDraft(e.target.value)}
                         className="gcui-focus gcui-control h-11 flex-1 rounded-[6px] bg-[var(--gc-surface)] px-3 gcui-mono text-xs text-[var(--gc-ink)] lg:h-9"
                       />
