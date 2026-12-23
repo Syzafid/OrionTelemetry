@@ -3,11 +3,27 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthContext, type AuthContextValue } from "@/context/auth-store";
 import { TelemetryProvider, useTelemetry } from "@/context/TelemetryContext";
 import {
+  VAPID_INVALID_ERROR_MESSAGE,
+  decodeVapidPublicKey,
+  fetchNotificationConfig,
   formatWhatsAppDriverLabel,
+  isValidVapidPublicKey,
   isValidWhatsAppTargetInput,
   isWebPushSupported,
   urlBase64ToUint8Array,
 } from "@/lib/notifications";
+
+function makeValidVapidPublicKeyBase64Url(): string {
+  const bytes = new Uint8Array(65);
+  bytes[0] = 0x04;
+  for (let i = 1; i < bytes.length; i += 1) {
+    bytes[i] = (i * 7 + 13) & 0xff;
+  }
+  const binary = Array.from(bytes, (b) => String.fromCharCode(b)).join("");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+const VALID_VAPID_TEST_KEY = makeValidVapidPublicKeyBase64Url();
 import { NotificationSettingsPanel } from "@/components/shared/NotificationSettingsPanel";
 import { OrionAssistantDrawer } from "@/components/shared/OrionAssistantDrawer";
 import { useEffect } from "react";
@@ -69,6 +85,72 @@ describe("notifications pure helpers", () => {
     expect(typeof isWebPushSupported()).toBe("boolean");
   });
 
+  it("validates 65-byte P-256 VAPID keys, strips quotes/whitespace, and rejects malformed inputs without raw atob errors", () => {
+    const decoded = decodeVapidPublicKey(VALID_VAPID_TEST_KEY);
+    expect(decoded.length).toBe(65);
+    expect(decoded[0]).toBe(0x04);
+    expect(isValidVapidPublicKey(VALID_VAPID_TEST_KEY)).toBe(true);
+
+    // Wrapped quotes, CR/LF, spaces, and optional padding '=' are handled safely
+    const mid = Math.floor(VALID_VAPID_TEST_KEY.length / 2);
+    const dirtyValid = `  "${VALID_VAPID_TEST_KEY.slice(0, mid)}\r\n ${VALID_VAPID_TEST_KEY.slice(mid)}="  `;
+    expect(isValidVapidPublicKey(dirtyValid)).toBe(true);
+    expect(Array.from(decodeVapidPublicKey(dirtyValid))).toEqual(Array.from(decoded));
+
+    // Empty / whitespace / PEM / corrupted Base64URL / wrong length / wrong prefix
+    const wrongPrefixBytes = new Uint8Array(65);
+    wrongPrefixBytes[0] = 0x02;
+    const wrongPrefixKey = btoa(
+      Array.from(wrongPrefixBytes, (b) => String.fromCharCode(b)).join(""),
+    )
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+
+    for (const bad of [
+      "",
+      "   \n\t  ",
+      "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQ==\n-----END PUBLIC KEY-----",
+      "not!valid@base64#key",
+      "abcde", // length % 4 === 1
+      "SGVsbG8", // valid base64url but only 5 bytes
+      wrongPrefixKey, // 65 bytes but does not start with 0x04
+    ]) {
+      expect(isValidVapidPublicKey(bad)).toBe(false);
+      expect(() => decodeVapidPublicKey(bad)).toThrowError(VAPID_INVALID_ERROR_MESSAGE);
+    }
+
+    // Raw urlBase64ToUint8Array also throws friendly message rather than DOMException
+    expect(() => urlBase64ToUint8Array("abcde")).toThrow(/Base64URL tidak valid/i);
+    expect(() => urlBase64ToUint8Array("invalid***")).toThrow(/Base64URL tidak valid/i);
+  });
+
+  it("handles incomplete or HTML responses safely in fetchNotificationConfig", async () => {
+    const htmlSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response("<html><body>Error</body></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      }),
+    );
+    expect(await fetchNotificationConfig("http://localhost:8080/api/v1", {})).toBeNull();
+
+    htmlSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          alerts_enabled: true,
+          web_push_enabled: true,
+          vapid_public_key: "CORRUPTED_KEY!!!",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const parsed = await fetchNotificationConfig("http://localhost:8080/api/v1", {});
+    expect(parsed?.web_push_enabled).toBe(false);
+    expect(parsed?.vapid_public_key).toBe("");
+    expect(parsed?.web_push_config_error).toBe(VAPID_INVALID_ERROR_MESSAGE);
+    htmlSpy.mockRestore();
+  });
+
   it("formats WhatsApp driver labels and validates targets by driver", () => {
     expect(formatWhatsAppDriverLabel("fonnte")).toBe("FONNTE");
     expect(formatWhatsAppDriverLabel("waha")).toBe("WAHA");
@@ -92,7 +174,7 @@ describe("NotificationSettingsPanel RBAC", () => {
             web_push_enabled: true,
             telegram_enabled: true,
             telegram_bot_username: "orion_test_bot",
-            vapid_public_key: "VAPID_PUB_TEST",
+            vapid_public_key: VALID_VAPID_TEST_KEY,
             whatsapp: {
               enabled: true,
               driver: "waha",

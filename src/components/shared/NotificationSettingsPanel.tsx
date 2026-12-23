@@ -4,12 +4,14 @@ import { toast } from "sonner";
 import { useAuth } from "@/context/auth-store";
 import { useTelemetry } from "@/context/TelemetryContext";
 import {
+  VAPID_INVALID_ERROR_MESSAGE,
   createNotificationSubscription,
   deleteNotificationSubscription,
   fetchNotificationConfig,
   fetchNotificationLogs,
   fetchNotificationSubscriptions,
   formatWhatsAppDriverLabel,
+  isValidVapidPublicKey,
   isValidWhatsAppTargetInput,
   isWebPushSupported,
   sendTestNotification,
@@ -145,8 +147,8 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
       toast.error(msg);
       return;
     }
-    if (!apiBase || !config?.vapid_public_key) {
-      const msg = "Kunci VAPID Web Push belum dikonfigurasi pada server.";
+    if (!apiBase || !config?.vapid_public_key || !isValidVapidPublicKey(config.vapid_public_key)) {
+      const msg = config?.web_push_config_error || VAPID_INVALID_ERROR_MESSAGE;
       setPushError(msg);
       toast.error(msg);
       return;
@@ -498,12 +500,12 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
           </div>
         </div>
 
-        {pushError && (
+        {(pushError || (!config?.web_push_enabled && config?.web_push_config_error)) && (
           <div
             role="alert"
             className="rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2 text-xs text-crimson"
           >
-            {pushError}
+            {pushError || config?.web_push_config_error}
           </div>
         )}
 

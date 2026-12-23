@@ -34,9 +34,18 @@ class NotificationEngineTest extends TestCase
 
     private User $techMdn;
 
+    private string $validVapidPublic;
+
+    private string $validVapidPrivate;
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Kunci dummy 65-byte uncompressed P-256 (awalan 0x04) deterministik tanpa butuh OPENSSL_CONF
+        $rawPub = "\x04".str_repeat("\x1a", 32).str_repeat("\x2b", 32);
+        $this->validVapidPublic = rtrim(strtr(base64_encode($rawPub), '+/', '-_'), '=');
+        $this->validVapidPrivate = 'VAPID_PRIVATE_TEST';
 
         config([
             'orion.notifications.enabled' => true,
@@ -46,8 +55,8 @@ class NotificationEngineTest extends TestCase
             'orion.notifications.telegram.bot_username' => 'orion_test_bot',
             'orion.notifications.telegram.webhook_secret' => 'super-secret-tg-key',
             'orion.notifications.web_push.enabled' => true,
-            'orion.notifications.web_push.public_key' => 'VAPID_PUBLIC_TEST',
-            'orion.notifications.web_push.private_key' => 'VAPID_PRIVATE_TEST',
+            'orion.notifications.web_push.public_key' => $this->validVapidPublic,
+            'orion.notifications.web_push.private_key' => $this->validVapidPrivate,
             'orion.notifications.whatsapp.enabled' => true,
             'orion.notifications.whatsapp.driver' => 'fonnte',
             'orion.notifications.whatsapp.fonnte.token' => 'secret-fonnte-token',
@@ -346,13 +355,15 @@ class NotificationEngineTest extends TestCase
         $cfgRes = $this->getJson('/api/v1/notifications/config');
         $cfgRes->assertOk()
             ->assertJsonPath('alerts_enabled', true)
-            ->assertJsonPath('vapid_public_key', 'VAPID_PUBLIC_TEST')
+            ->assertJsonPath('web_push_enabled', true)
+            ->assertJsonPath('vapid_public_key', $this->validVapidPublic)
+            ->assertJsonPath('web_push_config_error', null)
             ->assertJsonMissingPath('bot_token')
             ->assertJsonMissingPath('webhook_secret')
             ->assertJsonMissingPath('vapid_private_key');
         $this->assertStringNotContainsString('test-bot-token', (string) $cfgRes->getContent());
         $this->assertStringNotContainsString('super-secret-tg-key', (string) $cfgRes->getContent());
-        $this->assertStringNotContainsString('VAPID_PRIVATE_TEST', (string) $cfgRes->getContent());
+        $this->assertStringNotContainsString($this->validVapidPrivate, (string) $cfgRes->getContent());
         $this->assertStringNotContainsString('secret-fonnte-token', (string) $cfgRes->getContent());
         $cfgRes->assertJsonPath('whatsapp.enabled', true)
             ->assertJsonPath('whatsapp.driver', 'fonnte')
@@ -512,5 +523,45 @@ class NotificationEngineTest extends TestCase
         // Filter logs by channel=WHATSAPP returns only WHATSAPP records in MDN
         $logsRes = $this->getJson('/api/v1/notifications/logs?channel=WHATSAPP')->assertOk();
         $this->assertSame(2, $logsRes->json('total'));
+    }
+
+    public function test_notification_config_normalizes_and_rejects_invalid_vapid_public_key(): void
+    {
+        Sanctum::actingAs($this->adminMdn);
+
+        // Wrapped quotes + whitespace/newlines are cleaned to canonical Base64URL
+        $half = intdiv(strlen($this->validVapidPublic), 2);
+        $dirtyValid = '  "'.substr($this->validVapidPublic, 0, $half)."\r\n ".substr($this->validVapidPublic, $half)."\"  \n";
+        config(['orion.notifications.web_push.public_key' => $dirtyValid]);
+
+        $this->getJson('/api/v1/notifications/config')
+            ->assertOk()
+            ->assertJsonPath('web_push_enabled', true)
+            ->assertJsonPath('vapid_public_key', $this->validVapidPublic)
+            ->assertJsonPath('web_push_config_error', null);
+
+        // Empty key disables Web Push cleanly with actionable message
+        config(['orion.notifications.web_push.public_key' => '   ']);
+        $this->getJson('/api/v1/notifications/config')
+            ->assertOk()
+            ->assertJsonPath('web_push_enabled', false)
+            ->assertJsonPath('vapid_public_key', '')
+            ->assertJsonPath('web_push_config_error', 'Kunci publik Web Push (VAPID) belum dikonfigurasi pada server.');
+
+        // PEM or corrupted string never gets sent to browser atob()
+        config(['orion.notifications.web_push.public_key' => "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE\n-----END PUBLIC KEY-----"]);
+        $this->getJson('/api/v1/notifications/config')
+            ->assertOk()
+            ->assertJsonPath('web_push_enabled', false)
+            ->assertJsonPath('vapid_public_key', '')
+            ->assertJsonPath('web_push_config_error', 'Format kunci publik Web Push (VAPID) pada server tidak valid.');
+
+        // Valid Base64URL but wrong raw byte length (not 65-byte P-256)
+        config(['orion.notifications.web_push.public_key' => 'SGVsbG8']);
+        $this->getJson('/api/v1/notifications/config')
+            ->assertOk()
+            ->assertJsonPath('web_push_enabled', false)
+            ->assertJsonPath('vapid_public_key', '')
+            ->assertJsonPath('web_push_config_error', 'Format kunci publik Web Push (VAPID) pada server tidak valid.');
     }
 }

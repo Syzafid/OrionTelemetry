@@ -3,6 +3,7 @@
 namespace App\Services\Notifications;
 
 use App\Contracts\WebPushTransportInterface;
+use App\Support\VapidKeyHelper;
 use GuzzleHttp\Client;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
@@ -17,12 +18,12 @@ class WebPushClient implements WebPushTransportInterface
 
     public function send(array $subscriptionData, array $payload): array
     {
-        $publicKey = (string) config('orion.notifications.web_push.public_key', '');
-        $privateKey = (string) config('orion.notifications.web_push.private_key', '');
-        $subject = (string) config('orion.notifications.web_push.subject', 'mailto:admin@oriontelemetry.tech');
+        $vapidPublic = VapidKeyHelper::validatePublicKey((string) config('orion.notifications.web_push.public_key', ''));
+        $privateKey = VapidKeyHelper::normalizeKey((string) config('orion.notifications.web_push.private_key', ''));
+        $subject = trim((string) config('orion.notifications.web_push.subject', 'mailto:admin@oriontelemetry.tech'));
         $timeout = $this->resolveTimeoutSec();
 
-        if ($publicKey === '' || $privateKey === '') {
+        if ($vapidPublic['reason'] === 'MISSING' || $privateKey === '') {
             return [
                 'ok' => false,
                 'http_code' => 0,
@@ -31,6 +32,18 @@ class WebPushClient implements WebPushTransportInterface
                 'error' => 'VAPID keys not configured',
             ];
         }
+
+        if (! $vapidPublic['valid']) {
+            return [
+                'ok' => false,
+                'http_code' => 0,
+                'expired' => false,
+                'retryable' => false,
+                'error' => 'VAPID public key format is invalid',
+            ];
+        }
+
+        $publicKey = $vapidPublic['key'];
 
         try {
             $client = $this->httpClient ?? new Client([

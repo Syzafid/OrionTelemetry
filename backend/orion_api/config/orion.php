@@ -26,9 +26,9 @@ return [
 
         'web_push' => [
             'enabled' => (bool) env('WEB_PUSH_ENABLED', false),
-            'subject' => (string) env('WEB_PUSH_SUBJECT', 'mailto:admin@oriontelemetry.tech'),
-            'public_key' => (string) env('WEB_PUSH_PUBLIC_KEY', ''),
-            'private_key' => (string) env('WEB_PUSH_PRIVATE_KEY', ''),
+            'subject' => trim((string) env('WEB_PUSH_SUBJECT', 'mailto:admin@oriontelemetry.tech')),
+            'public_key' => trim((string) env('WEB_PUSH_PUBLIC_KEY', ''), " \t\n\r\0\x0B\"'"),
+            'private_key' => trim((string) env('WEB_PUSH_PRIVATE_KEY', ''), " \t\n\r\0\x0B\"'"),
             'timeout_sec' => 5,
         ],
 

@@ -14,7 +14,28 @@ export interface NotificationConfig {
   telegram_enabled: boolean;
   telegram_bot_username: string;
   vapid_public_key: string;
+  web_push_config_error?: string | null;
   whatsapp?: WhatsAppChannelConfig;
+}
+
+export const VAPID_INVALID_ERROR_MESSAGE =
+  "Kunci publik Web Push (VAPID) dari server belum dikonfigurasi atau formatnya tidak valid.";
+
+const BASE64_DECODE_ERROR_MESSAGE =
+  "Data Base64URL tidak valid atau tidak dapat didekode oleh browser.";
+
+function stripWrappingQuotesAndWhitespace(value: string): string {
+  let cleaned = value.trim();
+  while (cleaned.length >= 2) {
+    const first = cleaned[0];
+    const last = cleaned[cleaned.length - 1];
+    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+      cleaned = cleaned.slice(1, -1).trim();
+    } else {
+      break;
+    }
+  }
+  return cleaned.replace(/\s+/g, "");
 }
 
 export function formatWhatsAppDriverLabel(driver?: string | null): string {
@@ -87,17 +108,67 @@ export function isWebPushSupported(): boolean {
 }
 
 export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
-  const cleaned = base64String.trim();
-  const padding = "=".repeat((4 - (cleaned.length % 4)) % 4);
-  const base64 = (cleaned + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData =
-    typeof atob === "function" ? atob(base64) : Buffer.from(base64, "base64").toString("binary");
+  if (typeof base64String !== "string") {
+    throw new Error(BASE64_DECODE_ERROR_MESSAGE);
+  }
+  const cleaned = stripWrappingQuotesAndWhitespace(base64String);
+  if (!cleaned || cleaned.includes("BEGIN") || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(cleaned)) {
+    throw new Error(BASE64_DECODE_ERROR_MESSAGE);
+  }
+
+  const unpadded = cleaned.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  if (!unpadded || unpadded.length % 4 === 1) {
+    throw new Error(BASE64_DECODE_ERROR_MESSAGE);
+  }
+
+  const padding = "=".repeat((4 - (unpadded.length % 4)) % 4);
+  const base64 = `${unpadded}${padding}`;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
+    throw new Error(BASE64_DECODE_ERROR_MESSAGE);
+  }
+
+  let rawData: string;
+  try {
+    rawData =
+      typeof atob === "function" ? atob(base64) : Buffer.from(base64, "base64").toString("binary");
+  } catch {
+    throw new Error(BASE64_DECODE_ERROR_MESSAGE);
+  }
+
   const buffer = new ArrayBuffer(rawData.length);
   const outputArray = new Uint8Array(buffer);
   for (let i = 0; i < rawData.length; ++i) {
     outputArray[i] = rawData.charCodeAt(i);
   }
   return outputArray;
+}
+
+/**
+ * Validasi ketat kunci publik VAPID P-256 tidak terkompresi (tepat 65 byte, awalan 0x04).
+ */
+export function decodeVapidPublicKey(vapidPublicKey: string): Uint8Array<ArrayBuffer> {
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = urlBase64ToUint8Array(vapidPublicKey);
+  } catch {
+    throw new Error(VAPID_INVALID_ERROR_MESSAGE);
+  }
+
+  if (bytes.length !== 65 || bytes[0] !== 0x04) {
+    throw new Error(VAPID_INVALID_ERROR_MESSAGE);
+  }
+
+  return bytes;
+}
+
+export function isValidVapidPublicKey(vapidPublicKey?: string | null): boolean {
+  if (typeof vapidPublicKey !== "string") return false;
+  try {
+    decodeVapidPublicKey(vapidPublicKey);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function registerOrionServiceWorker(): Promise<ServiceWorkerRegistration | null> {
@@ -109,6 +180,8 @@ export async function subscribeCurrentBrowserPush(
   vapidPublicKey: string,
 ): Promise<{ endpoint: string; keys: { p256dh: string; auth: string } } | null> {
   if (!isWebPushSupported()) return null;
+  const applicationServerKey = decodeVapidPublicKey(vapidPublicKey);
+
   const permission = await Notification.requestPermission();
   if (permission !== "granted") {
     throw new Error("Izin notifikasi browser ditolak atau belum diizinkan.");
@@ -123,7 +196,7 @@ export async function subscribeCurrentBrowserPush(
     existing ??
     (await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      applicationServerKey,
     }));
 
   const json = sub.toJSON();
@@ -156,7 +229,55 @@ export async function fetchNotificationConfig(
     cache: "no-store",
   });
   if (!res.ok) return null;
-  return (await res.json()) as NotificationConfig;
+
+  const rawText = await res.text();
+  if (!rawText) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return null;
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return null;
+  }
+
+  const data = parsed as Record<string, unknown>;
+  const rawKey = typeof data["vapid_public_key"] === "string" ? data["vapid_public_key"] : "";
+  const keyIsValid = isValidVapidPublicKey(rawKey);
+  const serverError =
+    typeof data["web_push_config_error"] === "string" && data["web_push_config_error"].trim()
+      ? data["web_push_config_error"].trim()
+      : null;
+  const rawWebPushEnabled = Boolean(data["web_push_enabled"]);
+
+  const configResult: NotificationConfig = {
+    alerts_enabled: Boolean(data["alerts_enabled"]),
+    web_push_enabled: rawWebPushEnabled && keyIsValid,
+    telegram_enabled: Boolean(data["telegram_enabled"]),
+    telegram_bot_username:
+      typeof data["telegram_bot_username"] === "string" ? data["telegram_bot_username"] : "",
+    vapid_public_key: keyIsValid ? stripWrappingQuotesAndWhitespace(rawKey) : "",
+    web_push_config_error:
+      serverError ?? (rawKey.trim() !== "" && !keyIsValid ? VAPID_INVALID_ERROR_MESSAGE : null),
+  };
+
+  if (
+    data["whatsapp"] &&
+    typeof data["whatsapp"] === "object" &&
+    !Array.isArray(data["whatsapp"])
+  ) {
+    const wa = data["whatsapp"] as Record<string, unknown>;
+    configResult.whatsapp = {
+      enabled: Boolean(wa["enabled"]),
+      driver: typeof wa["driver"] === "string" ? wa["driver"] : "fonnte",
+      configured: Boolean(wa["configured"]),
+    };
+  }
+
+  return configResult;
 }
 
 export async function fetchNotificationSubscriptions(

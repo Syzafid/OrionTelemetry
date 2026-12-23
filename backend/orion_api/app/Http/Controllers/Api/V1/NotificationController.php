@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\NotificationLog;
 use App\Models\NotificationSubscription;
 use App\Support\BranchContext;
+use App\Support\VapidKeyHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,13 +20,23 @@ class NotificationController extends Controller
     public function config(): JsonResponse
     {
         $waDriver = strtolower(trim((string) config('orion.notifications.whatsapp.driver', 'fonnte')));
+        $rawWebPushEnabled = (bool) config('orion.notifications.web_push.enabled', false);
+        $vapid = VapidKeyHelper::validatePublicKey((string) config('orion.notifications.web_push.public_key', ''));
+
+        $webPushConfigError = null;
+        if ($vapid['reason'] === 'INVALID_FORMAT') {
+            $webPushConfigError = 'Format kunci publik Web Push (VAPID) pada server tidak valid.';
+        } elseif ($rawWebPushEnabled && $vapid['reason'] === 'MISSING') {
+            $webPushConfigError = 'Kunci publik Web Push (VAPID) belum dikonfigurasi pada server.';
+        }
 
         return response()->json([
             'alerts_enabled' => (bool) config('orion.notifications.enabled', false),
-            'web_push_enabled' => (bool) config('orion.notifications.web_push.enabled', false),
+            'web_push_enabled' => $rawWebPushEnabled && $vapid['valid'],
             'telegram_enabled' => (bool) config('orion.notifications.telegram.enabled', false),
             'telegram_bot_username' => (string) config('orion.notifications.telegram.bot_username', ''),
-            'vapid_public_key' => (string) config('orion.notifications.web_push.public_key', ''),
+            'vapid_public_key' => $vapid['valid'] ? $vapid['key'] : '',
+            'web_push_config_error' => $webPushConfigError,
             'whatsapp' => [
                 'enabled' => (bool) config('orion.notifications.whatsapp.enabled', false),
                 'driver' => $waDriver,
