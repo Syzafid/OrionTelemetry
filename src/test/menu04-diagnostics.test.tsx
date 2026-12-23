@@ -110,12 +110,12 @@ describe("Menu 04 DiagnosticsModule (OBD-II Honesty, Accessibility & Pure Helper
     expect(w04?.liveReading).toMatch(/Pulsa 40ms/i);
   });
 
-  it("supports accessible tablist ARIA roles and keyboard navigation across all 3 tabs", () => {
+  it("supports accessible tablist ARIA roles and keyboard navigation across all 4 tabs", () => {
     renderDiagnostics();
 
     const tablist = screen.getByRole("tablist", { name: /Kategori Diagnostik OBD-II/i });
     const tabs = within(tablist).getAllByRole("tab");
-    expect(tabs).toHaveLength(3);
+    expect(tabs).toHaveLength(4);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
 
     fireEvent.keyDown(tabs[0]!, { key: "ArrowRight" });
@@ -128,8 +128,25 @@ describe("Menu 04 DiagnosticsModule (OBD-II Honesty, Accessibility & Pure Helper
       screen.getByRole("tabpanel", { name: /03\. Kelistrikan & Pinout CAN/i }),
     ).toBeInTheDocument();
 
-    fireEvent.keyDown(tabs[2]!, { key: "ArrowLeft" });
-    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(tabs[2]!, { key: "ArrowRight" });
+    expect(tabs[3]).toHaveAttribute("aria-selected", "true");
+    expect(tabs[3]).toHaveTextContent(/04\. Detail & Log Parameter OBD-II/i);
+
+    fireEvent.keyDown(tabs[3]!, { key: "ArrowLeft" });
+    expect(tabs[2]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("auto-opens Tab 04 when URL contains a valid metric deep-link query", () => {
+    window.history.replaceState(null, "", "/classic?module=diagnostics&metric=v_bat&compare=ecu_v");
+    try {
+      renderDiagnostics();
+      const tablist = screen.getByRole("tablist", { name: /Kategori Diagnostik OBD-II/i });
+      const tabs = within(tablist).getAllByRole("tab");
+      expect(tabs[3]).toHaveAttribute("aria-selected", "true");
+      expect(tabs[3]).toHaveTextContent(/04\. Detail & Log Parameter OBD-II/i);
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("handles interactive Simulator workflow (Engine ON, Mode 03 DTC inspection, Search & Cross-Module)", () => {

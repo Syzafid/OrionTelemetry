@@ -47,22 +47,22 @@ export function GcuiPageHeader({
   return (
     <header
       className={cn(
-        "flex flex-col gap-3 border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between",
+        "flex flex-col gap-2.5 border-b border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between",
         className,
       )}
     >
       <div className="min-w-0">
         <nav
           aria-label="Breadcrumb"
-          className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[var(--gc-ink-muted)]"
+          className="mb-0.5 flex items-center gap-1.5 text-xs font-medium text-[var(--gc-ink-muted)]"
         >
           <span>ORION Console</span>
           <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{groupLabel}</span>
         </nav>
-        <h1 className="text-xl font-medium tracking-tight text-[var(--gc-ink)]">{title}</h1>
+        <h1 className="text-lg font-medium tracking-tight text-[var(--gc-ink)]">{title}</h1>
         {subtitle && (
-          <p className="mt-1 text-sm leading-snug text-[var(--gc-ink-muted)]">{subtitle}</p>
+          <p className="mt-0.5 text-xs leading-snug text-[var(--gc-ink-muted)]">{subtitle}</p>
         )}
       </div>
       {actions && (
@@ -164,13 +164,17 @@ export function GcuiKpiCard({
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-[var(--gc-ink-muted)]">{label}</span>
       </div>
-      <div className="mt-2 flex items-baseline gap-1.5">
-        <span className="gcui-mono text-[28px] leading-none font-medium text-[var(--gc-ink)]">
+      <div className="mt-1.5 flex items-baseline gap-1.5">
+        <span className="gcui-mono text-2xl leading-none font-medium tabular-nums whitespace-nowrap text-[var(--gc-ink)]">
           {value}
         </span>
-        {unit && <span className="text-xs font-medium text-[var(--gc-ink-muted)]">{unit}</span>}
+        {unit && (
+          <span className="text-xs font-medium whitespace-nowrap text-[var(--gc-ink-muted)]">
+            {unit}
+          </span>
+        )}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
+      <div className="mt-1.5 flex items-center justify-between gap-2">
         <p className="text-xs text-[var(--gc-ink-secondary)]">{deltaText}</p>
         {onClick && (
           <ArrowUpRight
@@ -188,7 +192,7 @@ export function GcuiKpiCard({
         type="button"
         onClick={onClick}
         className={cn(
-          "gcui-card gcui-interactive-card gcui-focus group w-full min-h-[108px] p-4 text-left hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
+          "gcui-card gcui-interactive-card gcui-focus group w-full min-h-[88px] p-3.5 text-left hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
           accentTopClass,
           className,
         )}
@@ -199,7 +203,7 @@ export function GcuiKpiCard({
   }
 
   return (
-    <div className={cn("gcui-card min-h-[108px] p-4", accentTopClass, className)}>{inner}</div>
+    <div className={cn("gcui-card min-h-[88px] p-3.5", accentTopClass, className)}>{inner}</div>
   );
 }
 

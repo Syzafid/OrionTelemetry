@@ -252,6 +252,7 @@ export interface MovementPair {
 export interface PiggybackConfig {
   unit_id: string;
   sleep_cfg: number; // seconds
+  deep_sleep_enabled?: boolean;
   fast_poll_s: number;
   crit_v: number;
   debounce_cnt: number;
@@ -1279,6 +1280,7 @@ export const DTC_LIBRARY: Record<string, DtcLibraryEntry> = {
 export const DEFAULT_CONFIG = (unit_id: string): PiggybackConfig => ({
   unit_id,
   sleep_cfg: 300,
+  deep_sleep_enabled: false,
   fast_poll_s: 10,
   crit_v: 11.8,
   debounce_cnt: 3,

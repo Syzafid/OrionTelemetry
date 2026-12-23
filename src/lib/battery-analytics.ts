@@ -535,7 +535,14 @@ export function resolveExportEndpointUrl(
   filterConfig?: ExportFilterConfig,
 ): string {
   let base = apiUrl;
-  if (/get_(?:data|live_status)\.php/i.test(apiUrl)) {
+  if (/\/api\/v1(\/|$)/i.test(apiUrl)) {
+    const match = apiUrl.match(/^(https?:\/\/[^/]+)?(.*?\/api\/v1)(?:\/|$)/i);
+    if (match) {
+      const apiBase = `${match[1] ?? ""}${match[2]}`.replace(/\/+$/, "");
+      base =
+        scriptName === "export_excel.php" ? `${apiBase}/exports/excel` : `${apiBase}/exports/csv`;
+    }
+  } else if (/get_(?:data|live_status)\.php/i.test(apiUrl)) {
     base = apiUrl.replace(/get_(?:data|live_status)\.php(\?.*)?$/i, scriptName);
   } else {
     try {

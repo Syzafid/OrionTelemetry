@@ -249,11 +249,11 @@ export function GcuiOverviewPage({
         }
       />
 
-      <div className="space-y-6 p-4 sm:p-6">
+      <div className="space-y-4 p-3.5 sm:p-4">
         {/* 4 KPI Summary Cards */}
         <section
           aria-label="Ringkasan KPI armada"
-          className="gcui-stagger-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="gcui-stagger-grid grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
         >
           <GcuiKpiCard
             label="Total Unit & Koneksi"
@@ -301,12 +301,12 @@ export function GcuiOverviewPage({
         {/* Compact Operational Alert Radar */}
         <section
           aria-label="Radar status operasional"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+          className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
         >
           <button
             type="button"
             onClick={() => onNavigateView("diagnostics", fleetDtc.unitsWithDtc[0]?.unit_id)}
-            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 py-3 text-left hover:bg-[var(--gc-hover)]"
+            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-2.5 rounded-[2px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3.5 py-2.5 text-left hover:bg-[var(--gc-hover)]"
           >
             <div className="min-w-0">
               <p className="text-xs font-medium text-[var(--gc-ink-muted)]">
@@ -327,7 +327,7 @@ export function GcuiOverviewPage({
           <button
             type="button"
             onClick={() => onNavigateView("config", ackSummary.pendingUnits[0]?.unit_id)}
-            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 py-3 text-left hover:bg-[var(--gc-hover)]"
+            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-2.5 rounded-[2px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3.5 py-2.5 text-left hover:bg-[var(--gc-hover)]"
           >
             <div className="min-w-0">
               <p className="text-xs font-medium text-[var(--gc-ink-muted)]">
@@ -348,7 +348,7 @@ export function GcuiOverviewPage({
           <button
             type="button"
             onClick={() => onNavigateView("presence")}
-            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-3 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-4 py-3 text-left hover:bg-[var(--gc-hover)]"
+            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-2.5 rounded-[2px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3.5 py-2.5 text-left hover:bg-[var(--gc-hover)]"
           >
             <div className="min-w-0">
               <p className="text-xs font-medium text-[var(--gc-ink-muted)]">
@@ -368,7 +368,7 @@ export function GcuiOverviewPage({
         </section>
 
         {/* Primary 2-column Cloud Monitoring + Active Alerts */}
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <GcuiCard
             title="Tren Tegangan Aki"
             subtitle={
@@ -439,7 +439,7 @@ export function GcuiOverviewPage({
                   </div>
                 </div>
 
-                <div className="h-[296px] w-full">
+                <div className="h-[236px] w-full xl:h-[268px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={chartSeries}
@@ -655,8 +655,10 @@ export function GcuiOverviewPage({
                           <span>Blok {z.zone}</span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5 text-right gcui-mono">{z.total}</td>
-                      <td className="px-4 py-2.5 text-right gcui-mono text-[var(--gc-ink)]">
+                      <td className="px-4 py-2 text-right gcui-mono tabular-nums whitespace-nowrap">
+                        {z.total}
+                      </td>
+                      <td className="px-4 py-2 text-right gcui-mono tabular-nums whitespace-nowrap text-[var(--gc-ink)]">
                         {z.online}
                       </td>
                       <td className="px-4 py-2.5">

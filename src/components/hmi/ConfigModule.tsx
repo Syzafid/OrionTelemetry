@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/context/auth-store";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { useSafeNavigate } from "@/hooks/useSafeNavigate";
@@ -55,15 +56,18 @@ import { computeDirection, EASE_SMOOTH, SPRING_TAB } from "@/lib/motion-tokens";
 import { decodeVinClient } from "@/lib/vin-decoder";
 import { paginateSlice } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
+import { NotificationSettingsPanel } from "@/components/shared/NotificationSettingsPanel";
+import { DeviceCredentialsPanel } from "@/components/shared/DeviceCredentialsPanel";
 import { PaginationBar } from "./PaginationBar";
 import { Led, Panel, fmtV } from "./primitives";
 
-type ConfigSubTab = "ONBOARDING" | "CALIBRATION" | "AUDIT";
+type ConfigSubTab = "ONBOARDING" | "CALIBRATION" | "AUDIT" | "NOTIFICATIONS";
 
 const SUB_TABS: Array<{ id: ConfigSubTab; label: string }> = [
   { id: "ONBOARDING", label: "01. Pendaftaran & Pairing Perangkat" },
   { id: "CALIBRATION", label: "02. Pengaturan & Kalibrasi Tegangan" },
   { id: "AUDIT", label: "03. Log Kejadian & Audit Sistem" },
+  { id: "NOTIFICATIONS", label: "04. Notifikasi & Penerima" },
 ];
 
 const SEVERITY_BADGE: Record<AuditSeverity, string> = {
@@ -136,6 +140,9 @@ export function ConfigModule() {
     isSaving: isSavingUi,
     setPrimaryUi,
   } = useDashboardUi();
+  const { hasPermission } = useAuth();
+  const canManageNodeConfig = hasPermission("node.config.manage");
+  const canManageGlobalUi = hasPermission("ui.global.manage");
   const [uiSwitchFeedback, setUiSwitchFeedback] = useState<{
     ok: boolean;
     text: string;
@@ -181,6 +188,7 @@ export function ConfigModule() {
         unit_id: selected.unit_id,
         crit_v: 11.8,
         sleep_cfg: 300,
+        deep_sleep_enabled: false,
         fast_poll_s: 10,
         debounce_cnt: 3,
         cal_slope: 0.005412,
@@ -220,6 +228,7 @@ export function ConfigModule() {
   // Sub-Tab 02 State: NVS Config Draft & 4-Point OLS Calibration
   const [critVDraft, setCritVDraft] = useState(cfg.crit_v.toFixed(2));
   const [sleepCfgDraft, setSleepCfgDraft] = useState(String(cfg.sleep_cfg));
+  const [deepSleepDraft, setDeepSleepDraft] = useState(Boolean(cfg.deep_sleep_enabled ?? false));
   const [debounceDraft, setDebounceDraft] = useState(cfg.debounce_cnt);
   const [fastPollDraft, setFastPollDraft] = useState(String(cfg.fast_poll_s));
   const [isSavingNvs, setIsSavingNvs] = useState(false);
@@ -235,9 +244,17 @@ export function ConfigModule() {
   useEffect(() => {
     setCritVDraft(cfg.crit_v.toFixed(2));
     setSleepCfgDraft(String(cfg.sleep_cfg));
+    setDeepSleepDraft(Boolean(cfg.deep_sleep_enabled ?? false));
     setDebounceDraft(cfg.debounce_cnt);
     setFastPollDraft(String(cfg.fast_poll_s));
-  }, [selected.unit_id, cfg.crit_v, cfg.sleep_cfg, cfg.debounce_cnt, cfg.fast_poll_s]);
+  }, [
+    selected.unit_id,
+    cfg.crit_v,
+    cfg.sleep_cfg,
+    cfg.deep_sleep_enabled,
+    cfg.debounce_cnt,
+    cfg.fast_poll_s,
+  ]);
 
   // Sub-Tab 03 State: Audit Log Filtering
   const [auditQuery, setAuditQuery] = useState("");
@@ -508,6 +525,7 @@ export function ConfigModule() {
     const res = await updateConfig(selected.unit_id, {
       crit_v: Number(parsedCritV.toFixed(2)),
       sleep_cfg: parsedSleepCfg,
+      deep_sleep_enabled: deepSleepDraft,
       debounce_cnt: debounceDraft,
       fast_poll_s: parsedFastPoll,
     });
@@ -1067,7 +1085,12 @@ export function ConfigModule() {
                     <div className="mt-4 flex flex-wrap items-center justify-end gap-3 pt-1">
                       <button
                         type="submit"
-                        disabled={isSubmittingOnboard}
+                        disabled={isSubmittingOnboard || !canManageNodeConfig}
+                        title={
+                          !canManageNodeConfig
+                            ? "Memerlukan izin Admin Cabang atau Super Admin"
+                            : undefined
+                        }
                         className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-foreground px-5 py-2 num text-xs font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Link2 size={15} aria-hidden="true" />
@@ -1257,6 +1280,7 @@ export function ConfigModule() {
                               {!isUnitUnpaired ? (
                                 <button
                                   type="button"
+                                  disabled={!canManageNodeConfig}
                                   onClick={() => {
                                     unpairUnit(u.unit_id);
                                     setRepairUnitId(u.unit_id);
@@ -1411,7 +1435,8 @@ export function ConfigModule() {
                                 <div className="flex justify-end">
                                   <button
                                     type="submit"
-                                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] bg-foreground px-4 py-1.5 text-xs font-semibold text-background hover:bg-foreground/90"
+                                    disabled={!canManageNodeConfig}
+                                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] bg-foreground px-4 py-1.5 text-xs font-semibold text-background hover:bg-foreground/90 disabled:cursor-not-allowed disabled:opacity-50"
                                   >
                                     <CheckCircle2 size={13} aria-hidden="true" />
                                     <span>Simpan Penautan Ulang</span>
@@ -1431,6 +1456,10 @@ export function ConfigModule() {
                   </datalist>
                 </div>
               </Panel>
+
+              <div className="lg:col-span-2">
+                <DeviceCredentialsPanel variant="classic" />
+              </div>
             </div>
           )}
 
@@ -1514,6 +1543,45 @@ export function ConfigModule() {
                         </p>
                       </div>
 
+                      <div className="sm:col-span-2 rounded-[2px] border border-hairline bg-card p-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <span className="block text-xs font-semibold text-foreground">
+                              Mode Deep Sleep (ON / OFF)
+                            </span>
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              {deepSleepDraft
+                                ? "ON: perangkat mengaktifkan tidur hemat daya mengikuti jadwal sleep_cfg (5 Menit sampai 6 Jam)."
+                                : "OFF: perangkat bangun kontinu (polling cepat sesuai fast_poll_s), cocok untuk pemantauan langsung di bengkel atau uji meja tanpa memutus koneksi Wi-Fi."}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={deepSleepDraft}
+                            aria-label="Mode Deep Sleep (ON / OFF)"
+                            disabled={!canManageNodeConfig}
+                            title={
+                              !canManageNodeConfig
+                                ? "Memerlukan izin Admin Cabang atau Super Admin"
+                                : undefined
+                            }
+                            onClick={() => {
+                              setDeepSleepDraft((prev) => !prev);
+                              setNvsFeedback(null);
+                            }}
+                            className={cn(
+                              "min-h-[44px] min-w-[72px] shrink-0 cursor-pointer rounded-[2px] border px-3 py-1.5 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+                              deepSleepDraft
+                                ? "border-foreground bg-foreground text-background"
+                                : "border-input bg-secondary/60 text-foreground hover:border-foreground/60",
+                            )}
+                          >
+                            {deepSleepDraft ? "ON" : "OFF"}
+                          </button>
+                        </div>
+                      </div>
+
                       <div>
                         <label
                           htmlFor="cfg-sleep-cfg"
@@ -1536,6 +1604,11 @@ export function ConfigModule() {
                             </option>
                           ))}
                         </select>
+                        {!deepSleepDraft && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Jadwal tidur dijeda sementara karena Mode Deep Sleep berstatus OFF.
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1623,7 +1696,12 @@ export function ConfigModule() {
 
                   <button
                     type="submit"
-                    disabled={!nvsValidation.valid || isSavingNvs}
+                    disabled={!nvsValidation.valid || isSavingNvs || !canManageNodeConfig}
+                    title={
+                      !canManageNodeConfig
+                        ? "Memerlukan izin Admin Cabang atau Super Admin"
+                        : undefined
+                    }
                     className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-foreground px-4 py-2 text-xs font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <CheckCircle2 size={14} aria-hidden="true" />
@@ -1954,7 +2032,12 @@ export function ConfigModule() {
 
                   <button
                     type="button"
-                    disabled={!olsValidation.valid || isSavingCal}
+                    disabled={!olsValidation.valid || isSavingCal || !canManageNodeConfig}
+                    title={
+                      !canManageNodeConfig
+                        ? "Memerlukan izin Admin Cabang atau Super Admin"
+                        : undefined
+                    }
                     onClick={() => void handleSaveCalibration()}
                     className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-foreground px-4 py-2 text-xs font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -2042,7 +2125,12 @@ export function ConfigModule() {
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2.5">
                             <button
                               type="button"
-                              disabled={isPrimary || isSavingUi}
+                              disabled={isPrimary || isSavingUi || !canManageGlobalUi}
+                              title={
+                                !canManageGlobalUi
+                                  ? "Hanya Super Admin yang dapat mengubah UI utama global"
+                                  : undefined
+                              }
                               onClick={async () => {
                                 const res = await setPrimaryUi(opt.id, {
                                   ...(isLiveApi ? { apiUrl } : {}),
@@ -2475,6 +2563,12 @@ export function ConfigModule() {
                   )}
                 </div>
               </Panel>
+            </div>
+          )}
+
+          {activeSubTab === "NOTIFICATIONS" && (
+            <div className="p-1">
+              <NotificationSettingsPanel variant="classic" />
             </div>
           )}
         </m.div>

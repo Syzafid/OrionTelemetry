@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
+import { AuthContext, type AuthContextValue } from "@/context/auth-store";
 import { TelemetryProvider, useTelemetry } from "@/context/TelemetryContext";
 import { ConfigModule } from "@/components/hmi/ConfigModule";
 import { olsCalibration } from "@/lib/calibration";
@@ -80,6 +81,7 @@ describe("Menu 06 Config Validation & Wire Contract (Pure Helpers)", () => {
       ...idleCfg,
       crit_v: 11.75,
       sleep_cfg: 3600,
+      deep_sleep_enabled: true,
       cal_slope: 0.0047037,
       cal_offset: 0.16,
       pending_ack: true,
@@ -93,10 +95,14 @@ describe("Menu 06 Config Validation & Wire Contract (Pure Helpers)", () => {
       slope_m: 0.0047037,
       offset_c: 0.16,
       sleep_cfg: "1 Hour",
+      deep_sleep: true,
     });
     expect("target" in wire).toBe(false);
     expect("fast_poll_s" in wire).toBe(false);
     expect("apply_on" in wire).toBe(false);
+
+    const wireOff = buildWirePiggybackAck({ ...stagedCfg, deep_sleep_enabled: false }, 1);
+    expect(wireOff["deep_sleep"]).toBe(false);
   });
 
   it("validates NVS parameters and OLS calibration limits matching firmware guardrails", () => {
@@ -151,6 +157,7 @@ describe("Menu 06 ConfigModule (ARIA Tabs, Onboarding, NVS/OLS, Audit & Navigati
     const tab1 = screen.getByRole("tab", { name: /01\. Pendaftaran/i });
     const tab2 = screen.getByRole("tab", { name: /02\. Pengaturan & Kalibrasi Tegangan/i });
     const tab3 = screen.getByRole("tab", { name: /03\. Log Kejadian & Audit Sistem/i });
+    const tab4 = screen.getByRole("tab", { name: /04\. Notifikasi & Penerima/i });
 
     expect(tab1).toHaveAttribute("aria-selected", "true");
     tab1.focus();
@@ -158,9 +165,11 @@ describe("Menu 06 ConfigModule (ARIA Tabs, Onboarding, NVS/OLS, Audit & Navigati
     expect(tab2).toHaveAttribute("aria-selected", "true");
     expect(document.activeElement).toBe(tab2);
 
-    fireEvent.keyDown(tab2, { key: "End" });
+    fireEvent.keyDown(tab2, { key: "ArrowRight" });
     expect(tab3).toHaveAttribute("aria-selected", "true");
-    fireEvent.keyDown(tab3, { key: "Home" });
+    fireEvent.keyDown(tab3, { key: "End" });
+    expect(tab4).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(tab4, { key: "Home" });
     expect(tab1).toHaveAttribute("aria-selected", "true");
 
     // Onboarding fields must start clean (no fabricated default VIN/MAC/model)
@@ -209,7 +218,13 @@ describe("Menu 06 ConfigModule (ARIA Tabs, Onboarding, NVS/OLS, Audit & Navigati
     expect(saveNvsBtn).toBeDisabled();
     expect(screen.getByText(/harus berada di rentang > 5\.0V/i)).toBeInTheDocument();
 
-    // Restore valid crit_v + pick 3600s (1 Hour) and submit draft
+    // Restore valid crit_v + toggle Deep Sleep ON + pick 3600s (1 Hour) and submit draft
+    const deepSleepSwitch = screen.getByRole("switch", { name: /Mode Deep Sleep \(ON \/ OFF\)/i });
+    expect(deepSleepSwitch).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText(/Jadwal tidur dijeda sementara/i)).toBeInTheDocument();
+    fireEvent.click(deepSleepSwitch);
+    expect(deepSleepSwitch).toHaveAttribute("aria-checked", "true");
+
     fireEvent.change(critInput, { target: { value: "11.85" } });
     fireEvent.change(screen.getByLabelText(/Interval Deep Sleep \(sleep_cfg\)/i), {
       target: { value: "3600" },
@@ -221,6 +236,7 @@ describe("Menu 06 ConfigModule (ARIA Tabs, Onboarding, NVS/OLS, Audit & Navigati
       expect(screen.getByText(/Antrean Aktif \(pending_ack: true\)/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/"sleep_cfg": "1 Hour"/i)).toBeInTheDocument();
+    expect(screen.getByText(/"deep_sleep": true/i)).toBeInTheDocument();
 
     // Load PCB v2.0 preset and verify R² alert if corrupted, then restore & save OLS
     fireEvent.click(screen.getByRole("button", { name: /Muat Preset PCB v2\.0/i }));
@@ -355,6 +371,7 @@ describe("Menu 06 ConfigModule (LIVE_API Honesty & Persistence Contract)", () =>
         unit_id: "MITSUBISHI-STOCK-01",
         crit_v: 11.75,
         sleep_cfg: 300,
+        deep_sleep_enabled: false,
       });
     });
 
@@ -366,4 +383,55 @@ describe("Menu 06 ConfigModule (LIVE_API Honesty & Persistence Contract)", () =>
       within(auditTable).getByText(/Burst sync ingested 2 offline record\(s\)/i),
     ).toBeInTheDocument();
   }, 15000);
+
+  it("locks Mode Deep Sleep (ON / OFF) switch for roles without node.config.manage", () => {
+    const techAuth: AuthContextValue = {
+      token: "tok-tech",
+      user: {
+        id: 3,
+        name: "Teknisi SM Raja",
+        email: "tech.smraja@orion.local",
+        role: "SERVICE_TECH",
+        branch_id: 1,
+        is_active: true,
+      },
+      permissions: {
+        "fleet.view": true,
+        "diagnostics.view": true,
+        "ops.ticket.manage": true,
+        "node.config.manage": false,
+      },
+      branches: [],
+      activeBranchId: 1,
+      apiBase: "http://127.0.0.1:8000/api/v1",
+      authRequired: true,
+      isAuthenticated: true,
+      isLoading: false,
+      branchVersion: 0,
+      login: async () => ({ ok: true }),
+      logout: async () => {},
+      refreshSession: async () => {},
+      setActiveBranchId: () => {},
+      setApiBaseOverride: () => {},
+      hasPermission: (key) => key !== "node.config.manage" && key !== "ui.global.manage",
+      getAuthHeaders: (extra) => ({ Accept: "application/json", ...(extra ?? {}) }),
+      clearSessionOnUnauthorized: () => {},
+    };
+
+    render(
+      <AuthContext.Provider value={techAuth}>
+        <MotionConfig reducedMotion="always">
+          <LazyMotion features={domAnimation}>
+            <TelemetryProvider>
+              <ConfigTestHarness />
+            </TelemetryProvider>
+          </LazyMotion>
+        </MotionConfig>
+      </AuthContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /02\. Pengaturan & Kalibrasi Tegangan/i }));
+    const deepSleepSwitch = screen.getByRole("switch", { name: /Mode Deep Sleep \(ON \/ OFF\)/i });
+    expect(deepSleepSwitch).toBeDisabled();
+  });
 });

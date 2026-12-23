@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { OrionAuthGuard } from "@/components/auth/OrionAuthGuard";
 import { ClassicDashboardShell } from "@/components/hmi/ClassicDashboardShell";
 
 export const Route = createFileRoute("/classic")({
@@ -26,5 +27,9 @@ export const Route = createFileRoute("/classic")({
 });
 
 function ClassicRoute() {
-  return <ClassicDashboardShell />;
+  return (
+    <OrionAuthGuard>
+      <ClassicDashboardShell />
+    </OrionAuthGuard>
+  );
 }

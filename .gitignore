@@ -104,3 +104,15 @@ docs/node_modules/
 docs/.docusaurus/
 docs/build/
 docs/static/raw-md/
+
+# Laravel API backend (local env, vendor, caches, SQLite dev DB)
+backend/orion_api/.env
+backend/orion_api/vendor/
+backend/orion_api/storage/framework/cache/**
+backend/orion_api/storage/framework/sessions/**
+backend/orion_api/storage/framework/testing/**
+backend/orion_api/storage/framework/views/**
+backend/orion_api/bootstrap/cache/*.php
+backend/orion_api/database/*.sqlite
+backend/orion_api/database/*.sqlite-journal
+backend/orion_api/.phpunit.result.cache

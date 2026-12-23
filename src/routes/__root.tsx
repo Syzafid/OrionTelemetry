@@ -11,6 +11,7 @@ import {
 import { type ReactNode } from "react";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { ThemeProvider } from "@/context/ThemeContext";
+import { AuthProvider } from "@/context/AuthContext";
 import { DashboardUiProvider } from "@/context/DashboardUiContext";
 
 import "@fontsource-variable/inter";
@@ -157,10 +158,12 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <DashboardUiProvider>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
-        </DashboardUiProvider>
+        <AuthProvider>
+          <DashboardUiProvider>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+          </DashboardUiProvider>
+        </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

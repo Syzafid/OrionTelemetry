@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useAuth } from "@/context/auth-store";
+import { readStoredAuthToken } from "@/lib/orion-auth";
 import {
   DEFAULT_PRIMARY_DASHBOARD_UI,
   PRIMARY_UI_STORAGE_KEY,
@@ -18,6 +20,7 @@ import {
 } from "./dashboard-ui-store";
 
 export function DashboardUiProvider({ children }: { children: ReactNode }) {
+  const { token, apiBase } = useAuth();
   const [primaryUi, setPrimaryUiState] = useState<DashboardUiId>(DEFAULT_PRIMARY_DASHBOARD_UI);
   const [source, setSource] = useState<DashboardUiSource>("default");
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
@@ -25,26 +28,34 @@ export function DashboardUiProvider({ children }: { children: ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
   const localMutationTickRef = useRef(0);
 
-  const refreshPrimaryUi = useCallback(async (apiUrl?: string) => {
-    const startTick = localMutationTickRef.current;
-    const remote = await fetchGlobalPrimaryUi(resolveUiSettingsEndpointUrl(apiUrl));
-    if (!remote || startTick !== localMutationTickRef.current) return;
+  const refreshPrimaryUi = useCallback(
+    async (apiUrl?: string) => {
+      const effectiveToken = token ?? readStoredAuthToken();
+      if (!effectiveToken) {
+        return;
+      }
+      const startTick = localMutationTickRef.current;
+      const targetEndpoint = resolveUiSettingsEndpointUrl(apiUrl ?? apiBase ?? undefined);
+      const remote = await fetchGlobalPrimaryUi(targetEndpoint);
+      if (!remote || startTick !== localMutationTickRef.current) return;
 
-    const cached = readCachedPrimaryUi();
-    if (remote.source === "server") {
-      setPrimaryUiState(remote.ui);
-      setSource("server");
-      setUpdatedAt(remote.updatedAt);
-      writeCachedPrimaryUi(remote.ui, "server", remote.updatedAt);
-    } else if (cached.source === "local") {
-      // Preserve explicit local preference when server still holds unconfigured default
-      setPrimaryUiState(cached.ui);
-      setSource("local");
-    } else {
-      setPrimaryUiState(remote.ui);
-      setSource("default");
-    }
-  }, []);
+      const cached = readCachedPrimaryUi();
+      if (remote.source === "server") {
+        setPrimaryUiState(remote.ui);
+        setSource("server");
+        setUpdatedAt(remote.updatedAt);
+        writeCachedPrimaryUi(remote.ui, "server", remote.updatedAt);
+      } else if (cached.source === "local") {
+        // Preserve explicit local preference when server still holds unconfigured default
+        setPrimaryUiState(cached.ui);
+        setSource("local");
+      } else {
+        setPrimaryUiState(remote.ui);
+        setSource("default");
+      }
+    },
+    [apiBase, token],
+  );
 
   useEffect(() => {
     const cached = readCachedPrimaryUi();
@@ -52,8 +63,6 @@ export function DashboardUiProvider({ children }: { children: ReactNode }) {
     setSource(cached.source);
     setUpdatedAt(cached.updatedAt);
     setIsHydrated(true);
-
-    void refreshPrimaryUi();
 
     const onStorage = (e: StorageEvent) => {
       if (e.key !== PRIMARY_UI_STORAGE_KEY) return;
@@ -64,7 +73,13 @@ export function DashboardUiProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [refreshPrimaryUi]);
+  }, []);
+
+  useEffect(() => {
+    const effectiveToken = token ?? readStoredAuthToken();
+    if (!effectiveToken) return;
+    void refreshPrimaryUi(apiBase ?? undefined);
+  }, [apiBase, refreshPrimaryUi, token]);
 
   const setPrimaryUi = useCallback(
     async (nextUi: DashboardUiId, options?: SetPrimaryUiOptions): Promise<SetPrimaryUiResult> => {
@@ -75,7 +90,7 @@ export function DashboardUiProvider({ children }: { children: ReactNode }) {
       setIsSaving(true);
 
       try {
-        const endpoint = resolveUiSettingsEndpointUrl(options?.apiUrl);
+        const endpoint = resolveUiSettingsEndpointUrl(options?.apiUrl ?? apiBase ?? undefined);
         const saved = await postGlobalPrimaryUi(
           endpoint,
           nextUi,
@@ -100,7 +115,7 @@ export function DashboardUiProvider({ children }: { children: ReactNode }) {
         setIsSaving(false);
       }
     },
-    [updatedAt],
+    [apiBase, updatedAt],
   );
 
   const value = useMemo<DashboardUiContextValue>(

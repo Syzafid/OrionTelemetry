@@ -71,7 +71,8 @@ describe("ORION Google Cloud Console UI (/gcui/dashboard)", () => {
     expect(
       await screen.findByRole("heading", { name: "Ringkasan Armada" }, { timeout: 8000 }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("Cloud Console").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Menu utama ORION Cloud Console")).toBeInTheDocument();
+    expect(screen.getByTitle("Ringkasan")).toBeInTheDocument();
 
     const rootEl = container.querySelector(".gcui-root");
     expect(rootEl).toHaveAttribute("data-gcui-theme", "light");

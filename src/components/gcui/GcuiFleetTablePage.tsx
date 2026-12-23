@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/context/auth-store";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { getUnitConnectionState, voltageHistory, type VehicleUnit } from "@/data/mockTelemetry";
 import {
@@ -97,6 +98,8 @@ export function GcuiFleetTablePage({
   onOpenPdiCertificate,
 }: GcuiFleetTablePageProps) {
   const { units, configs, history, auditLogs, tickets, dataSource, pollNow } = useTelemetry();
+  const { hasPermission } = useAuth();
+  const canManageNodeConfig = hasPermission("node.config.manage");
   const isCompact = useGcuiIsCompact();
 
   const [savedPreset, setSavedPreset] = useState<SavedPresetView>("all");
@@ -647,14 +650,16 @@ export function GcuiFleetTablePage({
               <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ekspor Excel</span>
             </button>
-            <button
-              type="button"
-              onClick={onOpenRegister}
-              className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3.5 text-xs font-medium lg:min-h-[36px]"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Daftarkan Unit</span>
-            </button>
+            {canManageNodeConfig && (
+              <button
+                type="button"
+                onClick={onOpenRegister}
+                className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3.5 text-xs font-medium lg:min-h-[36px]"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Daftarkan Unit</span>
+              </button>
+            )}
           </>
         }
       />

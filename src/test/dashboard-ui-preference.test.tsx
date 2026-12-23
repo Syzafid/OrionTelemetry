@@ -2,8 +2,10 @@ import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
+import { AuthContext, type AuthContextValue } from "@/context/auth-store";
 import { DashboardUiProvider } from "@/context/DashboardUiContext";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
+import { AUTH_TOKEN_STORAGE_KEY } from "@/lib/orion-auth";
 import { TelemetryProvider, parseDeepLinkParams, useTelemetry } from "@/context/TelemetryContext";
 import { ConfigModule } from "@/components/hmi/ConfigModule";
 import { TopNav } from "@/components/hmi/TopNav";
@@ -133,6 +135,9 @@ describe("Primary Dashboard UI Selector & Hybrid Sync", () => {
     expect(resolveUiSettingsEndpointUrl("http://localhost/dipo_api/get_live_status.php")).toBe(
       "http://localhost/dipo_api/ui_settings.php",
     );
+    expect(resolveUiSettingsEndpointUrl("http://127.0.0.1:8000/api/v1/fleet/live")).toBe(
+      "http://127.0.0.1:8000/api/v1/ui-settings",
+    );
 
     expect(parseGcuiSearchParams("?unit=MITSUBISHI-STOCK-04&module=fleet")).toEqual({
       view: "fleet",
@@ -176,8 +181,29 @@ describe("Primary Dashboard UI Selector & Hybrid Sync", () => {
     expect(simScaleLink.fleetScale).toBe(3);
   });
 
-  it("syncs primary UI preference globally via ui_settings.php and falls back to localStorage cleanly", async () => {
-    globalThis.fetch = vi
+  it("skips ui-settings GET when unauthenticated so /login never requests dipo_api/ui_settings.php", async () => {
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+    render(
+      <DashboardUiProvider>
+        <UiPreferenceProbe />
+      </DashboardUiProvider>,
+    );
+
+    const probe = screen.getByTestId("ui-probe");
+    await waitFor(() => {
+      expect(probe).toHaveAttribute("data-hydrated", "1");
+    });
+    expect(probe).toHaveAttribute("data-source", "default");
+    expect(probe).toHaveAttribute("data-ui", "gcui");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("syncs primary UI preference via Laravel /api/v1/ui-settings with Bearer token when authenticated and falls back to localStorage cleanly", async () => {
+    window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "tok-ui-test");
+
+    const fetchSpy = vi
       .fn()
       .mockResolvedValueOnce({
         ok: true,
@@ -199,12 +225,47 @@ describe("Primary Dashboard UI Selector & Hybrid Sync", () => {
           updated_at: "2026-12-14 16:50:00",
         }),
       })
-      .mockRejectedValueOnce(new Error("Offline")) as unknown as typeof fetch;
+      .mockRejectedValueOnce(new Error("Offline"));
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+    const authValue: AuthContextValue = {
+      token: "tok-ui-test",
+      user: {
+        id: 1,
+        name: "Admin",
+        email: "admin@orion.local",
+        role: "SUPER_ADMIN",
+        branch_id: null,
+        is_active: true,
+      },
+      permissions: { "ui.global.manage": true },
+      branches: [],
+      activeBranchId: null,
+      apiBase: "http://127.0.0.1:8000/api/v1",
+      authRequired: true,
+      isAuthenticated: true,
+      isLoading: false,
+      branchVersion: 0,
+      login: async () => ({ ok: true }),
+      logout: async () => {},
+      refreshSession: async () => {},
+      setActiveBranchId: () => {},
+      setApiBaseOverride: () => {},
+      hasPermission: () => true,
+      getAuthHeaders: (extra) => ({
+        Accept: "application/json",
+        Authorization: "Bearer tok-ui-test",
+        ...(extra ?? {}),
+      }),
+      clearSessionOnUnauthorized: () => {},
+    };
 
     render(
-      <DashboardUiProvider>
-        <UiPreferenceProbe />
-      </DashboardUiProvider>,
+      <AuthContext.Provider value={authValue}>
+        <DashboardUiProvider>
+          <UiPreferenceProbe />
+        </DashboardUiProvider>
+      </AuthContext.Provider>,
     );
 
     const probe = screen.getByTestId("ui-probe");
@@ -213,11 +274,32 @@ describe("Primary Dashboard UI Selector & Hybrid Sync", () => {
       expect(probe).toHaveAttribute("data-ui", "gcui");
     });
 
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      1,
+      "http://127.0.0.1:8000/api/v1/ui-settings",
+      expect.objectContaining({
+        method: "GET",
+        headers: expect.objectContaining({
+          Authorization: "Bearer tok-ui-test",
+        }),
+      }),
+    );
+
     fireEvent.click(screen.getByRole("button", { name: "Toggle Primary UI" }));
     await waitFor(() => {
       expect(probe).toHaveAttribute("data-ui", "classic");
       expect(probe).toHaveAttribute("data-source", "server");
     });
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      2,
+      "http://127.0.0.1:8000/api/v1/ui-settings",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({
+          Authorization: "Bearer tok-ui-test",
+        }),
+      }),
+    );
     expect(window.localStorage.getItem(PRIMARY_UI_STORAGE_KEY)).toBe("classic");
 
     // Offline fallback still saves locally

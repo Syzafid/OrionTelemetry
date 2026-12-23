@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/context/auth-store";
 import { useTelemetry } from "@/context/TelemetryContext";
+import { downloadAuthenticatedExport, isLaravelApiUrl } from "@/lib/orion-auth";
 import {
   buildExportFilename,
   buildTelemetryCsv,
@@ -60,6 +62,7 @@ export function GcuiExportDialog({
 }: GcuiExportDialogProps) {
   const { units, configs, history, tickets, auditLogs, dataSource, apiStatus, apiUrl } =
     useTelemetry();
+  const { token, getAuthHeaders } = useAuth();
 
   const initialWibDate = useMemo(() => formatWibTimestamp(Math.floor(Date.now() / 1000)), []);
 
@@ -134,6 +137,24 @@ export function GcuiExportDialog({
     if (dataSource === "LIVE_API" && apiStatus === "CONNECTED") {
       const endpoint = format === "EXCEL" ? "export_excel.php" : "export_csv.php";
       const url = resolveExportEndpointUrl(apiUrl, endpoint, targetUnitParam, filterConfig);
+      if (isLaravelApiUrl(apiUrl) || token) {
+        const ext = format === "EXCEL" ? "xls" : "csv";
+        const fallbackName = buildExportFilename(
+          format === "EXCEL" ? "ORION_TELEMETRY_REPORT" : "ORION_TELEMETRY",
+          targetUnitParam,
+          resolveExportTimeWindow(filterConfig),
+          ext,
+        );
+        void downloadAuthenticatedExport(url, getAuthHeaders(), fallbackName).then((res) => {
+          if (res.ok) {
+            toast.success(`Mengunduh laporan ${format} dari Live Server`);
+          } else {
+            toast.error(res.message ?? `Gagal mengunduh laporan ${format}`);
+          }
+        });
+        onOpenChange(false);
+        return;
+      }
       const a = document.createElement("a");
       a.href = url;
       a.target = "_blank";

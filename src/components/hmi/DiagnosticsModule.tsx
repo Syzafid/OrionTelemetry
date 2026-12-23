@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Fuel,
+  History,
   Lock,
   RefreshCw,
   Search,
@@ -59,6 +60,8 @@ import { describeDtcCode, formatRssiSafe } from "@/lib/telemetry-formatters";
 import { formatCompactCategoryTick } from "@/lib/chart-time-series";
 import { resolveUnitVinMetadata } from "@/lib/vin-decoder";
 import { useChartIntroOnly } from "./motion-bits";
+import { ObdDiagnosticsDrilldownPanel } from "@/components/shared/ObdDiagnosticsDrilldownPanel";
+import { findMetricRegistryItem } from "@/lib/obd-metrics";
 import { TelemetryChartTooltip } from "@/components/shared/TelemetryChartTooltip";
 import { Led, Panel } from "./primitives";
 import { UnitQuickSelector } from "./UnitQuickSelector";
@@ -193,12 +196,13 @@ function Gauge({
   );
 }
 
-type DiagSubTab = "POWERTRAIN" | "EMISSIONS" | "ELECTRICAL";
+type DiagSubTab = "POWERTRAIN" | "EMISSIONS" | "ELECTRICAL" | "TIMELAPSE";
 
 const SUB_TABS: Array<{ id: DiagSubTab; shortTitle: string }> = [
   { id: "POWERTRAIN", shortTitle: "01. Instrumen & Powertrain" },
   { id: "EMISSIONS", shortTitle: "02. Emisi, BBM & DTC" },
   { id: "ELECTRICAL", shortTitle: "03. Kelistrikan & Pinout CAN" },
+  { id: "TIMELAPSE", shortTitle: "04. Detail & Log Parameter OBD-II" },
 ];
 
 export function DiagnosticsModule() {
@@ -218,9 +222,13 @@ export function DiagnosticsModule() {
     setActiveModule,
   } = useTelemetry();
 
-  const [activeSubTab, setActiveSubTab] = useState<DiagSubTab>("POWERTRAIN");
+  const [activeSubTab, setActiveSubTab] = useState<DiagSubTab>(() => {
+    if (typeof window === "undefined") return "POWERTRAIN";
+    const rawMetric = new URLSearchParams(window.location.search).get("metric")?.trim() ?? "";
+    return rawMetric && findMetricRegistryItem(rawMetric) ? "TIMELAPSE" : "POWERTRAIN";
+  });
   const [tabDir, setTabDir] = useState<1 | -1>(1);
-  const prevTabRef = useRef<DiagSubTab>("POWERTRAIN");
+  const prevTabRef = useRef<DiagSubTab>(activeSubTab);
   const selectSubTab = (nextTab: DiagSubTab) => {
     const prev = prevTabRef.current;
     if (prev !== nextTab) {
@@ -243,7 +251,8 @@ export function DiagnosticsModule() {
         detail?.moduleId === "04" &&
         (detail.subTab === "POWERTRAIN" ||
           detail.subTab === "EMISSIONS" ||
-          detail.subTab === "ELECTRICAL")
+          detail.subTab === "ELECTRICAL" ||
+          detail.subTab === "TIMELAPSE")
       ) {
         selectSubTab(detail.subTab);
       }
@@ -831,6 +840,13 @@ export function DiagnosticsModule() {
                     size={14}
                     aria-hidden="true"
                     className={isActive && isBatLow ? "text-amber" : "text-muted-foreground"}
+                  />
+                )}
+                {tab.id === "TIMELAPSE" && (
+                  <History
+                    size={14}
+                    aria-hidden="true"
+                    className={isActive ? "text-foreground" : "text-muted-foreground"}
                   />
                 )}
                 <span>{label}</span>
@@ -1849,6 +1865,12 @@ export function DiagnosticsModule() {
                   </table>
                 </div>
               </Panel>
+            </div>
+          )}
+
+          {activeSubTab === "TIMELAPSE" && (
+            <div className="p-1">
+              <ObdDiagnosticsDrilldownPanel variant="classic" />
             </div>
           )}
         </m.div>

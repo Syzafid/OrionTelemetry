@@ -228,22 +228,22 @@ const SOP_TONE_STYLES: Record<"emerald" | "amber" | "crimson", { text: string; b
 };
 
 const FEATURES = [
-  "Peta kelistrikan dan sensor tiap kendaraan dengan status voltase per bay",
-  "Daftar prioritas pemanasan mesin agar penurunan aki terdeteksi lebih awal",
-  "Catatan riwayat keluar-masuk area parkir dan grafik tegangan 24 jam",
-  "Bisa dijalankan dengan data simulasi lokal maupun terhubung langsung ke MySQL API",
+  "22 Parameter OBD-II: detail grafik fokus, pembanding sumbu Y ganda, dan log paginasi penuh",
+  "Isolasi Multi-Cabang (DIPO SM Raja & DIPO Medan) dengan RBAC 4 Peran dan autentikasi Sanctum",
+  "Asisten AI operasional terhubung ke basis pengetahuan teknis dan data live per cabang",
+  "Node ESP32 v1.6.4 dengan CAN ISO 11898-2 read-only dan kontrol Mode Deep Sleep ON/OFF jarak jauh",
 ];
 
 const UI_HIGHLIGHTS: Record<DashboardUiId, ReadonlyArray<string>> = {
   gcui: [
-    "Sidebar 3 kelompok terstruktur dengan pencarian cepat / & Ctrl+K",
-    "Tabel inventaris armada cepat dengan sortir kolom & laci detail unit",
-    "Tema terang default Google Cloud + grafik Cloud Monitoring SVG",
+    "Sidebar ringkas dengan pencarian cepat / & Ctrl+K serta konteks multi-cabang",
+    "Tabel inventaris armada cepat, 22 parameter OBD-II, dan laci detail unit",
+    "Tema terang default Cloud Console, Asisten AI, dan kontrol Mode Deep Sleep ON/OFF",
   ],
   classic: [
-    "Bilah atas instrumen bengkel dengan akses modul 01-06 langsung",
+    "Bilah atas instrumen bengkel dengan akses modul 01-06 dan konteks cabang langsung",
     "Peta topologi kelistrikan CAD 2D interaktif dengan mode cetak",
-    "Kartu armada 3-kolom, pengukur OBD-II, & panduan interaktif 40 langkah",
+    "Kartu armada 3-kolom, detail 22 parameter OBD-II, dan panduan interaktif 40 langkah",
   ],
 };
 
@@ -318,10 +318,10 @@ function Landing() {
             : "border-hairline bg-background",
         )}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link
             to="/"
-            className="flex min-h-[44px] items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-[36px] shrink-0 items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Beranda ORION Telemetry"
           >
             <OrionLogo
@@ -374,9 +374,9 @@ function Landing() {
             </a>
             <a
               href="/docs/"
-              className="inline-flex min-h-[44px] items-center px-1 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[36px] items-center px-1 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Dokumentasi
+              Dokumen Teknis
             </a>
           </nav>
 
@@ -458,7 +458,7 @@ function Landing() {
       </header>
 
       <main>
-        <section className="relative isolate flex py-12 sm:py-16 md:min-h-[76dvh] items-center overflow-hidden md:py-20">
+        <section className="relative isolate flex items-center overflow-hidden py-8 sm:py-10 md:min-h-[500px] md:py-12 xl:min-h-[600px] xl:py-16">
           <img
             src={isLightHero ? yardDay : yardNight}
             alt={
@@ -496,22 +496,23 @@ function Landing() {
             </>
           )}
 
-          <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 items-end gap-8">
+          <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-8">
             <div className="lg:col-span-7">
-              <h1 className="max-w-3xl font-display text-3xl font-medium leading-[1.08] tracking-[-0.025em] sm:text-5xl lg:text-[52px] text-foreground">
+              <h1 className="max-w-3xl font-display text-3xl font-medium leading-[1.08] tracking-[-0.025em] sm:text-4xl lg:text-[44px] xl:text-[50px] text-foreground">
                 Sistem Telemetri &amp; Pemantauan Stok Kendaraan
               </h1>
 
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-foreground/85 sm:text-base">
-                Memantau tegangan aki 12V, membaca data diagnostik OBD-II CAN bus, menyusun antrean
-                pemanasan mesin, dan melacak posisi unit di area gudang secara langsung.
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-foreground/85 sm:text-base">
+                Memantau tegangan aki 12V, 22 parameter diagnostik OBD-II CAN bus, multi-cabang
+                terisolasi (DIPO SM Raja &amp; DIPO Medan), serta kontrol Mode Deep Sleep ESP32
+                v1.6.4 secara langsung.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
                 <Button
                   asChild
                   className={cn(
-                    "hmi-press min-h-[48px] px-6 text-sm font-medium rounded-[6px] transition-colors",
+                    "hmi-press min-h-[42px] px-5 text-sm font-medium rounded-[2px] transition-colors",
                     isGcuiPrimary
                       ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
                       : "bg-foreground hover:bg-foreground/90 text-background",
@@ -525,10 +526,22 @@ function Landing() {
                   asChild
                   variant="outline"
                   className={cn(
-                    "hmi-press min-h-[48px] px-5 text-sm font-medium rounded-[6px] transition-colors",
+                    "hmi-press min-h-[42px] px-4 text-sm font-medium rounded-[2px] transition-colors",
                     isGcuiPrimary
                       ? "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)] hover:bg-[var(--gc-hover)]"
                       : "border-input bg-card/90 text-foreground hover:bg-secondary",
+                  )}
+                >
+                  <Link to="/login">Masuk Konsol</Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className={cn(
+                    "hmi-press min-h-[42px] px-4 text-sm font-medium rounded-[2px] transition-colors",
+                    isGcuiPrimary
+                      ? "border-[var(--gc-border-strong)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]"
+                      : "border-hairline bg-card/80 text-muted-foreground hover:bg-secondary hover:text-foreground",
                   )}
                 >
                   <a href="#antarmuka">Pilih Antarmuka</a>
@@ -772,8 +785,8 @@ function Landing() {
                   <span className="text-muted-foreground font-mono">--[REST API]--&gt;</span>
                   <span className="text-foreground font-medium">MySQL &amp; Dashboard</span>
                 </div>
-                <div className="text-muted-foreground text-xs shrink-0">
-                  SOP Blueprint v3.3, Firmware v1.6.2
+                <div className="text-muted-foreground text-xs shrink-0 tabular-nums">
+                  SOP Blueprint v3.3, Firmware v1.6.4
                 </div>
               </div>
             </div>

@@ -1,3 +1,5 @@
+import { isLaravelApiUrl, resolveLaravelApiBase } from "@/lib/orion-auth";
+
 export type DashboardUiId = "gcui" | "classic";
 export type DashboardUiSource = "server" | "local" | "default";
 
@@ -69,6 +71,12 @@ export function parseDashboardUiQueryOverride(search: string): DashboardUiId | n
 export function resolveUiSettingsEndpointUrl(apiUrl?: string): string {
   const trimmed = (apiUrl ?? "").trim();
   if (trimmed) {
+    if (isLaravelApiUrl(trimmed)) {
+      const explicitLaravelBase = resolveLaravelApiBase(trimmed);
+      if (explicitLaravelBase) {
+        return `${explicitLaravelBase}/ui-settings`;
+      }
+    }
     if (/get_(?:data|live_status)\.php(?:\?.*)?$/i.test(trimmed)) {
       return trimmed.replace(/get_(?:data|live_status)\.php(?:\?.*)?$/i, "ui_settings.php");
     }
@@ -81,6 +89,11 @@ export function resolveUiSettingsEndpointUrl(apiUrl?: string): string {
     } catch {
       return trimmed.replace(/\/[^/]*$/, "/ui_settings.php");
     }
+  }
+
+  const laravelBase = resolveLaravelApiBase();
+  if (laravelBase) {
+    return `${laravelBase}/ui-settings`;
   }
 
   if (typeof window !== "undefined" && /^https?:$/i.test(window.location.protocol)) {

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { AnimatePresence, LazyMotion, MotionConfig } from "motion/react";
 import * as m from "motion/react-m";
 import { motionFeatures } from "@/lib/motion-features";
@@ -66,7 +66,22 @@ const MODULE_PANEL_VARIANTS = {
 };
 
 function Workspace() {
-  const { activeModule, moduleTransitionDir, dataSource, apiStatus } = useTelemetry();
+  const { activeModule, moduleTransitionDir, dataSource, apiStatus, selectUnit, setActiveModule } =
+    useTelemetry();
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const unitParam = params.get("unit")?.trim();
+    if (unitParam) {
+      selectUnit(unitParam);
+    }
+    const modParam = params.get("module")?.trim().toLowerCase();
+    const metricParam = params.get("metric")?.trim();
+    if (modParam === "diagnostics" || modParam === "obd" || modParam === "04" || metricParam) {
+      setActiveModule("04");
+    }
+  }, [selectUnit, setActiveModule]);
   return (
     <main className="workspace flex flex-1 min-h-0 flex-col overflow-x-clip lg:overflow-hidden p-3 sm:p-4 md:p-5">
       {dataSource === "LIVE_API" && apiStatus === "CONNECTING" && (

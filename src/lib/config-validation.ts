@@ -99,6 +99,7 @@ export function buildWirePiggybackAck(
     slope_m: Number(cfg.cal_slope.toFixed(7)),
     offset_c: Number(cfg.cal_offset.toFixed(4)),
     sleep_cfg: formatSleepCfgLabel(cfg.sleep_cfg),
+    deep_sleep: Boolean(cfg.deep_sleep_enabled),
   };
 }
 

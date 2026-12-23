@@ -118,6 +118,47 @@
   --topo-label-muted: oklch(0.5 0.01 260);
 }
 
+/* Scoped login surface tokens matching Landing Page primary UI default (GCUI light by default) */
+[data-login-ui="gcui"][data-gcui-theme="light"] {
+  color-scheme: light;
+  --background: #f8f9fa;
+  --card: #ffffff;
+  --card-foreground: #202124;
+  --foreground: #202124;
+  --muted: #f1f3f4;
+  --muted-foreground: #5f6368;
+  --hairline: #dadce0;
+  --border: #dadce0;
+  --input: #747775;
+  --secondary: #f1f3f4;
+  --secondary-foreground: #202124;
+  --primary: #1967d2;
+  --primary-foreground: #ffffff;
+  --emerald: #137333;
+  --crimson: #c5221f;
+  --ring: #1967d2;
+}
+
+[data-login-ui="gcui"][data-gcui-theme="dark"] {
+  color-scheme: dark;
+  --background: #0e1116;
+  --card: #161b22;
+  --card-foreground: #e8eaed;
+  --foreground: #e8eaed;
+  --muted: #1f2630;
+  --muted-foreground: #9aa0a6;
+  --hairline: #30363d;
+  --border: #30363d;
+  --input: #5f6368;
+  --secondary: #1f2630;
+  --secondary-foreground: #e8eaed;
+  --primary: #8ab4f8;
+  --primary-foreground: #0e1116;
+  --emerald: #81c995;
+  --crimson: #f28b82;
+  --ring: #8ab4f8;
+}
+
 :root[data-theme="light"] {
   color-scheme: light;
   --orion-text-dark: #11161f;

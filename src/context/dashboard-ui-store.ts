@@ -7,6 +7,7 @@ import {
   type DashboardUiId,
   type DashboardUiSource,
 } from "@/lib/dashboard-ui-preference";
+import { readStoredAuthToken } from "@/lib/orion-auth";
 
 export interface SetPrimaryUiOptions {
   apiUrl?: string | undefined;
@@ -41,9 +42,13 @@ export async function fetchGlobalPrimaryUi(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
   try {
+    const token = readStoredAuthToken();
     const res = await fetch(endpointUrl, {
       method: "GET",
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       cache: "no-store",
       signal: controller.signal,
     });
@@ -82,11 +87,13 @@ export async function postGlobalPrimaryUi(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3500);
   try {
+    const token = readStoredAuthToken();
     const res = await fetch(endpointUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({
         primary_dashboard_ui: nextUi,

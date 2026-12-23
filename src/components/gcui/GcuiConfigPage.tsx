@@ -15,6 +15,7 @@ import {
   Search,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/context/auth-store";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { getUnitConnectionState } from "@/data/mockTelemetry";
@@ -27,6 +28,8 @@ import { computeDirection, EASE_SMOOTH, SPRING_TAB } from "@/lib/motion-tokens";
 import { MITSUBISHI_MODEL_CATALOG } from "@/lib/vehicle-topology";
 import { decodeVinClient } from "@/lib/vin-decoder";
 import { ResolveCheck } from "@/components/hmi/motion-bits";
+import { NotificationSettingsPanel } from "@/components/shared/NotificationSettingsPanel";
+import { DeviceCredentialsPanel } from "@/components/shared/DeviceCredentialsPanel";
 import {
   buildWirePiggybackAck,
   PCB_ADC_PRESETS,
@@ -39,7 +42,7 @@ import {
 import { GcuiCard, GcuiNoticeBanner, GcuiPageHeader, GcuiStatusPill } from "./GcuiPrimitives";
 import { cn } from "@/lib/utils";
 
-type ConfigTab = "params" | "calibration" | "lifecycle" | "datasource";
+type ConfigTab = "params" | "calibration" | "lifecycle" | "datasource" | "notifications";
 
 const BAY_COLORS = [
   "Quartz White",
@@ -81,6 +84,9 @@ export function GcuiConfigPage() {
     isSaving: isSavingUi,
     setPrimaryUi,
   } = useDashboardUi();
+  const { hasPermission } = useAuth();
+  const canManageNodeConfig = hasPermission("node.config.manage");
+  const canManageGlobalUi = hasPermission("ui.global.manage");
 
   const [activeTab, setActiveTab] = useState<ConfigTab>("params");
   const [tabDir, setTabDir] = useState<1 | -1>(1);
@@ -89,6 +95,7 @@ export function GcuiConfigPage() {
     "calibration",
     "lifecycle",
     "datasource",
+    "notifications",
   ];
   const handleSelectTab = (nextTab: ConfigTab) => {
     if (nextTab !== activeTab) {
@@ -104,6 +111,7 @@ export function GcuiConfigPage() {
       configs[selected.unit_id] ?? {
         unit_id: selected.unit_id,
         sleep_cfg: 300,
+        deep_sleep_enabled: false,
         fast_poll_s: 10,
         crit_v: 11.8,
         debounce_cnt: 3,
@@ -116,6 +124,9 @@ export function GcuiConfigPage() {
 
   const [critVInput, setCritVInput] = useState(String(currentCfg.crit_v));
   const [sleepCfgInput, setSleepCfgInput] = useState(String(currentCfg.sleep_cfg));
+  const [deepSleepInput, setDeepSleepInput] = useState(
+    Boolean(currentCfg.deep_sleep_enabled ?? false),
+  );
   const [fastPollInput, setFastPollInput] = useState(String(currentCfg.fast_poll_s));
   const [debounceInput, setDebounceInput] = useState(String(currentCfg.debounce_cnt));
   const [savingParams, setSavingParams] = useState(false);
@@ -152,12 +163,14 @@ export function GcuiConfigPage() {
   useEffect(() => {
     setCritVInput(String(currentCfg.crit_v));
     setSleepCfgInput(String(currentCfg.sleep_cfg));
+    setDeepSleepInput(Boolean(currentCfg.deep_sleep_enabled ?? false));
     setFastPollInput(String(currentCfg.fast_poll_s));
     setDebounceInput(String(currentCfg.debounce_cnt));
   }, [
     selected.unit_id,
     currentCfg.crit_v,
     currentCfg.sleep_cfg,
+    currentCfg.deep_sleep_enabled,
     currentCfg.fast_poll_s,
     currentCfg.debounce_cnt,
   ]);
@@ -221,6 +234,7 @@ export function GcuiConfigPage() {
       const res = await updateConfig(selected.unit_id, {
         crit_v: Number(critVInput),
         sleep_cfg: Number(sleepCfgInput),
+        deep_sleep_enabled: deepSleepInput,
         fast_poll_s: Number(fastPollInput),
         debounce_cnt: Number(debounceInput),
       });
@@ -326,6 +340,7 @@ export function GcuiConfigPage() {
             { id: "calibration", label: "Kalibrasi ADC (SOP C.1)" },
             { id: "lifecycle", label: "Siklus Unit & Pairing" },
             { id: "datasource", label: "Sumber Data & API" },
+            { id: "notifications", label: "04. Notifikasi & Penerima" },
           ] as const
         ).map((tab) => {
           const isActive = activeTab === tab.id;
@@ -425,6 +440,41 @@ export function GcuiConfigPage() {
                         </span>
                       </label>
 
+                      <div className="sm:col-span-2 rounded-[6px] border border-[var(--gc-border)] bg-[var(--gc-surface-alt)] p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <span className="block text-xs font-semibold text-[var(--gc-ink)]">
+                              Mode Deep Sleep (ON / OFF)
+                            </span>
+                            <span className="block text-xs leading-relaxed text-[var(--gc-ink-secondary)]">
+                              {deepSleepInput
+                                ? "ON: perangkat mengaktifkan tidur hemat daya mengikuti jadwal sleep_cfg (5 Menit sampai 6 Jam)."
+                                : "OFF: perangkat bangun kontinu (polling cepat sesuai fast_poll_s), cocok untuk pemantauan langsung di bengkel atau uji meja tanpa memutus koneksi Wi-Fi."}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={deepSleepInput}
+                            aria-label="Mode Deep Sleep (ON / OFF)"
+                            disabled={!canManageNodeConfig}
+                            title={
+                              !canManageNodeConfig
+                                ? "Memerlukan izin Admin Cabang atau Super Admin"
+                                : undefined
+                            }
+                            onClick={() => setDeepSleepInput((prev) => !prev)}
+                            className={`gcui-focus inline-flex min-h-[36px] shrink-0 items-center gap-2 rounded-[6px] border px-3 text-xs font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                              deepSleepInput
+                                ? "border-[var(--gc-primary)] bg-[var(--gc-primary)] text-white"
+                                : "border-[var(--gc-border-strong)] bg-[var(--gc-surface)] text-[var(--gc-ink)]"
+                            }`}
+                          >
+                            <span>{deepSleepInput ? "ON" : "OFF"}</span>
+                          </button>
+                        </div>
+                      </div>
+
                       <label className="block space-y-1">
                         <span className="font-medium text-[var(--gc-ink-secondary)]">
                           Interval Deep Sleep
@@ -440,6 +490,11 @@ export function GcuiConfigPage() {
                             </option>
                           ))}
                         </select>
+                        {!deepSleepInput && (
+                          <span className="block text-xs text-[var(--gc-ink-muted)]">
+                            Jadwal tidur dijeda sementara karena Mode Deep Sleep berstatus OFF.
+                          </span>
+                        )}
                       </label>
 
                       <label className="block space-y-1">
@@ -484,7 +539,12 @@ export function GcuiConfigPage() {
                       )}
                       <button
                         type="submit"
-                        disabled={savingParams || !paramValidation.valid}
+                        disabled={savingParams || !paramValidation.valid || !canManageNodeConfig}
+                        title={
+                          !canManageNodeConfig
+                            ? "Memerlukan izin Admin Cabang atau Super Admin"
+                            : undefined
+                        }
                         className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-4 text-xs font-medium disabled:opacity-60 lg:min-h-[36px]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
@@ -701,7 +761,12 @@ export function GcuiConfigPage() {
                     <button
                       type="button"
                       onClick={handleApplyCalibration}
-                      disabled={savingCal || !calValidation.valid}
+                      disabled={savingCal || !calValidation.valid || !canManageNodeConfig}
+                      title={
+                        !canManageNodeConfig
+                          ? "Memerlukan izin Admin Cabang atau Super Admin"
+                          : undefined
+                      }
                       className="gcui-focus gcui-btn-primary flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] px-4 text-xs font-medium disabled:opacity-60 lg:min-h-[40px]"
                     >
                       {justSavedCal ? (
@@ -844,6 +909,7 @@ export function GcuiConfigPage() {
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
+                                  disabled={!canManageNodeConfig}
                                   onClick={() => {
                                     unpairUnit(u.unit_id);
                                     setConfirmUnpairId(null);
@@ -991,7 +1057,12 @@ export function GcuiConfigPage() {
 
                   <button
                     type="submit"
-                    disabled={repairing}
+                    disabled={repairing || !canManageNodeConfig}
+                    title={
+                      !canManageNodeConfig
+                        ? "Memerlukan izin Admin Cabang atau Super Admin"
+                        : undefined
+                    }
                     className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] px-4 text-xs font-medium disabled:opacity-60 lg:min-h-[38px]"
                   >
                     <Link2 className="h-4 w-4" aria-hidden="true" />
@@ -999,6 +1070,10 @@ export function GcuiConfigPage() {
                   </button>
                 </form>
               </GcuiCard>
+
+              <div className="xl:col-span-12">
+                <DeviceCredentialsPanel variant="gcui" />
+              </div>
             </div>
           )}
 
@@ -1105,11 +1180,17 @@ export function GcuiConfigPage() {
                       </button>
                       <button
                         type="button"
+                        disabled={!canManageNodeConfig}
+                        title={
+                          !canManageNodeConfig
+                            ? "Memerlukan izin Admin Cabang atau Super Admin"
+                            : undefined
+                        }
                         onClick={() => {
                           flushBuffer(selected.unit_id);
                           toast.success(`Antrean buffer ${selected.unit_id} dikosongkan`);
                         }}
-                        className="gcui-focus gcui-btn-primary min-h-[44px] rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
+                        className="gcui-focus gcui-btn-primary min-h-[44px] rounded-[6px] px-3 text-xs font-medium disabled:opacity-60 lg:min-h-[36px]"
                       >
                         Flush Buffer Sekarang
                       </button>
@@ -1176,7 +1257,12 @@ export function GcuiConfigPage() {
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gc-border)] pt-3">
                             <button
                               type="button"
-                              disabled={isPrimary || isSavingUi}
+                              disabled={isPrimary || isSavingUi || !canManageGlobalUi}
+                              title={
+                                !canManageGlobalUi
+                                  ? "Hanya Super Admin yang dapat mengubah UI utama global"
+                                  : undefined
+                              }
                               onClick={async () => {
                                 const res = await setPrimaryUi(opt.id, {
                                   ...(dataSource === "LIVE_API" ? { apiUrl } : {}),
@@ -1253,6 +1339,8 @@ export function GcuiConfigPage() {
               </GcuiCard>
             </div>
           )}
+
+          {activeTab === "notifications" && <NotificationSettingsPanel variant="gcui" />}
         </m.div>
       </div>
     </div>

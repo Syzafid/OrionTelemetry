@@ -29,7 +29,9 @@ import {
 } from "@/data/mockTelemetry";
 import { resolveSafeSelectedUnitId } from "@/lib/fleet-filter";
 import { computeDirection } from "@/lib/motion-tokens";
+import { isLaravelApiUrl, resolveLaravelApiBase } from "@/lib/orion-auth";
 import { applyRemoteUpdate } from "@/lib/telemetry-sync";
+import { useAuth } from "@/context/auth-store";
 
 export type ModuleId = "01" | "02" | "03" | "04" | "05" | "06";
 const MODULE_ORDER: ReadonlyArray<ModuleId> = ["01", "02", "03", "04", "05", "06"];
@@ -112,8 +114,12 @@ export function parseDeepLinkParams(search: string): DeepLinkResolution {
   return { unitId, requires12Scale, moduleId, dataSource, fleetScale };
 }
 
-/** Resolves the write mutation endpoint (`update_config.php`) from a polling endpoint URL. */
+/** Resolves the write mutation endpoint (`update_config.php` or Laravel `/api/v1/mutations`) from a polling endpoint URL. */
 export function resolveUpdateEndpointUrl(url: string): string {
+  if (isLaravelApiUrl(url)) {
+    const base = resolveLaravelApiBase(url);
+    if (base) return `${base}/mutations`;
+  }
   if (/get_(?:data|live_status)\.php/i.test(url)) {
     return url.replace(/get_(?:data|live_status)\.php(\?.*)?$/i, "update_config.php");
   }
@@ -167,6 +173,7 @@ interface Ctx {
     bay: string;
     crit_v?: number;
     sleep_cfg?: number;
+    deep_sleep_enabled?: boolean;
     pcb_version?: "1" | "2";
     cal_slope?: number;
     cal_offset?: number;
@@ -187,6 +194,8 @@ interface Ctx {
 const TelemetryContext = createContext<Ctx | null>(null);
 
 export function TelemetryProvider({ children }: { children: ReactNode }) {
+  const { getAuthHeaders, clearSessionOnUnauthorized, branchVersion, isAuthenticated, apiBase } =
+    useAuth();
   const [activeModule, setActiveModuleState] = useState<ModuleId>("01");
   const [moduleTransitionDir, setModuleTransitionDir] = useState<1 | -1>(1);
   const prevModuleRef = useRef<ModuleId>("01");
@@ -251,6 +260,9 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       const resolved = parseDeepLinkParams(window.location.search);
       if (resolved.dataSource) {
         setDataSource(resolved.dataSource);
+      } else if (apiBase && isAuthenticated) {
+        setApiUrl((prev) => (prev === DEFAULT_API_URL ? `${apiBase}/fleet/live` : prev));
+        setDataSource("LIVE_API");
       }
       if (resolved.requires12Scale) {
         setFleetScaleState(12);
@@ -330,9 +342,16 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
         const targetUrl = resolveUpdateEndpointUrl(apiUrl);
         const res = await fetch(targetUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          headers: getAuthHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ action, ...data }),
         });
+        if (res.status === 401 && (isLaravelApiUrl(targetUrl) || isAuthenticated)) {
+          clearSessionOnUnauthorized();
+          if (typeof window !== "undefined") {
+            window.location.replace("/login");
+          }
+          return { ok: false, error: "Sesi login telah berakhir. Silakan masuk kembali." };
+        }
         if (!res.ok) {
           let errMsg = `HTTP ${res.status}`;
           try {
@@ -352,7 +371,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
         };
       }
     },
-    [dataSource, apiUrl],
+    [dataSource, apiUrl, getAuthHeaders, isAuthenticated, clearSessionOnUnauthorized],
   );
 
   const patchUnit = useCallback((id: string, fn: (u: VehicleUnit) => VehicleUnit) => {
@@ -382,6 +401,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       const stagesNvsAck =
         patch.crit_v !== undefined ||
         patch.sleep_cfg !== undefined ||
+        patch.deep_sleep_enabled !== undefined ||
         patch.fast_poll_s !== undefined ||
         patch.debounce_cnt !== undefined ||
         patch.cal_slope !== undefined ||
@@ -542,6 +562,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       bay: string;
       crit_v?: number;
       sleep_cfg?: number;
+      deep_sleep_enabled?: boolean;
       pcb_version?: "1" | "2";
       cal_slope?: number;
       cal_offset?: number;
@@ -626,6 +647,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
           ...(c[newId] ?? DEFAULT_CONFIG(newId)),
           crit_v: resolvedCritV,
           sleep_cfg: resolvedSleep,
+          deep_sleep_enabled: d.deep_sleep_enabled ?? false,
           cal_slope: resolvedSlope,
           cal_offset: resolvedOffset,
           pending_ack: true,
@@ -645,6 +667,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
         unit_id: newId,
         crit_v: resolvedCritV,
         sleep_cfg: resolvedSleep,
+        deep_sleep_enabled: d.deep_sleep_enabled ?? false,
         pcb_version: pcbVer,
         cal_slope: resolvedSlope,
         cal_offset: resolvedOffset,
@@ -679,10 +702,17 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       const res = await fetch(cacheBustUrl, {
         signal: controller.signal,
         cache: "no-store",
-        headers: {
-          Accept: "application/json",
-        },
+        headers: getAuthHeaders(),
       });
+      if (res.status === 401 && (isLaravelApiUrl(apiUrl) || isAuthenticated)) {
+        clearSessionOnUnauthorized();
+        setApiStatus("FALLBACK_ERROR");
+        setDataSource("SIMULATOR");
+        if (typeof window !== "undefined") {
+          window.location.replace("/login");
+        }
+        return;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json: unknown = await res.json();
 
@@ -701,6 +731,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
             .filter(Boolean) as string[];
           if (remoteIds.length > 0) {
             setLiveUnitIds(remoteIds);
+            setSelectedId((prev) => (remoteIds.includes(prev) ? prev : remoteIds[0]!));
           }
         }
         const hasSectionChanged = (
@@ -728,7 +759,15 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
             const next = { ...prev };
             for (const [k, v] of Object.entries(remoteConfigs)) {
               if (v && typeof v === "object") {
-                next[k] = { ...(prev[k] ?? DEFAULT_CONFIG(k)), ...v };
+                const base = prev[k] ?? DEFAULT_CONFIG(k);
+                next[k] = {
+                  ...base,
+                  ...v,
+                  deep_sleep_enabled:
+                    typeof v.deep_sleep_enabled === "boolean"
+                      ? v.deep_sleep_enabled
+                      : Boolean(base.deep_sleep_enabled ?? false),
+                };
               }
             }
             return next;
@@ -811,7 +850,18 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       isPollingRef.current = false;
     }
-  }, [apiUrl]);
+  }, [apiUrl, getAuthHeaders, isAuthenticated, clearSessionOnUnauthorized]);
+
+  const lastBranchVersionRef = useRef(branchVersion);
+  useEffect(() => {
+    if (lastBranchVersionRef.current === branchVersion) return;
+    lastBranchVersionRef.current = branchVersion;
+    sectionHashesRef.current = {};
+    if (dataSource === "LIVE_API") {
+      setHistory({});
+      void poll();
+    }
+  }, [branchVersion, dataSource, poll]);
 
   pollRef.current = poll;
 

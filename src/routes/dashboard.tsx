@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { LazyMotion, MotionConfig } from "motion/react";
 import { motionFeatures } from "@/lib/motion-features";
+import { OrionAuthGuard } from "@/components/auth/OrionAuthGuard";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { Toaster } from "@/components/ui/sonner";
 import { useDashboardUi } from "@/context/dashboard-ui-store";
@@ -80,22 +81,26 @@ function DashboardGateway() {
 
   if (activeUi === "classic") {
     return (
-      <Suspense fallback={<GatewayLoadingFallback activeUi="classic" />}>
-        <LazyClassicDashboardShell />
-      </Suspense>
+      <OrionAuthGuard>
+        <Suspense fallback={<GatewayLoadingFallback activeUi="classic" />}>
+          <LazyClassicDashboardShell />
+        </Suspense>
+      </OrionAuthGuard>
     );
   }
 
   return (
-    <TelemetryProvider>
-      <MotionConfig reducedMotion="user">
-        <LazyMotion features={motionFeatures} strict>
-          <Suspense fallback={<GatewayLoadingFallback activeUi="gcui" />}>
-            <LazyGcuiShell />
-          </Suspense>
-          <Toaster position="bottom-right" />
-        </LazyMotion>
-      </MotionConfig>
-    </TelemetryProvider>
+    <OrionAuthGuard>
+      <TelemetryProvider>
+        <MotionConfig reducedMotion="user">
+          <LazyMotion features={motionFeatures} strict>
+            <Suspense fallback={<GatewayLoadingFallback activeUi="gcui" />}>
+              <LazyGcuiShell />
+            </Suspense>
+            <Toaster position="bottom-right" />
+          </LazyMotion>
+        </MotionConfig>
+      </TelemetryProvider>
+    </OrionAuthGuard>
   );
 }
