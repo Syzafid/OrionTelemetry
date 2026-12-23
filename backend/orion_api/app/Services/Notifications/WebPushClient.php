@@ -3,12 +3,18 @@
 namespace App\Services\Notifications;
 
 use App\Contracts\WebPushTransportInterface;
+use GuzzleHttp\Client;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
+use Psr\Http\Client\ClientInterface;
 use Throwable;
 
 class WebPushClient implements WebPushTransportInterface
 {
+    public function __construct(
+        private readonly ?ClientInterface $httpClient = null,
+    ) {}
+
     public function send(array $subscriptionData, array $payload): array
     {
         $publicKey = (string) config('orion.notifications.web_push.public_key', '');
@@ -27,13 +33,18 @@ class WebPushClient implements WebPushTransportInterface
         }
 
         try {
+            $client = $this->httpClient ?? new Client([
+                'timeout' => $timeout,
+                'connect_timeout' => $timeout,
+            ]);
+
             $webPush = new WebPush([
                 'VAPID' => [
                     'subject' => $subject,
                     'publicKey' => $publicKey,
                     'privateKey' => $privateKey,
                 ],
-            ], [], $timeout);
+            ], [], $client);
 
             $subscription = Subscription::create($subscriptionData);
             $encodedPayload = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
