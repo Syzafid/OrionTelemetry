@@ -4,6 +4,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const rootDir = process.cwd();
+const args = new Set(process.argv.slice(2));
+const skipPhp = args.has("--skip-php") || process.env["ORION_SKIP_PHP"] === "1";
 const outputPublicDir = path.join(rootDir, ".output", "public");
 const serverEntryPath = path.join(rootDir, ".output", "server", "index.mjs");
 const backendSrcDir = path.join(rootDir, "backend", "dipo_api");
@@ -136,15 +138,19 @@ async function main() {
   );
 
   await rm(backendDestDir, { recursive: true, force: true });
-  await mkdir(backendDestDir, { recursive: true });
-  await cp(backendSrcDir, backendDestDir, {
-    recursive: true,
-    force: true,
-    filter: (src) => src === backendSrcDir || PUBLIC_PHP_FILES.has(path.basename(src)),
-  });
-  console.log(
-    `[heroku-prep] Copied ${PUBLIC_PHP_FILES.size} whitelisted PHP files -> ${path.relative(rootDir, backendDestDir)}`,
-  );
+  if (skipPhp) {
+    console.log("[vercel-prep] Skipped copying backend/dipo_api/*.php (--skip-php)");
+  } else {
+    await mkdir(backendDestDir, { recursive: true });
+    await cp(backendSrcDir, backendDestDir, {
+      recursive: true,
+      force: true,
+      filter: (src) => src === backendSrcDir || PUBLIC_PHP_FILES.has(path.basename(src)),
+    });
+    console.log(
+      `[heroku-prep] Copied ${PUBLIC_PHP_FILES.size} whitelisted PHP files -> ${path.relative(rootDir, backendDestDir)}`,
+    );
+  }
 
   const docsIndexPath = path.join(docsBuildDir, "index.html");
   if (!existsSync(docsIndexPath)) {
@@ -160,11 +166,17 @@ async function main() {
   );
 
   const htaccessPath = path.join(outputPublicDir, ".htaccess");
-  await writeFile(htaccessPath, HTACCESS_CONTENT, "utf8");
-  console.log(`[heroku-prep] Generated ${path.relative(rootDir, htaccessPath)}`);
+  if (skipPhp) {
+    await rm(htaccessPath, { force: true });
+  } else {
+    await writeFile(htaccessPath, HTACCESS_CONTENT, "utf8");
+    console.log(`[heroku-prep] Generated ${path.relative(rootDir, htaccessPath)}`);
+  }
 
   const pkgCheck = JSON.parse(await readFile(path.join(rootDir, "package.json"), "utf8"));
-  console.log(`[heroku-prep] Ready for Heroku deployment (${pkgCheck.name})`);
+  console.log(
+    `[${skipPhp ? "vercel-prep" : "heroku-prep"}] Ready for ${skipPhp ? "Vercel" : "Heroku"} deployment (${pkgCheck.name})`,
+  );
 }
 
 main()

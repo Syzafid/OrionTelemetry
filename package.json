@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build && npm run docs:build && node scripts/prepare-heroku.mjs",
+    "build:vercel": "node -e \"require('node:child_process').execSync('npx vite build',{stdio:'inherit',env:{...process.env,ORION_BUILD_TARGET:'vercel',NITRO_PRESET:'cloudflare-module'}})\" && npm run docs:build && node scripts/prepare-heroku.mjs --skip-php",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "docs:dev": "npm --prefix docs start",

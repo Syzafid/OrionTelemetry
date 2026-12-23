@@ -33,6 +33,7 @@ const ALLOWED_ROOT_FILES = new Set([
   "package.json",
   "playwright.config.ts",
   "tsconfig.json",
+  "vercel.json",
   "vite.config.ts",
   "vitest.config.ts",
 ]);

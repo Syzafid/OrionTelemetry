@@ -56,9 +56,11 @@ export default defineConfig(({ command, mode }) => {
       }),
       ...(command === "build"
         ? [
-            nitro({
-              defaultPreset: "cloudflare-module",
-            }),
+            nitro(
+              process.env["ORION_BUILD_TARGET"] === "vercel"
+                ? { preset: "cloudflare-module" }
+                : { defaultPreset: "cloudflare-module" },
+            ),
           ]
         : []),
       ...(command === "build" && process.env["ANALYZE_BUNDLE"] === "1"
