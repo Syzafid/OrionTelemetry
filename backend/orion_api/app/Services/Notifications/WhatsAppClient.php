@@ -14,7 +14,10 @@ class WhatsAppClient implements WhatsAppTransportInterface
         array $meta = [],
     ): array {
         $driver = strtolower(trim((string) config('orion.notifications.whatsapp.driver', 'fonnte')));
-        $timeout = max(2, (int) config('orion.notifications.whatsapp.timeout_sec', 10));
+        $configuredTimeout = max(1, (int) config('orion.notifications.whatsapp.timeout_sec', 10));
+        $timeout = strtolower((string) config('queue.default', 'database')) === 'sync'
+            ? min($configuredTimeout, max(1, (int) config('orion.notifications.sync_timeout_sec', 3)))
+            : max(2, $configuredTimeout);
         $cleanTarget = trim($target);
 
         if ($cleanTarget === '') {

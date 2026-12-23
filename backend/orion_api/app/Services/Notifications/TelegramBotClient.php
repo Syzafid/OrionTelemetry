@@ -15,7 +15,7 @@ class TelegramBotClient implements TelegramTransportInterface
         ?string $parseMode = null,
     ): array {
         $token = (string) config('orion.notifications.telegram.bot_token', '');
-        $timeout = (int) config('orion.notifications.telegram.timeout_sec', 5);
+        $timeout = $this->resolveTimeoutSec();
         if ($token === '') {
             return [
                 'ok' => false,
@@ -78,7 +78,7 @@ class TelegramBotClient implements TelegramTransportInterface
     public function answerCallbackQuery(string $callbackQueryId, string $text): array
     {
         $token = (string) config('orion.notifications.telegram.bot_token', '');
-        $timeout = (int) config('orion.notifications.telegram.timeout_sec', 5);
+        $timeout = $this->resolveTimeoutSec();
         if ($token === '') {
             return ['ok' => false, 'http_code' => 0, 'error' => 'TELEGRAM_BOT_TOKEN not configured'];
         }
@@ -105,7 +105,7 @@ class TelegramBotClient implements TelegramTransportInterface
         ?array $replyMarkup = null,
     ): array {
         $token = (string) config('orion.notifications.telegram.bot_token', '');
-        $timeout = (int) config('orion.notifications.telegram.timeout_sec', 5);
+        $timeout = $this->resolveTimeoutSec();
         if ($token === '') {
             return ['ok' => false, 'http_code' => 0, 'error' => 'TELEGRAM_BOT_TOKEN not configured'];
         }
@@ -125,5 +125,17 @@ class TelegramBotClient implements TelegramTransportInterface
         } catch (ConnectionException $e) {
             return ['ok' => false, 'http_code' => 0, 'error' => $e->getMessage()];
         }
+    }
+
+    private function resolveTimeoutSec(): int
+    {
+        $configured = max(1, (int) config('orion.notifications.telegram.timeout_sec', 5));
+        if (strtolower((string) config('queue.default', 'database')) === 'sync') {
+            $syncCap = max(1, (int) config('orion.notifications.sync_timeout_sec', 3));
+
+            return min($configured, $syncCap);
+        }
+
+        return $configured;
     }
 }

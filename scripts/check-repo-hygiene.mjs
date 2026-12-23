@@ -15,6 +15,7 @@ const ALLOWED_ROOT_DIRS = new Set([
 ]);
 
 const ALLOWED_ROOT_FILES = new Set([
+  ".env.example",
   ".gitattributes",
   ".gitignore",
   ".prettierignore",

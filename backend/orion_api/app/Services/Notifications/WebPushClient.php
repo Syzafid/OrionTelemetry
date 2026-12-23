@@ -20,7 +20,7 @@ class WebPushClient implements WebPushTransportInterface
         $publicKey = (string) config('orion.notifications.web_push.public_key', '');
         $privateKey = (string) config('orion.notifications.web_push.private_key', '');
         $subject = (string) config('orion.notifications.web_push.subject', 'mailto:admin@oriontelemetry.tech');
-        $timeout = (int) config('orion.notifications.web_push.timeout_sec', 5);
+        $timeout = $this->resolveTimeoutSec();
 
         if ($publicKey === '' || $privateKey === '') {
             return [
@@ -82,5 +82,17 @@ class WebPushClient implements WebPushTransportInterface
                 'error' => $e->getMessage(),
             ];
         }
+    }
+
+    private function resolveTimeoutSec(): int
+    {
+        $configured = max(1, (int) config('orion.notifications.web_push.timeout_sec', 5));
+        if (strtolower((string) config('queue.default', 'database')) === 'sync') {
+            $syncCap = max(1, (int) config('orion.notifications.sync_timeout_sec', 3));
+
+            return min($configured, $syncCap);
+        }
+
+        return $configured;
     }
 }

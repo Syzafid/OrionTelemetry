@@ -59,6 +59,7 @@ class DispatchNotificationJob implements ShouldQueue
         }
 
         $channel = strtoupper((string) $sub->channel);
+        $isSyncMode = $this->isRunningOnSyncQueue();
 
         if ($channel === 'WHATSAPP') {
             if (! (bool) config('orion.notifications.whatsapp.enabled', false)) {
@@ -94,7 +95,7 @@ class DispatchNotificationJob implements ShouldQueue
                 'error_msg' => $err,
             ]);
 
-            if ($result['retryable']) {
+            if ($result['retryable'] && ! $isSyncMode) {
                 throw new RuntimeException($err);
             }
 
@@ -155,7 +156,7 @@ class DispatchNotificationJob implements ShouldQueue
                 'error_msg' => $err,
             ]);
 
-            if ($result['retryable']) {
+            if ($result['retryable'] && ! $isSyncMode) {
                 throw new RuntimeException($err);
             }
 
@@ -217,9 +218,24 @@ class DispatchNotificationJob implements ShouldQueue
                 'error_msg' => $err,
             ]);
 
-            if ($result['retryable']) {
+            if ($result['retryable'] && ! $isSyncMode) {
                 throw new RuntimeException($err);
             }
         }
+    }
+
+    private function isRunningOnSyncQueue(): bool
+    {
+        if (strtolower((string) $this->connection) === 'sync') {
+            return true;
+        }
+
+        if ($this->job && method_exists($this->job, 'getConnectionName')) {
+            if (strtolower((string) $this->job->getConnectionName()) === 'sync') {
+                return true;
+            }
+        }
+
+        return strtolower((string) config('queue.default', 'database')) === 'sync';
     }
 }

@@ -13,6 +13,7 @@ return [
     'notifications' => [
         'enabled' => (bool) env('ORION_ALERTS_ENABLED', false),
         'max_age_min' => (int) env('ORION_ALERT_MAX_AGE_MIN', 30),
+        'sync_timeout_sec' => (int) env('ORION_NOTIF_SYNC_TIMEOUT_SEC', 3),
         'frontend_url' => rtrim((string) env('ORION_FRONTEND_URL', 'https://www.oriontelemetry.tech'), '/'),
 
         'telegram' => [
