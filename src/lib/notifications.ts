@@ -1,4 +1,12 @@
-export type NotificationChannel = "WEB_PUSH" | "TELEGRAM" | "WHATSAPP_META";
+export type NotificationChannel = "WEB_PUSH" | "TELEGRAM" | "WHATSAPP" | "WHATSAPP_META";
+
+export type WhatsAppDriver = "fonnte" | "waha" | "meta_cloud" | string;
+
+export interface WhatsAppChannelConfig {
+  enabled: boolean;
+  driver: WhatsAppDriver;
+  configured: boolean;
+}
 
 export interface NotificationConfig {
   alerts_enabled: boolean;
@@ -6,6 +14,28 @@ export interface NotificationConfig {
   telegram_enabled: boolean;
   telegram_bot_username: string;
   vapid_public_key: string;
+  whatsapp?: WhatsAppChannelConfig;
+}
+
+export function formatWhatsAppDriverLabel(driver?: string | null): string {
+  switch ((driver ?? "").toLowerCase()) {
+    case "fonnte":
+      return "FONNTE";
+    case "waha":
+      return "WAHA";
+    case "meta_cloud":
+      return "META CLOUD";
+    default:
+      return driver ? driver.toUpperCase() : "FONNTE";
+  }
+}
+
+export function isValidWhatsAppTargetInput(target: string, driver?: string | null): boolean {
+  const trimmed = target.trim();
+  if (!trimmed) return false;
+  if (/^\+?[0-9]{9,15}$/.test(trimmed)) return true;
+  if ((driver ?? "").toLowerCase() === "meta_cloud") return false;
+  return /^[0-9A-Za-z._-]{6,64}@(g\.us|c\.us)$/.test(trimmed);
 }
 
 export interface NotificationSubscriptionRecord {
@@ -224,6 +254,29 @@ export async function sendTestNotification(
     };
   }
   return { ok: true, message: "Notifikasi uji coba berhasil dimasukkan ke antrean." };
+}
+
+export async function sendTestNotificationChannel(
+  apiBase: string,
+  headers: Record<string, string>,
+  channel: "WHATSAPP" | "TELEGRAM" | "WEB_PUSH" | "ALL",
+): Promise<{ ok: boolean; message: string }> {
+  const res = await fetch(`${apiBase.replace(/\/+$/, "")}/notifications/test`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", ...headers },
+    body: JSON.stringify({ channel }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { message?: string; queued?: number };
+  if (!res.ok) {
+    return {
+      ok: false,
+      message: body.message ?? `Gagal mengantrekan uji coba ${channel} (HTTP ${res.status}).`,
+    };
+  }
+  return {
+    ok: true,
+    message: `Uji coba ${channel} masuk antrean (${body.queued ?? 0} penerima).`,
+  };
 }
 
 export async function fetchNotificationLogs(

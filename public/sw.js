@@ -50,7 +50,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/apple-touch-icon.png",
+      icon: "/icons/icon-192.png",
       badge: "/favicon.ico",
       tag: payload.tag,
       renotify: true,

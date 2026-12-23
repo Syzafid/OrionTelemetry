@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthContext, type AuthContextValue } from "@/context/auth-store";
 import { TelemetryProvider, useTelemetry } from "@/context/TelemetryContext";
-import { isWebPushSupported, urlBase64ToUint8Array } from "@/lib/notifications";
+import {
+  formatWhatsAppDriverLabel,
+  isValidWhatsAppTargetInput,
+  isWebPushSupported,
+  urlBase64ToUint8Array,
+} from "@/lib/notifications";
 import { NotificationSettingsPanel } from "@/components/shared/NotificationSettingsPanel";
 import { OrionAssistantDrawer } from "@/components/shared/OrionAssistantDrawer";
 import { useEffect } from "react";
@@ -63,6 +68,16 @@ describe("notifications pure helpers", () => {
     expect(Array.from(bytes)).toEqual([72, 101, 108, 108, 111]);
     expect(typeof isWebPushSupported()).toBe("boolean");
   });
+
+  it("formats WhatsApp driver labels and validates targets by driver", () => {
+    expect(formatWhatsAppDriverLabel("fonnte")).toBe("FONNTE");
+    expect(formatWhatsAppDriverLabel("waha")).toBe("WAHA");
+    expect(formatWhatsAppDriverLabel("meta_cloud")).toBe("META CLOUD");
+    expect(isValidWhatsAppTargetInput("081234567890", "fonnte")).toBe(true);
+    expect(isValidWhatsAppTargetInput("1203630123456@g.us", "waha")).toBe(true);
+    expect(isValidWhatsAppTargetInput("1203630123456@g.us", "meta_cloud")).toBe(false);
+    expect(isValidWhatsAppTargetInput("+6281234567890", "meta_cloud")).toBe(true);
+  });
 });
 
 describe("NotificationSettingsPanel RBAC", () => {
@@ -78,6 +93,11 @@ describe("NotificationSettingsPanel RBAC", () => {
             telegram_enabled: true,
             telegram_bot_username: "orion_test_bot",
             vapid_public_key: "VAPID_PUB_TEST",
+            whatsapp: {
+              enabled: true,
+              driver: "waha",
+              configured: true,
+            },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
@@ -89,10 +109,31 @@ describe("NotificationSettingsPanel RBAC", () => {
         });
       }
       if (url.includes("/notifications/logs")) {
-        return new Response(JSON.stringify({ data: [], current_page: 1, last_page: 1, total: 0 }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 1,
+                branch_id: 1,
+                unit_id: "MITSUBISHI-STOCK-01",
+                subscription_id: 10,
+                channel: "WHATSAPP",
+                event_type: "CRITICAL_BATTERY",
+                dedup_key: "wa:1",
+                payload_summary: "Aki 11.40 V",
+                status: "SENT",
+                http_code: 200,
+                error_msg: null,
+                sent_at: "2026-12-23 10:00:00",
+                created_at: "2026-12-23 10:00:00",
+              },
+            ],
+            current_page: 1,
+            last_page: 1,
+            total: 1,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
       }
       return new Response(JSON.stringify({ status: "OK", units: [] }), {
         status: 200,
@@ -101,7 +142,7 @@ describe("NotificationSettingsPanel RBAC", () => {
     });
   });
 
-  it("shows Telegram form and delivery logs for BRANCH_ADMIN", async () => {
+  it("shows Telegram, WhatsApp form, driver badge, and delivery logs for BRANCH_ADMIN", async () => {
     render(
       <AuthContext.Provider value={makeAuthValue()}>
         <TelemetryProvider>
@@ -114,11 +155,18 @@ describe("NotificationSettingsPanel RBAC", () => {
 
     expect(await screen.findByText("Web Push Perangkat Ini")).toBeTruthy();
     expect(screen.getByText("Grup & Chat Telegram Cabang")).toBeTruthy();
+    expect(screen.getByText("Notifikasi WhatsApp")).toBeTruthy();
     expect(screen.getByText("Riwayat Pengiriman Notifikasi")).toBeTruthy();
     expect(await screen.findByText("@orion_test_bot")).toBeTruthy();
+    expect(screen.getAllByText("WAHA").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("button", { name: "Kirim Tes WhatsApp" })).toBeTruthy();
+
+    const channelFilter = screen.getByLabelText("Filter kanal log notifikasi");
+    expect(channelFilter.textContent).toContain("WHATSAPP");
+    expect(screen.getAllByText("WHATSAPP").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("hides Telegram management and delivery logs for SERVICE_TECH", async () => {
+  it("hides Telegram, WhatsApp management, and delivery logs for SERVICE_TECH", async () => {
     const techAuth = makeAuthValue({
       user: {
         id: 2,
@@ -144,7 +192,95 @@ describe("NotificationSettingsPanel RBAC", () => {
 
     expect(await screen.findByText("Web Push Perangkat Ini")).toBeTruthy();
     expect(screen.queryByText("Grup & Chat Telegram Cabang")).toBeNull();
+    expect(screen.queryByText("Notifikasi WhatsApp")).toBeNull();
     expect(screen.queryByText("Riwayat Pengiriman Notifikasi")).toBeNull();
+  });
+
+  it("submits a new WhatsApp recipient from the form", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/notifications/config")) {
+        return new Response(
+          JSON.stringify({
+            alerts_enabled: true,
+            web_push_enabled: false,
+            telegram_enabled: false,
+            telegram_bot_username: "",
+            vapid_public_key: "",
+            whatsapp: { enabled: true, driver: "fonnte", configured: true },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/notifications/subscriptions") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            subscription: {
+              id: 77,
+              branch_id: 1,
+              user_id: null,
+              channel: body["channel"],
+              target_address: body["target_address"],
+              metadata_json: body["metadata_json"],
+              notify_movement: true,
+              notify_critical: true,
+              notify_dtc: true,
+              is_active: true,
+            },
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/notifications/subscriptions")) {
+        return new Response(JSON.stringify({ subscriptions: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/notifications/logs")) {
+        return new Response(JSON.stringify({ data: [], current_page: 1, last_page: 1, total: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ status: "OK", units: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    render(
+      <AuthContext.Provider value={makeAuthValue()}>
+        <TelemetryProvider>
+          <LiveModeBoot>
+            <NotificationSettingsPanel variant="gcui" />
+          </LiveModeBoot>
+        </TelemetryProvider>
+      </AuthContext.Provider>,
+    );
+
+    const targetInput = await screen.findByLabelText("Nomor WA / ID Grup");
+    const labelInput = screen.getByLabelText("Label Penerima");
+    fireEvent.change(targetInput, { target: { value: "081234567890" } });
+    fireEvent.change(labelInput, { target: { value: "PIC PDI" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tambah WhatsApp" }));
+
+    await waitFor(() => {
+      const postCall = fetchSpy.mock.calls.find(
+        ([url, init]) =>
+          String(url).includes("/notifications/subscriptions") && init?.method === "POST",
+      );
+      expect(postCall).toBeTruthy();
+      const sent = JSON.parse(String(postCall?.[1]?.body)) as {
+        channel: string;
+        target_address: string;
+        metadata_json?: { label?: string };
+      };
+      expect(sent.channel).toBe("WHATSAPP");
+      expect(sent.target_address).toBe("081234567890");
+      expect(sent.metadata_json?.label).toBe("PIC PDI");
+    });
   });
 });
 

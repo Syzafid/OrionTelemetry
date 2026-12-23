@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Bell, BellOff, RefreshCw, Send, Trash2 } from "lucide-react";
+import { Bell, BellOff, Download, RefreshCw, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/auth-store";
 import { useTelemetry } from "@/context/TelemetryContext";
@@ -9,8 +9,11 @@ import {
   fetchNotificationConfig,
   fetchNotificationLogs,
   fetchNotificationSubscriptions,
+  formatWhatsAppDriverLabel,
+  isValidWhatsAppTargetInput,
   isWebPushSupported,
   sendTestNotification,
+  sendTestNotificationChannel,
   subscribeCurrentBrowserPush,
   unsubscribeCurrentBrowserPush,
   updateNotificationSubscription,
@@ -19,6 +22,12 @@ import {
   type NotificationSubscriptionRecord,
 } from "@/lib/notifications";
 import { isLaravelApiUrl, resolveLaravelApiBase } from "@/lib/orion-auth";
+import {
+  isIosSafariUserAgent,
+  isStandaloneDisplayMode,
+  subscribeInstallPrompt,
+  type BeforeInstallPromptEvent,
+} from "@/lib/pwa-install";
 import { cn } from "@/lib/utils";
 
 interface NotificationSettingsPanelProps {
@@ -61,8 +70,24 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
   const [tgNotifyCrit, setTgNotifyCrit] = useState(true);
   const [tgNotifyDtc, setTgNotifyDtc] = useState(true);
 
+  const [waTarget, setWaTarget] = useState("");
+  const [waLabel, setWaLabel] = useState("");
+  const [waNotifyMove, setWaNotifyMove] = useState(true);
+  const [waNotifyCrit, setWaNotifyCrit] = useState(true);
+  const [waNotifyDtc, setWaNotifyDtc] = useState(true);
+
   const [logChannelFilter, setLogChannelFilter] = useState("");
   const [logStatusFilter, setLogStatusFilter] = useState("");
+
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isStandalone, setIsStandalone] = useState(false);
+  const [isIosSafari, setIsIosSafari] = useState(false);
+
+  useEffect(() => {
+    setIsStandalone(isStandaloneDisplayMode());
+    setIsIosSafari(isIosSafariUserAgent());
+    return subscribeInstallPrompt(setInstallPrompt, () => setIsStandalone(true));
+  }, []);
 
   const browserSupported = isWebPushSupported();
   const browserPermission =
@@ -197,10 +222,65 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
     void refreshAll();
   };
 
+  const handleAddWhatsApp = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!apiBase) return;
+    const driver = config?.whatsapp?.driver ?? "fonnte";
+    if (!isValidWhatsAppTargetInput(waTarget, driver)) {
+      toast.error(
+        driver === "meta_cloud"
+          ? "Meta Cloud API hanya menerima nomor individu (08..., 628..., atau +628...)."
+          : "Format nomor WA atau ID grup tidak valid. Gunakan 08..., 628..., atau ...@g.us.",
+      );
+      return;
+    }
+    const resolvedBranch =
+      activeBranchId ?? (targetBranchId ? Number.parseInt(targetBranchId, 10) : user?.branch_id);
+    if (isSuperAdmin && !resolvedBranch) {
+      toast.error("Pilih cabang target terlebih dahulu.");
+      return;
+    }
+
+    const res = await createNotificationSubscription(apiBase, getAuthHeaders(), {
+      channel: "WHATSAPP",
+      target_address: waTarget.trim(),
+      ...(resolvedBranch ? { branch_id: resolvedBranch } : {}),
+      metadata_json: { label: waLabel.trim() || "Penerima WhatsApp" },
+      notify_movement: waNotifyMove,
+      notify_critical: waNotifyCrit,
+      notify_dtc: waNotifyDtc,
+    });
+    if (!res.ok) {
+      toast.error(res.message);
+      return;
+    }
+    setWaTarget("");
+    setWaLabel("");
+    toast.success("Penerima WhatsApp cabang ditambahkan.");
+    void refreshAll();
+  };
+
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setInstallPrompt(null);
+        toast.success("ORION sedang dipasang ke layar utama perangkat.");
+      }
+    } catch {
+      toast.error("Gagal membuka dialog pemasangan aplikasi.");
+    }
+  };
+
   const ownPushSubs = subscriptions.filter(
     (s) => s.channel === "WEB_PUSH" && (user ? s.user_id === user.id : true),
   );
   const telegramSubs = subscriptions.filter((s) => s.channel === "TELEGRAM");
+  const whatsappSubs = subscriptions.filter((s) => s.channel === "WHATSAPP");
+  const waDriver = config?.whatsapp?.driver ?? "fonnte";
+  const waDriverLabel = formatWhatsAppDriverLabel(waDriver);
 
   if (!isLiveLaravel || !apiBase) {
     return (
@@ -212,7 +292,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
             isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground",
           )}
         >
-          Pendaftaran notifikasi Web Push PWA dan grup Telegram memerlukan koneksi LIVE_API ke
+          Pendaftaran notifikasi Web Push PWA, Telegram, dan WhatsApp memerlukan koneksi LIVE_API ke
           server Laravel (/api/v1) yang sudah login. Pada mode SIMULATOR, pengaturan notifikasi
           dinonaktifkan agar tidak menampilkan data palsu.
         </p>
@@ -255,7 +335,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-xs">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
           {[
             { label: "Alert Engine", active: Boolean(config?.alerts_enabled) },
             { label: "Web Push PWA", active: Boolean(config?.web_push_enabled) },
@@ -263,6 +343,11 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
               label: "Telegram Bot",
               active: Boolean(config?.telegram_enabled),
               hint: config?.telegram_bot_username ? `@${config.telegram_bot_username}` : undefined,
+            },
+            {
+              label: "WhatsApp",
+              active: Boolean(config?.whatsapp?.enabled),
+              hint: waDriverLabel,
             },
           ].map((item) => (
             <div
@@ -338,6 +423,43 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
             </button>
           </div>
         </div>
+
+        {!isStandalone && (installPrompt || isIosSafari) && (
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-2 rounded-[2px] border px-3 py-2 text-xs",
+              isGcui
+                ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[var(--gc-ink)]"
+                : "border-hairline bg-background text-foreground",
+            )}
+          >
+            {installPrompt ? (
+              <>
+                <span className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}>
+                  Pasang ORION sebagai aplikasi untuk akses cepat dan notifikasi Web Push.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleInstallPwa()}
+                  className={cn(
+                    "inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium",
+                    isGcui
+                      ? "gcui-focus gcui-btn-secondary"
+                      : "border-input bg-background text-foreground hover:bg-secondary",
+                  )}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Pasang ke Layar Utama</span>
+                </button>
+              </>
+            ) : (
+              <span className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}>
+                Web Push iOS aktif setelah menekan tombol <strong>Bagikan</strong> lalu{" "}
+                <strong>Tambah ke Layar Utama</strong>.
+              </span>
+            )}
+          </div>
+        )}
 
         {isSuperAdmin && !activeBranchId && branches.length > 0 && (
           <label className="block space-y-1 text-xs">
@@ -553,6 +675,193 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
         </section>
       )}
 
+      {/* WhatsApp Notification Management (node.config.manage only) */}
+      {canManageTelegram && (
+        <section className={cn(cardClass, "space-y-3")} aria-label="Notifikasi WhatsApp">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold">Notifikasi WhatsApp</h3>
+                <span
+                  className={cn(
+                    "rounded-[2px] border px-1.5 py-0.5 text-xs font-semibold",
+                    config?.whatsapp?.enabled
+                      ? "border-emerald-600/40 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
+                      : "border-current/20 bg-current/5",
+                  )}
+                >
+                  {config?.whatsapp?.enabled ? "AKTIF" : "NONAKTIF"}
+                </span>
+                <span className="num rounded-[2px] border border-current/20 px-1.5 py-0.5 text-xs font-semibold">
+                  {waDriverLabel}
+                </span>
+              </div>
+              <p
+                className={cn(
+                  "text-xs",
+                  isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground",
+                )}
+              >
+                {waDriver === "meta_cloud"
+                  ? "Driver Meta Cloud API aktif: hanya mendukung nomor WhatsApp individu (08... atau 628...), bukan ID grup @g.us."
+                  : "Masukkan nomor WhatsApp (08... / 628...) atau ID grup (mis. 120363...@g.us)."}
+                {config?.whatsapp && !config.whatsapp.configured
+                  ? " Kredensial driver belum diisi pada .env server."
+                  : ""}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={whatsappSubs.filter((s) => s.is_active).length === 0}
+              onClick={async () => {
+                const res = await sendTestNotificationChannel(
+                  apiBase,
+                  getAuthHeaders(),
+                  "WHATSAPP",
+                );
+                if (res.ok) toast.success(res.message);
+                else toast.error(res.message);
+                void refreshAll();
+              }}
+              className={cn(
+                "inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50",
+                isGcui
+                  ? "gcui-focus gcui-btn-secondary"
+                  : "border-input bg-background text-foreground hover:bg-secondary",
+              )}
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Kirim Tes WhatsApp</span>
+            </button>
+          </div>
+
+          <form onSubmit={handleAddWhatsApp} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+            <input
+              type="text"
+              aria-label="Nomor WA / ID Grup"
+              placeholder={
+                waDriver === "meta_cloud"
+                  ? "Nomor WA (mis. 6281234567890)"
+                  : "Nomor WA / ID Grup (628... atau ...@g.us)"
+              }
+              value={waTarget}
+              onChange={(e) => setWaTarget(e.target.value)}
+              className={cn(controlClass, "num sm:col-span-5")}
+            />
+            <input
+              type="text"
+              aria-label="Label Penerima"
+              placeholder="Label penerima (mis. PIC PDI)"
+              value={waLabel}
+              onChange={(e) => setWaLabel(e.target.value)}
+              className={cn(controlClass, "sm:col-span-4")}
+            />
+            <button
+              type="submit"
+              className={cn(
+                "min-h-[36px] cursor-pointer rounded-[2px] px-3 text-xs font-medium sm:col-span-3",
+                isGcui
+                  ? "gcui-focus gcui-btn-primary"
+                  : "bg-foreground text-background hover:bg-foreground/90",
+              )}
+            >
+              Tambah WhatsApp
+            </button>
+
+            <div className="flex flex-wrap gap-4 text-xs sm:col-span-12 pt-1">
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={waNotifyMove}
+                  onChange={(e) => setWaNotifyMove(e.target.checked)}
+                />
+                <span>Keluar/Masuk Yard</span>
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={waNotifyCrit}
+                  onChange={(e) => setWaNotifyCrit(e.target.checked)}
+                />
+                <span>Aki Kritis</span>
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={waNotifyDtc}
+                  onChange={(e) => setWaNotifyDtc(e.target.checked)}
+                />
+                <span>Kode DTC</span>
+              </label>
+            </div>
+          </form>
+
+          <div className="space-y-2 border-t border-current/10 pt-2.5 text-xs">
+            {whatsappSubs.length === 0 ? (
+              <p className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}>
+                Belum ada penerima WhatsApp terdaftar pada cabang ini.
+              </p>
+            ) : (
+              whatsappSubs.map((sub) => (
+                <div
+                  key={sub.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-current/10 px-3 py-2"
+                >
+                  <div>
+                    <div className="font-semibold">
+                      {String(sub.metadata_json?.["label"] ?? "Penerima WhatsApp")}{" "}
+                      <span className="num font-normal opacity-75">({sub.target_address})</span>
+                    </div>
+                    <div
+                      className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}
+                    >
+                      Status: {sub.is_active ? "Aktif" : "Nonaktif"}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await updateNotificationSubscription(apiBase, getAuthHeaders(), sub.id, {
+                          is_active: !sub.is_active,
+                        });
+                        void refreshAll();
+                      }}
+                      className={cn(controlClass, "cursor-pointer")}
+                    >
+                      {sub.is_active ? "Nonaktifkan" : "Aktifkan"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await sendTestNotification(apiBase, getAuthHeaders(), sub.id);
+                        if (res.ok) toast.success(res.message);
+                        else toast.error(res.message);
+                        void refreshAll();
+                      }}
+                      className={cn(controlClass, "cursor-pointer")}
+                    >
+                      Uji Kirim
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Hapus ${sub.target_address}`}
+                      onClick={async () => {
+                        await deleteNotificationSubscription(apiBase, getAuthHeaders(), sub.id);
+                        void refreshAll();
+                      }}
+                      className={cn(controlClass, "cursor-pointer text-crimson")}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      )}
+
       {/* Delivery Logs (node.config.manage only) */}
       {canManageTelegram && (
         <section className={cn(cardClass, "space-y-3")} aria-label="Riwayat Pengiriman Notifikasi">
@@ -567,6 +876,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
               >
                 <option value="">Semua Kanal</option>
                 <option value="TELEGRAM">TELEGRAM</option>
+                <option value="WHATSAPP">WHATSAPP</option>
                 <option value="WEB_PUSH">WEB_PUSH</option>
                 <option value="WHATSAPP_META">WHATSAPP_META</option>
               </select>

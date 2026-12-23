@@ -1,18 +1,20 @@
 {
-  "name": "ORION: Pemantauan Telemetri & Digital Twin Stok Kendaraan",
-  "short_name": "ORION HMI",
-  "description": "Sistem pemantauan kesehatan aki 12V, diagnostik OBD-II CAN bus, jadwal pemanasan mesin, dan posisi unit area gudang stok kendaraan.",
-  "start_url": "/dashboard",
+  "id": "/",
+  "name": "ORION Telemetry Console",
+  "short_name": "ORION",
+  "description": "Konsol pemantauan telemetri OBD-II dan kesehatan aki armada Mitsubishi DIPO.",
+  "start_url": "/gcui/dashboard?source=pwa",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#F8F9FA",
-  "theme_color": "#1967D2",
   "orientation": "any",
+  "background_color": "#0E1116",
+  "theme_color": "#0E1116",
   "shortcuts": [
     {
       "name": "ORION Cloud Console",
       "short_name": "Cloud Console",
       "url": "/gcui/dashboard",
-      "description": "Buka antarmuka operasional utama bergaya Google Cloud Console"
+      "description": "Buka antarmuka operasional utama Cloud Console"
     },
     {
       "name": "ORION HMI Klasik",
@@ -23,22 +25,22 @@
   ],
   "icons": [
     {
-      "src": "/logo/orion_icon_dark.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "/apple-touch-icon.png",
-      "sizes": "256x256",
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/logo/orion_icon_light.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "monochrome"
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
