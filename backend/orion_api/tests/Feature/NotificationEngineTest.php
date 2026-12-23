@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Contracts\WebPushTransportInterface;
+use App\Contracts\WhatsAppTransportInterface;
 use App\Enums\UserRole;
 use App\Events\OrionTelemetryAlertRaised;
 use App\Jobs\DispatchNotificationJob;
@@ -47,6 +48,9 @@ class NotificationEngineTest extends TestCase
             'orion.notifications.web_push.enabled' => true,
             'orion.notifications.web_push.public_key' => 'VAPID_PUBLIC_TEST',
             'orion.notifications.web_push.private_key' => 'VAPID_PRIVATE_TEST',
+            'orion.notifications.whatsapp.enabled' => true,
+            'orion.notifications.whatsapp.driver' => 'fonnte',
+            'orion.notifications.whatsapp.fonnte.token' => 'secret-fonnte-token',
         ]);
 
         $this->mdn = Branch::create([
@@ -300,7 +304,7 @@ class NotificationEngineTest extends TestCase
             ]);
 
         (new DispatchNotificationJob($tgLog->id, 'Alert', 'Test text', 'https://example.com'))
-            ->handle(app(TelegramBotClient::class), $pushMock);
+            ->handle(app(TelegramBotClient::class), $pushMock, app(WhatsAppTransportInterface::class));
 
         $this->assertFalse($tgSub->fresh()->is_active);
         $this->assertSame('FAILED', $tgLog->fresh()->status);
@@ -327,7 +331,7 @@ class NotificationEngineTest extends TestCase
         ]);
 
         (new DispatchNotificationJob($pushLog->id, 'Alert', 'Push text', 'https://example.com'))
-            ->handle(app(TelegramBotClient::class), $pushMock);
+            ->handle(app(TelegramBotClient::class), $pushMock, app(WhatsAppTransportInterface::class));
 
         $this->assertFalse($pushSub->fresh()->is_active);
         $this->assertSame('FAILED', $pushLog->fresh()->status);
@@ -349,6 +353,10 @@ class NotificationEngineTest extends TestCase
         $this->assertStringNotContainsString('test-bot-token', (string) $cfgRes->getContent());
         $this->assertStringNotContainsString('super-secret-tg-key', (string) $cfgRes->getContent());
         $this->assertStringNotContainsString('VAPID_PRIVATE_TEST', (string) $cfgRes->getContent());
+        $this->assertStringNotContainsString('secret-fonnte-token', (string) $cfgRes->getContent());
+        $cfgRes->assertJsonPath('whatsapp.enabled', true)
+            ->assertJsonPath('whatsapp.driver', 'fonnte')
+            ->assertJsonPath('whatsapp.configured', true);
 
         // SERVICE_TECH can register own WEB_PUSH
         $this->postJson('/api/v1/notifications/subscriptions', [
@@ -408,5 +416,101 @@ class NotificationEngineTest extends TestCase
             'https://www.oriontelemetry.tech/gcui/dashboard?unit=MITSUBISHI-MDN-01',
             $exit['url']
         );
+    }
+
+    public function test_whatsapp_subscription_delivery_test_endpoint_and_branch_isolation(): void
+    {
+        Queue::fake();
+
+        // SERVICE_TECH cannot register WHATSAPP
+        Sanctum::actingAs($this->techMdn);
+        $this->postJson('/api/v1/notifications/subscriptions', [
+            'channel' => 'WHATSAPP',
+            'target_address' => '081234567890',
+        ])->assertStatus(403);
+
+        // BRANCH_ADMIN rejects invalid WhatsApp target format
+        Sanctum::actingAs($this->adminMdn);
+        $this->postJson('/api/v1/notifications/subscriptions', [
+            'channel' => 'WHATSAPP',
+            'target_address' => 'invalid-wa-target',
+        ])->assertStatus(422);
+
+        // Register valid WHATSAPP subscriber in MDN
+        $createRes = $this->postJson('/api/v1/notifications/subscriptions', [
+            'channel' => 'WHATSAPP',
+            'target_address' => '081234567890',
+            'metadata_json' => ['label' => 'PIC PDI Medan'],
+            'notify_movement' => true,
+            'notify_critical' => true,
+            'notify_dtc' => true,
+        ])->assertStatus(201);
+
+        $waSubId = (int) $createRes->json('subscription.id');
+
+        // Subscriber in another branch must NOT receive MDN events
+        NotificationSubscription::withoutGlobalScopes()->create([
+            'branch_id' => $this->jkt->id,
+            'channel' => 'WHATSAPP',
+            'target_address' => '628999999999',
+            'notify_movement' => true,
+            'notify_critical' => true,
+            'notify_dtc' => true,
+            'is_active' => true,
+        ]);
+
+        OrionTelemetryAlertRaised::dispatch(
+            $this->mdn->id,
+            'MITSUBISHI-MDN-01',
+            'CRITICAL_BATTERY',
+            [
+                'event_epoch' => now()->getTimestamp(),
+                'v_bat' => 11.40,
+                'crit_v' => 11.80,
+            ],
+            'wa:crit:1',
+        );
+
+        Queue::assertPushed(DispatchNotificationJob::class, 1);
+        $this->assertDatabaseHas('notification_logs', [
+            'branch_id' => $this->mdn->id,
+            'subscription_id' => $waSubId,
+            'channel' => 'WHATSAPP',
+            'dedup_key' => "wa:crit:1:sub:{$waSubId}",
+            'status' => 'PENDING',
+        ]);
+
+        // Run job end-to-end against faked Fonnte transport
+        Http::fake([
+            'https://api.fonnte.com/send' => Http::response(['status' => true, 'id' => ['fn-99']], 200),
+        ]);
+
+        $waLog = NotificationLog::withoutGlobalScopes()
+            ->where('dedup_key', "wa:crit:1:sub:{$waSubId}")
+            ->firstOrFail();
+
+        (new DispatchNotificationJob(
+            $waLog->id,
+            'ORION: Aki Kritis',
+            "*ORION: Aki Kritis*\nUnit: MITSUBISHI-MDN-01",
+            'https://www.oriontelemetry.tech/gcui/dashboard?unit=MITSUBISHI-MDN-01',
+        ))->handle(
+            app(TelegramBotClient::class),
+            Mockery::mock(WebPushTransportInterface::class),
+            app(WhatsAppTransportInterface::class),
+        );
+
+        $this->assertSame('SENT', $waLog->fresh()->status);
+        $this->assertSame(200, $waLog->fresh()->http_code);
+
+        // POST /api/v1/notifications/test queues WHATSAPP test only for MDN branch
+        $this->postJson('/api/v1/notifications/test', ['channel' => 'WHATSAPP'])
+            ->assertStatus(202)
+            ->assertJsonPath('status', 'queued')
+            ->assertJsonPath('queued', 1);
+
+        // Filter logs by channel=WHATSAPP returns only WHATSAPP records in MDN
+        $logsRes = $this->getJson('/api/v1/notifications/logs?channel=WHATSAPP')->assertOk();
+        $this->assertSame(2, $logsRes->json('total'));
     }
 }

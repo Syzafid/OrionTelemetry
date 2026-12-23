@@ -123,6 +123,22 @@ services:
       redis:
         condition: service_healthy
 
+  # Opsional: sidecar WhatsApp HTTP API (WAHA). Jalankan dengan: docker compose --profile waha up -d
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: orion_waha
+    profiles: ["waha"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      WHATSAPP_API_KEY: ${WAHA_API_KEY:-}
+      WHATSAPP_DEFAULT_ENGINE: WEBJS
+      TZ: Asia/Jakarta
+    volumes:
+      - orion_waha_sessions:/app/.sessions
+
 volumes:
   orion_mysql_data:
   orion_redis_data:
+  orion_waha_sessions:

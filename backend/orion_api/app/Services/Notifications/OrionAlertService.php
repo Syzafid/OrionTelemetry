@@ -82,6 +82,15 @@ class OrionAlertService
             $event->eventType,
             $event->payload,
         );
+        $hasWhatsApp = $subscriptions->contains(fn ($sub) => strtoupper((string) $sub->channel) === 'WHATSAPP');
+        $waFormatted = $hasWhatsApp
+            ? $this->formatter->formatWhatsApp(
+                $event->branchId,
+                $event->unitId,
+                $event->eventType,
+                $event->payload,
+            )
+            : null;
 
         $dispatched = 0;
 
@@ -92,6 +101,10 @@ class OrionAlertService
                 continue;
             }
 
+            $isWhatsApp = strtoupper((string) $sub->channel) === 'WHATSAPP' && $waFormatted !== null;
+            $messageText = $isWhatsApp ? $waFormatted['text'] : $formatted['text'];
+            $meta = $isWhatsApp ? ['template_params' => $waFormatted['template_params']] : [];
+
             try {
                 $log = NotificationLog::withoutGlobalScopes()->create([
                     'branch_id' => $event->branchId,
@@ -100,7 +113,7 @@ class OrionAlertService
                     'channel' => (string) $sub->channel,
                     'event_type' => $event->eventType,
                     'dedup_key' => $dedupKey,
-                    'payload_summary' => substr($formatted['text'], 0, 1000),
+                    'payload_summary' => substr($messageText, 0, 1000),
                     'status' => 'PENDING',
                     'created_at' => now(),
                 ]);
@@ -110,10 +123,11 @@ class OrionAlertService
 
             DispatchNotificationJob::dispatch(
                 $log->id,
-                $formatted['title'],
-                $formatted['text'],
-                $formatted['url'],
-                $formatted['reply_markup'],
+                $isWhatsApp ? $waFormatted['title'] : $formatted['title'],
+                $messageText,
+                $isWhatsApp ? $waFormatted['url'] : $formatted['url'],
+                $isWhatsApp ? null : $formatted['reply_markup'],
+                $meta,
             );
             $dispatched++;
         }

@@ -18,12 +18,19 @@ class NotificationController extends Controller
 {
     public function config(): JsonResponse
     {
+        $waDriver = strtolower(trim((string) config('orion.notifications.whatsapp.driver', 'fonnte')));
+
         return response()->json([
             'alerts_enabled' => (bool) config('orion.notifications.enabled', false),
             'web_push_enabled' => (bool) config('orion.notifications.web_push.enabled', false),
             'telegram_enabled' => (bool) config('orion.notifications.telegram.enabled', false),
             'telegram_bot_username' => (string) config('orion.notifications.telegram.bot_username', ''),
             'vapid_public_key' => (string) config('orion.notifications.web_push.public_key', ''),
+            'whatsapp' => [
+                'enabled' => (bool) config('orion.notifications.whatsapp.enabled', false),
+                'driver' => $waDriver,
+                'configured' => $this->isWhatsAppDriverConfigured($waDriver),
+            ],
         ]);
     }
 
@@ -48,7 +55,7 @@ class NotificationController extends Controller
         $canManageAll = Gate::allows('node.config.manage');
 
         $validator = Validator::make($request->all(), [
-            'channel' => ['required', 'string', 'in:WEB_PUSH,TELEGRAM,WHATSAPP_META'],
+            'channel' => ['required', 'string', 'in:WEB_PUSH,TELEGRAM,WHATSAPP,WHATSAPP_META'],
             'target_address' => ['required', 'string', 'max:255'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'user_id' => ['nullable', 'integer', 'exists:users,id'],
@@ -69,12 +76,20 @@ class NotificationController extends Controller
 
         $data = $validator->validated();
         $channel = strtoupper((string) $data['channel']);
+        $targetAddress = trim((string) $data['target_address']);
+
+        if ($channel === 'WHATSAPP' && ! $this->isValidWhatsAppTarget($targetAddress)) {
+            return response()->json([
+                'error' => 'VALIDATION_ERROR',
+                'message' => 'Format nomor WhatsApp atau ID grup tidak valid. Gunakan 08..., 628..., +628..., atau ID grup @g.us/@c.us.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         if (! $canManageAll) {
             if ($channel !== 'WEB_PUSH') {
                 return response()->json([
                     'error' => 'FORBIDDEN',
-                    'message' => 'Hanya Admin Cabang atau Super Admin yang dapat mendaftarkan kanal Telegram.',
+                    'message' => 'Hanya Admin Cabang atau Super Admin yang dapat mendaftarkan kanal Telegram atau WhatsApp.',
                 ], Response::HTTP_FORBIDDEN);
             }
             if (isset($data['user_id']) && (int) $data['user_id'] !== (int) $user->id) {
@@ -104,7 +119,7 @@ class NotificationController extends Controller
             'branch_id' => $branchId,
             'user_id' => $targetUserId,
             'channel' => $channel,
-            'target_address' => trim((string) $data['target_address']),
+            'target_address' => $targetAddress,
             'metadata_json' => $data['metadata_json'] ?? null,
             'notify_movement' => (bool) ($data['notify_movement'] ?? true),
             'notify_critical' => (bool) ($data['notify_critical'] ?? true),
@@ -164,8 +179,62 @@ class NotificationController extends Controller
             return $sub;
         }
 
+        $log = $this->queueTestForSubscription($sub);
+
+        return response()->json([
+            'status' => 'queued',
+            'log_id' => $log->id,
+        ], Response::HTTP_ACCEPTED);
+    }
+
+    public function testChannel(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'channel' => ['nullable', 'string', 'in:WHATSAPP,TELEGRAM,WEB_PUSH,ALL'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'error' => 'VALIDATION_ERROR',
+                'message' => 'Kanal uji tidak valid.',
+                'errors' => $validator->errors(),
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $channel = strtoupper((string) ($validator->validated()['channel'] ?? 'ALL'));
+        $query = NotificationSubscription::query()->where('is_active', true);
+        if ($channel !== 'ALL') {
+            $query->where('channel', $channel);
+        }
+
+        $subs = $query->get();
+        if ($subs->isEmpty()) {
+            return response()->json([
+                'error' => 'NO_SUBSCRIPTIONS',
+                'message' => 'Belum ada penerima aktif untuk kanal yang dipilih pada cabang ini.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $logIds = [];
+        foreach ($subs as $sub) {
+            $logIds[] = $this->queueTestForSubscription($sub)->id;
+        }
+
+        return response()->json([
+            'status' => 'queued',
+            'queued' => count($logIds),
+            'log_ids' => $logIds,
+        ], Response::HTTP_ACCEPTED);
+    }
+
+    private function queueTestForSubscription(NotificationSubscription $sub): NotificationLog
+    {
         $frontendUrl = rtrim((string) config('orion.notifications.frontend_url', 'https://www.oriontelemetry.tech'), '/');
-        $text = 'Uji coba notifikasi ORION berhasil dikirim ke langganan ini pada '.now('Asia/Jakarta')->format('d/m/Y H:i:s').' WIB.';
+        $timeWib = now('Asia/Jakarta')->format('d/m/Y H:i:s').' WIB';
+        $isWhatsApp = strtoupper((string) $sub->channel) === 'WHATSAPP';
+        $text = $isWhatsApp
+            ? "*ORION: Uji Coba Notifikasi*\nPesan uji WhatsApp berhasil dikirim ke langganan ini pada {$timeWib}.\n_Pantau detail:_ {$frontendUrl}/gcui/dashboard"
+            : "Uji coba notifikasi ORION berhasil dikirim ke langganan ini pada {$timeWib}.";
         $dedupKey = 'test:sub:'.$sub->id.':'.uniqid();
 
         $log = NotificationLog::withoutGlobalScopes()->create([
@@ -180,18 +249,54 @@ class NotificationController extends Controller
             'created_at' => now(),
         ]);
 
+        $meta = [];
+        if ($isWhatsApp) {
+            $branch = Branch::query()->find((int) $sub->branch_id);
+            $meta = [
+                'template_params' => [
+                    'cabang' => $branch ? "{$branch->code} ({$branch->name})" : "Cabang #{$sub->branch_id}",
+                    'unit_id' => 'SYSTEM',
+                    'judul' => 'ORION: Uji Coba Notifikasi',
+                    'ringkasan' => "Uji coba WhatsApp pada {$timeWib}",
+                    'url' => "{$frontendUrl}/gcui/dashboard",
+                ],
+            ];
+        }
+
         DispatchNotificationJob::dispatch(
             $log->id,
             'ORION: Uji Coba Notifikasi',
             $text,
             "{$frontendUrl}/gcui/dashboard",
             null,
+            $meta,
         );
 
-        return response()->json([
-            'status' => 'queued',
-            'log_id' => $log->id,
-        ], Response::HTTP_ACCEPTED);
+        return $log;
+    }
+
+    private function isWhatsAppDriverConfigured(string $driver): bool
+    {
+        return match ($driver) {
+            'fonnte' => trim((string) config('orion.notifications.whatsapp.fonnte.token', '')) !== '',
+            'waha' => trim((string) config('orion.notifications.whatsapp.waha.base_url', '')) !== '',
+            'meta_cloud' => trim((string) config('orion.notifications.whatsapp.meta_cloud.phone_number_id', '')) !== ''
+                && trim((string) config('orion.notifications.whatsapp.meta_cloud.access_token', '')) !== '',
+            default => false,
+        };
+    }
+
+    private function isValidWhatsAppTarget(string $target): bool
+    {
+        if (preg_match('/^\+?[0-9]{9,15}$/', $target) === 1) {
+            return true;
+        }
+
+        if (preg_match('/^[0-9A-Za-z._-]{6,64}@(g\.us|c\.us)$/', $target) === 1) {
+            return true;
+        }
+
+        return false;
     }
 
     public function logs(Request $request): JsonResponse

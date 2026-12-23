@@ -20,6 +20,10 @@ Variabel wajib untuk produksi:
 - `ORION_ALERTS_ENABLED=true`, `ORION_ALERT_MAX_AGE_MIN=30`, `ORION_FRONTEND_URL=https://www.oriontelemetry.tech`
 - `TELEGRAM_ENABLED=true`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (acak 32+ karakter)
 - `WEB_PUSH_ENABLED=true`, `WEB_PUSH_SUBJECT`, `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`
+- WhatsApp modular (opsional, pilih satu driver via `WHATSAPP_DRIVER`):
+  - `WHATSAPP_ENABLED=true`, `WHATSAPP_DRIVER=fonnte` (`FONNTE_API_URL`, `FONNTE_TOKEN`),
+  - atau `WHATSAPP_DRIVER=waha` (`WAHA_BASE_URL`, `WAHA_API_KEY`, `WAHA_SESSION`; aktifkan sidecar dengan `docker compose --profile waha up -d`),
+  - atau `WHATSAPP_DRIVER=meta_cloud` (`META_WA_API_VERSION`, `META_WA_PHONE_NUMBER_ID`, `META_WA_ACCESS_TOKEN`, `META_WA_TEMPLATE_NAME`, `META_WA_TEMPLATE_LANG`; hanya mendukung nomor individu, bukan grup `@g.us`).
 - `ORION_AI_ENABLED=true` (opsional), `GEMINI_API_KEY`, `GROQ_API_KEY` (fallback)
 - Ganti password akun awal seeder (`ORION_SEED_SUPER_ADMIN_PASSWORD`, `ORION_SEED_BRANCH_ADMIN_PASSWORD`) sebelum seeding, lalu hapus/rotasi segera setelah login pertama.
 

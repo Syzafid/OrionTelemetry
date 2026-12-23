@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Contracts\TelegramTransportInterface;
 use App\Contracts\WebPushTransportInterface;
+use App\Contracts\WhatsAppTransportInterface;
 use App\Models\NotificationLog;
 use App\Models\NotificationSubscription;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,6 +24,7 @@ class DispatchNotificationJob implements ShouldQueue
 
     /**
      * @param  array<string, mixed>|null  $replyMarkup
+     * @param  array<string, mixed>  $meta
      */
     public function __construct(
         public readonly int $notificationLogId,
@@ -30,11 +32,13 @@ class DispatchNotificationJob implements ShouldQueue
         public readonly string $text,
         public readonly string $url,
         public readonly ?array $replyMarkup = null,
+        public readonly array $meta = [],
     ) {}
 
     public function handle(
         TelegramTransportInterface $telegram,
         WebPushTransportInterface $webPush,
+        WhatsAppTransportInterface $whatsapp,
     ): void {
         $log = NotificationLog::withoutGlobalScopes()->find($this->notificationLogId);
         if (! $log) {
@@ -55,6 +59,47 @@ class DispatchNotificationJob implements ShouldQueue
         }
 
         $channel = strtoupper((string) $sub->channel);
+
+        if ($channel === 'WHATSAPP') {
+            if (! (bool) config('orion.notifications.whatsapp.enabled', false)) {
+                $log->update([
+                    'status' => 'SKIPPED',
+                    'error_msg' => 'WhatsApp channel disabled',
+                ]);
+
+                return;
+            }
+
+            $result = $whatsapp->sendMessage(
+                (string) $sub->target_address,
+                $this->text,
+                $this->meta,
+            );
+
+            if ($result['ok']) {
+                $log->update([
+                    'status' => 'SENT',
+                    'http_code' => $result['http_code'] ?: 200,
+                    'error_msg' => null,
+                    'sent_at' => now(),
+                ]);
+
+                return;
+            }
+
+            $err = substr((string) ($result['error_message'] ?? 'WhatsApp send failed'), 0, 250);
+            $log->update([
+                'status' => 'FAILED',
+                'http_code' => $result['http_code'] ?: null,
+                'error_msg' => $err,
+            ]);
+
+            if ($result['retryable']) {
+                throw new RuntimeException($err);
+            }
+
+            return;
+        }
 
         if ($channel === 'WHATSAPP_META') {
             $log->update([

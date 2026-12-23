@@ -5,12 +5,14 @@ namespace App\Providers;
 use App\Contracts\OrionAssistantInterface;
 use App\Contracts\TelegramTransportInterface;
 use App\Contracts\WebPushTransportInterface;
+use App\Contracts\WhatsAppTransportInterface;
 use App\Events\OrionTelemetryAlertRaised;
 use App\Listeners\QueueOrionTelemetryAlert;
 use App\Models\User;
 use App\Services\Assistant\OrionAiAssistantService;
 use App\Services\Notifications\TelegramBotClient;
 use App\Services\Notifications\WebPushClient;
+use App\Services\Notifications\WhatsAppClient;
 use App\Support\BranchContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -40,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(BranchContext::class, fn () => new BranchContext);
         $this->app->bind(TelegramTransportInterface::class, TelegramBotClient::class);
         $this->app->bind(WebPushTransportInterface::class, WebPushClient::class);
+        $this->app->bind(WhatsAppTransportInterface::class, WhatsAppClient::class);
         $this->app->bind(OrionAssistantInterface::class, OrionAiAssistantService::class);
     }
 

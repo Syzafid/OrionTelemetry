@@ -30,6 +30,28 @@ return [
             'private_key' => (string) env('WEB_PUSH_PRIVATE_KEY', ''),
             'timeout_sec' => 5,
         ],
+
+        'whatsapp' => [
+            'enabled' => (bool) env('WHATSAPP_ENABLED', false),
+            'driver' => strtolower(trim((string) env('WHATSAPP_DRIVER', 'fonnte'))),
+            'timeout_sec' => (int) env('WHATSAPP_TIMEOUT_SEC', 10),
+            'fonnte' => [
+                'api_url' => (string) env('FONNTE_API_URL', 'https://api.fonnte.com/send'),
+                'token' => (string) env('FONNTE_TOKEN', ''),
+            ],
+            'waha' => [
+                'base_url' => rtrim((string) env('WAHA_BASE_URL', 'http://waha:3000'), '/'),
+                'api_key' => (string) env('WAHA_API_KEY', ''),
+                'session' => (string) env('WAHA_SESSION', 'default'),
+            ],
+            'meta_cloud' => [
+                'api_version' => (string) env('META_WA_API_VERSION', 'v21.0'),
+                'phone_number_id' => (string) env('META_WA_PHONE_NUMBER_ID', ''),
+                'access_token' => (string) env('META_WA_ACCESS_TOKEN', ''),
+                'template_name' => (string) env('META_WA_TEMPLATE_NAME', 'orion_telemetry_alert'),
+                'template_lang' => (string) env('META_WA_TEMPLATE_LANG', 'id'),
+            ],
+        ],
     ],
 
     'assistant' => [
