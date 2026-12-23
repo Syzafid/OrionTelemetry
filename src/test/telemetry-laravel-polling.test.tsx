@@ -7,7 +7,10 @@ import {
   API_URL_STORAGE_KEY,
   AUTH_TOKEN_STORAGE_KEY,
   isLegacyGetDataUrl,
+  loginWithSanctum,
+  normalizeOrionApiBase,
   resolveDefaultPollingUrl,
+  resolveLaravelApiBase,
   shouldDeferLivePolling,
 } from "@/lib/orion-auth";
 
@@ -91,6 +94,53 @@ describe("Laravel polling URL resolution & migration", () => {
         envApiBase: "https://api.oriontelemetry.tech/api/v1",
       }),
     ).toBe("https://custom.example.com/api/v1/fleet/live");
+  });
+
+  it("normalizes malformed/markdown VITE_ORION_API_BASE values and protects login POST URL", async () => {
+    const mdBase =
+      "[https://api.oriontelemetry.tech/api/v1](https://api.oriontelemetry.tech/api/v1)";
+    expect(normalizeOrionApiBase(mdBase)).toBe("https://api.oriontelemetry.tech/api/v1");
+    expect(normalizeOrionApiBase('  "https://api.oriontelemetry.tech/api/v1/" \r\n')).toBe(
+      "https://api.oriontelemetry.tech/api/v1",
+    );
+    expect(normalizeOrionApiBase("api.oriontelemetry.tech/api/v1")).toBe(
+      "https://api.oriontelemetry.tech/api/v1",
+    );
+    expect(normalizeOrionApiBase("not-a-valid-url")).toBeNull();
+    expect(resolveLaravelApiBase(mdBase)).toBe("https://api.oriontelemetry.tech/api/v1");
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          token: "tok-ok",
+          user: {
+            id: 1,
+            name: "Admin",
+            email: "admin@orion.test",
+            role: "BRANCH_ADMIN",
+            branch_id: 1,
+            is_active: true,
+          },
+          active_branch_id: 1,
+          permissions: {},
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const okRes = await loginWithSanctum(mdBase, "admin@orion.test", "secret");
+    expect(okRes.ok).toBe(true);
+    expect(String(fetchSpy.mock.calls[0]?.[0])).toBe(
+      "https://api.oriontelemetry.tech/api/v1/auth/login",
+    );
+
+    fetchSpy.mockClear();
+    const badRes = await loginWithSanctum("invalid-relative-path", "admin@orion.test", "secret");
+    expect(badRes.ok).toBe(false);
+    if (!badRes.ok) {
+      expect(badRes.status).toBe(0);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("defers live polling when Laravel or authRequired lacks token", () => {

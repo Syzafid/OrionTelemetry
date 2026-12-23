@@ -101,6 +101,12 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [endpointUrl, setEndpointUrl] = useState(apiBase ?? "http://localhost:8080/api/v1");
   const [showEndpoint, setShowEndpoint] = useState(false);
+
+  useEffect(() => {
+    if (apiBase && !showEndpoint) {
+      setEndpointUrl(apiBase);
+    }
+  }, [apiBase, showEndpoint]);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [loginTransitionTarget, setLoginTransitionTarget] = useState<string | null>(null);
@@ -133,7 +139,7 @@ function LoginPage() {
     }
 
     setSubmitting(true);
-    const res = await login(email, password, endpointUrl);
+    const res = await login(email, password, showEndpoint ? endpointUrl : (apiBase ?? endpointUrl));
     setSubmitting(false);
 
     if (!res.ok) {

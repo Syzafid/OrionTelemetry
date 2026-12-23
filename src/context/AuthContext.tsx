@@ -8,6 +8,7 @@ import {
   isAuthRequiredEnv,
   loginWithSanctum,
   logoutWithSanctum,
+  normalizeOrionApiBase,
   readStoredActiveBranchId,
   readStoredAuthToken,
   resolveLaravelApiBase,
@@ -36,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const authRequired = isAuthRequiredEnv();
   const apiBase = useMemo(() => {
     if (apiBaseOverride && apiBaseOverride.trim()) {
-      return resolveLaravelApiBase(apiBaseOverride) ?? apiBaseOverride.replace(/\/+$/, "");
+      return normalizeOrionApiBase(apiBaseOverride) ?? resolveLaravelApiBase();
     }
     return resolveLaravelApiBase() ?? (authRequired ? DEFAULT_API_BASE_FALLBACK : null);
   }, [apiBaseOverride, authRequired]);
@@ -105,10 +106,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password: string,
       explicitBase?: string,
     ): Promise<{ ok: true } | OrionAuthErrorResult> => {
-      const targetBase = (explicitBase?.trim() || apiBase || DEFAULT_API_BASE_FALLBACK).replace(
-        /\/+$/,
-        "",
-      );
+      const targetBase =
+        normalizeOrionApiBase(explicitBase) ??
+        normalizeOrionApiBase(apiBase) ??
+        (authRequired ? "" : DEFAULT_API_BASE_FALLBACK);
+
+      if (!targetBase) {
+        return {
+          ok: false,
+          status: 0,
+          message:
+            "Konfigurasi URL server API tidak valid. Pastikan VITE_ORION_API_BASE diawali https://.",
+        };
+      }
 
       const res = await loginWithSanctum(targetBase, email, password);
       if (!res.ok) return res;
@@ -132,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBranchVersion((v) => v + 1);
       return { ok: true };
     },
-    [apiBase],
+    [apiBase, authRequired],
   );
 
   const logout = useCallback(async () => {

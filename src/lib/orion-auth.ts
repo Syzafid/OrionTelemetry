@@ -64,6 +64,60 @@ function readEnv(key: string): string {
   }
 }
 
+/**
+ * Normalizes an API base URL defensively:
+ * - trims whitespace, CR/LF, and surrounding quotes
+ * - extracts target URL if pasted as a Markdown link `[label](https://...)`
+ * - extracts clean `http(s)://...` URL if surrounded by stray characters
+ * - strips trailing slashes and truncates path after `/api/v1` when present
+ * - refuses bare garbage strings so `POST` requests never fall back to relative frontend paths
+ */
+export function normalizeOrionApiBase(raw?: string | null): string | null {
+  if (typeof raw !== "string") return null;
+  let cleaned = raw
+    .replace(/[\r\n\t]+/g, " ")
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, "")
+    .trim();
+  if (!cleaned) return null;
+
+  // Extract URL from Markdown link syntax: [text](https://...)
+  const mdMatch = cleaned.match(/^\[[^\]]*\]\(([^)]+)\)$/);
+  if (mdMatch?.[1]) {
+    cleaned = mdMatch[1].trim().replace(/^["'`]+|["'`]+$/g, "");
+  }
+
+  // If still wrapped in stray chars around an http(s) URL, extract the URL token
+  const embeddedUrlMatch = cleaned.match(/https?:\/\/[^\s"'<>()[\]]+/i);
+  if (embeddedUrlMatch?.[0]) {
+    cleaned = embeddedUrlMatch[0];
+  } else if (/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?\/api\/v1(?:\/|$)/i.test(cleaned)) {
+    cleaned = `https://${cleaned}`;
+  } else if (/^(?:localhost|127\.0\.0\.1)(?::\d+)?\/api\/v1(?:\/|$)/i.test(cleaned)) {
+    cleaned = `http://${cleaned}`;
+  }
+
+  cleaned = cleaned.replace(/\/+$/, "");
+
+  // Allow explicit same-origin relative `/api/v1` only if supplied cleanly
+  if (/^\/api\/v1(?:\/|$)/i.test(cleaned)) {
+    return "/api/v1";
+  }
+
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, "");
+    const apiV1Match = cleanPath.match(/^(.*?\/api\/v1)(?:\/|$)/i);
+    const finalPath = apiV1Match?.[1] ?? cleanPath;
+    return `${parsed.origin}${finalPath}`.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
 export function isLaravelApiUrl(url?: string | null): boolean {
   if (!url) return false;
   return /\/api\/v1(\/|$)/i.test(url);
@@ -73,17 +127,14 @@ export function isLaravelApiUrl(url?: string | null): boolean {
  * Resolves the Laravel `/api/v1` base URL from `VITE_ORION_API_BASE` or a supplied endpoint URL.
  */
 export function resolveLaravelApiBase(apiUrl?: string | null): string | null {
-  const candidate = (apiUrl ?? "").trim();
-  if (candidate && isLaravelApiUrl(candidate)) {
-    const match = candidate.match(/^(https?:\/\/[^/]+)?(.*?\/api\/v1)(?:\/|$)/i);
-    if (match) {
-      return `${match[1] ?? ""}${match[2]}`.replace(/\/+$/, "");
-    }
+  const normalizedCandidate = normalizeOrionApiBase(apiUrl);
+  if (normalizedCandidate && isLaravelApiUrl(normalizedCandidate)) {
+    return normalizedCandidate;
   }
 
-  const envBase = readEnv("VITE_ORION_API_BASE");
+  const envBase = normalizeOrionApiBase(readEnv("VITE_ORION_API_BASE"));
   if (envBase) {
-    return envBase.replace(/\/+$/, "");
+    return envBase;
   }
 
   return null;
@@ -139,12 +190,17 @@ export function resolveDefaultPollingUrl(options?: {
   const fallback = options?.fallbackUrl ?? "http://localhost/dipo_api/get_data.php";
   const rawEnvBase =
     options?.envApiBase !== undefined ? options.envApiBase : readEnv("VITE_ORION_API_BASE");
-  const envBase = (rawEnvBase ?? "").trim().replace(/\/+$/, "");
+  const envBase = normalizeOrionApiBase(rawEnvBase) ?? "";
   const stored = (options?.storedUrl ?? "").trim();
 
   if (envBase) {
     if (stored && !isLegacyGetDataUrl(stored)) {
-      return stored;
+      const normalizedStoredBase = normalizeOrionApiBase(stored);
+      if (normalizedStoredBase) {
+        return /^https?:\/\/[^\s"'<>()[\]]+$/i.test(stored)
+          ? stored.replace(/\/+$/, "")
+          : `${normalizedStoredBase}/fleet/live`;
+      }
     }
     return `${envBase}/fleet/live`;
   }
@@ -286,8 +342,18 @@ export async function loginWithSanctum(
   password: string,
   deviceName = "orion-web-hmi",
 ): Promise<{ ok: true; data: OrionLoginResponse } | OrionAuthErrorResult> {
+  const normalizedBase = normalizeOrionApiBase(apiBase);
+  if (!normalizedBase || (isAuthRequiredEnv() && !/^https?:\/\//i.test(normalizedBase))) {
+    return {
+      ok: false,
+      status: 0,
+      message:
+        "Konfigurasi URL server API tidak valid. Pastikan VITE_ORION_API_BASE berupa URL lengkap https://.../api/v1.",
+    };
+  }
+
   try {
-    const res = await fetch(`${apiBase.replace(/\/+$/, "")}/auth/login`, {
+    const res = await fetch(`${normalizedBase}/auth/login`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
