@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import {
   loadConfigModule,
   loadDiagnosticsModule,
+  loadDtcModule,
   loadFleetModule,
   loadPresenceModule,
   loadWarmupQueueModule,
@@ -20,6 +21,7 @@ const WarmupQueueModule = lazy(loadWarmupQueueModule);
 const DiagnosticsModule = lazy(loadDiagnosticsModule);
 const PresenceModule = lazy(loadPresenceModule);
 const ConfigModule = lazy(loadConfigModule);
+const DtcModule = lazy(loadDtcModule);
 
 function ModuleLoadingFallback() {
   return (
@@ -122,13 +124,19 @@ function Workspace() {
             activeModule === "03" ||
             activeModule === "04" ||
             activeModule === "05" ||
-            activeModule === "06" ? (
+            activeModule === "06" ||
+            activeModule === "07" ? (
               <Suspense fallback={<ModuleLoadingFallback />}>
                 {activeModule === "02" && <FleetModule />}
                 {activeModule === "03" && <WarmupQueueModule />}
                 {activeModule === "04" && <DiagnosticsModule />}
                 {activeModule === "05" && <PresenceModule />}
                 {activeModule === "06" && <ConfigModule />}
+                {activeModule === "07" && (
+                  <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                    <DtcModule />
+                  </div>
+                )}
               </Suspense>
             ) : null}
           </m.div>

@@ -23,8 +23,7 @@ import {
 } from "@/lib/notifications";
 import { isLaravelApiUrl, resolveLaravelApiBase } from "@/lib/orion-auth";
 import {
-  isIosSafariUserAgent,
-  isStandaloneDisplayMode,
+  getWebPushDiagnostics,
   subscribeInstallPrompt,
   type BeforeInstallPromptEvent,
 } from "@/lib/pwa-install";
@@ -80,13 +79,14 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
   const [logStatusFilter, setLogStatusFilter] = useState("");
 
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isStandalone, setIsStandalone] = useState(false);
-  const [isIosSafari, setIsIosSafari] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const [pushDiagnostics, setPushDiagnostics] = useState(() => getWebPushDiagnostics());
 
   useEffect(() => {
-    setIsStandalone(isStandaloneDisplayMode());
-    setIsIosSafari(isIosSafariUserAgent());
-    return subscribeInstallPrompt(setInstallPrompt, () => setIsStandalone(true));
+    setPushDiagnostics(getWebPushDiagnostics());
+    return subscribeInstallPrompt(setInstallPrompt, () => {
+      setPushDiagnostics(getWebPushDiagnostics());
+    });
   }, []);
 
   const browserSupported = isWebPushSupported();
@@ -136,21 +136,36 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
     : "h-9 rounded-[2px] border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   const handleEnableWebPush = async () => {
+    setPushError(null);
+    if (!pushDiagnostics.supported) {
+      const msg = pushDiagnostics.needsIosHomeScreen
+        ? "Di iOS Safari, tekan Bagikan lalu Tambah ke Layar Utama terlebih dahulu agar Web Push aktif."
+        : "Browser ini belum mendukung Notification, PushManager, atau Service Worker.";
+      setPushError(msg);
+      toast.error(msg);
+      return;
+    }
     if (!apiBase || !config?.vapid_public_key) {
-      toast.error("Kunci VAPID Web Push belum dikonfigurasi pada server.");
+      const msg = "Kunci VAPID Web Push belum dikonfigurasi pada server.";
+      setPushError(msg);
+      toast.error(msg);
       return;
     }
     const resolvedBranch =
       activeBranchId ?? (targetBranchId ? Number.parseInt(targetBranchId, 10) : user?.branch_id);
     if (isSuperAdmin && !resolvedBranch) {
-      toast.error("Pilih cabang target terlebih dahulu sebelum mengaktifkan Web Push.");
+      const msg = "Pilih cabang target terlebih dahulu sebelum mengaktifkan Web Push.";
+      setPushError(msg);
+      toast.error(msg);
       return;
     }
 
     try {
       const browserSub = await subscribeCurrentBrowserPush(config.vapid_public_key);
       if (!browserSub) {
-        toast.error("Browser ini tidak mendukung Web Push.");
+        const msg = "Browser ini tidak mendukung pendaftaran Web Push.";
+        setPushError(msg);
+        toast.error(msg);
         return;
       }
       const res = await createNotificationSubscription(apiBase, getAuthHeaders(), {
@@ -163,13 +178,17 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
         notify_dtc: pushNotifyDtc,
       });
       if (!res.ok) {
+        setPushError(res.message);
         toast.error(res.message);
         return;
       }
+      setPushDiagnostics(getWebPushDiagnostics());
       toast.success("Notifikasi Web Push perangkat ini aktif.");
       void refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal mengaktifkan Web Push.");
+      const msg = err instanceof Error ? err.message : "Gagal mengaktifkan Web Push.";
+      setPushError(msg);
+      toast.error(msg);
     }
   };
 
@@ -399,7 +418,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
               type="button"
               onClick={() => void handleEnableWebPush()}
               className={cn(
-                "inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium",
+                "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium sm:min-h-[36px]",
                 isGcui
                   ? "gcui-focus gcui-btn-primary"
                   : "bg-foreground text-background hover:bg-foreground/90",
@@ -412,7 +431,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
               type="button"
               onClick={() => void handleDisableWebPush()}
               className={cn(
-                "inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium",
+                "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium sm:min-h-[36px]",
                 isGcui
                   ? "gcui-focus gcui-btn-secondary"
                   : "border-input bg-background text-foreground hover:bg-secondary",
@@ -424,7 +443,71 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
           </div>
         </div>
 
-        {!isStandalone && (installPrompt || isIosSafari) && (
+        {/* Ringkasan diagnostik perangkat untuk memudahkan aktivasi di HP */}
+        <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+          <div
+            className={cn(
+              "rounded-[2px] border px-3 py-2",
+              isGcui
+                ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)]"
+                : "border-hairline bg-background",
+            )}
+          >
+            <div className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}>
+              Dukungan Browser
+            </div>
+            <div className="mt-0.5 font-semibold">
+              {pushDiagnostics.supported ? "Lengkap (SW + Push)" : "Terbatas"}
+            </div>
+          </div>
+          <div
+            className={cn(
+              "rounded-[2px] border px-3 py-2",
+              isGcui
+                ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)]"
+                : "border-hairline bg-background",
+            )}
+          >
+            <div className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}>
+              Izin Notifikasi
+            </div>
+            <div className="mt-0.5 font-semibold">
+              {pushDiagnostics.permission === "granted"
+                ? "Diizinkan"
+                : pushDiagnostics.permission === "denied"
+                  ? "Diblokir Browser"
+                  : pushDiagnostics.permission === "default"
+                    ? "Belum Diminta"
+                    : "Tidak Didukung"}
+            </div>
+          </div>
+          <div
+            className={cn(
+              "rounded-[2px] border px-3 py-2",
+              isGcui
+                ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)]"
+                : "border-hairline bg-background",
+            )}
+          >
+            <div className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}>
+              Mode Aplikasi
+            </div>
+            <div className="mt-0.5 font-semibold">
+              {pushDiagnostics.isStandalone ? "Terpasang (PWA)" : "Tab Browser"}
+            </div>
+          </div>
+        </div>
+
+        {pushError && (
+          <div
+            role="alert"
+            className="rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2 text-xs text-crimson"
+          >
+            {pushError}
+          </div>
+        )}
+
+        {!pushDiagnostics.isStandalone && (installPrompt || pushDiagnostics.isIosSafari) && (
           <div
             className={cn(
               "flex flex-wrap items-center justify-between gap-2 rounded-[2px] border px-3 py-2 text-xs",
@@ -442,7 +525,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
                   type="button"
                   onClick={() => void handleInstallPwa()}
                   className={cn(
-                    "inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium",
+                    "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium sm:min-h-[34px]",
                     isGcui
                       ? "gcui-focus gcui-btn-secondary"
                       : "border-input bg-background text-foreground hover:bg-secondary",
@@ -455,7 +538,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
             ) : (
               <span className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}>
                 Web Push iOS aktif setelah menekan tombol <strong>Bagikan</strong> lalu{" "}
-                <strong>Tambah ke Layar Utama</strong>.
+                <strong>Tambah ke Layar Utama</strong> dan membuka aplikasi dari layar utama.
               </span>
             )}
           </div>

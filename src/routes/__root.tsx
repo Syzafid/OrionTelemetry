@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 import { OrionLogo } from "@/components/hmi/OrionLogo";
+import { PwaUpdateBanner } from "@/components/shared/PwaUpdateBanner";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { DashboardUiProvider } from "@/context/DashboardUiContext";
@@ -171,6 +172,7 @@ function RootComponent() {
           <DashboardUiProvider>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />
+            <PwaUpdateBanner />
           </DashboardUiProvider>
         </AuthProvider>
       </ThemeProvider>

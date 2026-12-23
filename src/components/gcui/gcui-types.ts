@@ -1,7 +1,7 @@
 import { EXPANDED_YARD_UNITS } from "@/data/mockTelemetry";
 
 export type GcuiViewId =
-  "overview" | "fleet" | "monitoring" | "warmup" | "diagnostics" | "presence" | "config";
+  "overview" | "fleet" | "monitoring" | "warmup" | "diagnostics" | "dtc" | "presence" | "config";
 
 export interface GcuiNavItem {
   id: GcuiViewId;
@@ -58,6 +58,12 @@ export const GCUI_NAV_GROUPS: GcuiNavGroup[] = [
         description: "Parameter mesin CAN bus ISO 15765-4 dan kode gangguan DTC",
       },
       {
+        id: "dtc",
+        label: "DTC Diagnostics",
+        shortLabel: "DTC",
+        description: "Daftar kode DTC aktif, dekoder SAE J2012, dan log riwayat penanganan",
+      },
+      {
         id: "presence",
         label: "Kehadiran & Log",
         shortLabel: "Kehadiran",
@@ -108,6 +114,11 @@ export const GCUI_VIEW_META: Record<
     title: "Diagnostik OBD-II",
     subtitle: "Pembacaan parameter mesin Mode 01 dan daftar kode DTC Read-Only",
   },
+  dtc: {
+    groupLabel: "Operasional",
+    title: "DTC Diagnostics",
+    subtitle: "Siklus hidup kode gangguan SAE J2012, freeze-frame, dan log riwayat teknisi",
+  },
   presence: {
     groupLabel: "Operasional",
     title: "Kehadiran & Log Audit",
@@ -132,6 +143,7 @@ const VIEW_ALIASES: Record<string, GcuiViewId> = {
   pemanasan: "warmup",
   diagnostics: "diagnostics",
   obd: "diagnostics",
+  dtc: "dtc",
   presence: "presence",
   kehadiran: "presence",
   logs: "presence",

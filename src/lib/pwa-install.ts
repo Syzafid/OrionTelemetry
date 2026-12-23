@@ -104,3 +104,140 @@ export function subscribeInstallPrompt(
     window.removeEventListener("appinstalled", handleInstalled);
   };
 }
+
+export interface WebPushDiagnostics {
+  serviceWorker: boolean;
+  pushManager: boolean;
+  notification: boolean;
+  supported: boolean;
+  permission: NotificationPermission | "unsupported";
+  isIosSafari: boolean;
+  isStandalone: boolean;
+  needsIosHomeScreen: boolean;
+}
+
+/**
+ * Ringkasan kesiapan Web Push perangkat ini (aman di SSR dan jsdom).
+ */
+export function getWebPushDiagnostics(win?: Window, userAgent?: string): WebPushDiagnostics {
+  const target = win ?? (typeof window !== "undefined" ? window : undefined);
+  const nav = target?.navigator;
+  const serviceWorker = Boolean(nav && "serviceWorker" in nav);
+  const pushManager = Boolean(target && "PushManager" in target);
+  const notification = Boolean(target && "Notification" in target);
+  const supported = serviceWorker && pushManager && notification;
+
+  let permission: NotificationPermission | "unsupported" = "unsupported";
+  if (notification && target) {
+    try {
+      const notifApi = (target as Window & { Notification?: typeof Notification }).Notification;
+      permission = notifApi?.permission ?? "unsupported";
+    } catch {
+      permission = "unsupported";
+    }
+  }
+
+  const isIosSafari = isIosSafariUserAgent(userAgent ?? nav?.userAgent ?? "");
+  const isStandalone = isStandaloneDisplayMode(target);
+  const needsIosHomeScreen = isIosSafari && !isStandalone;
+
+  return {
+    serviceWorker,
+    pushManager,
+    notification,
+    supported,
+    permission,
+    isIosSafari,
+    isStandalone,
+    needsIosHomeScreen,
+  };
+}
+
+/**
+ * Deteksi Service Worker baru yang berstatus `waiting` agar pengguna HP dapat
+ * memuat ulang versi terbaru ORION tanpa terjebak cache lama.
+ */
+export function subscribeServiceWorkerUpdate(
+  onUpdateReady: (registration: ServiceWorkerRegistration) => void,
+): () => void {
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return () => {};
+  }
+  if (!("serviceWorker" in navigator) || !isSecureOriginForServiceWorker(window)) {
+    return () => {};
+  }
+
+  let disposed = false;
+  let trackedRegistration: ServiceWorkerRegistration | null = null;
+  let trackedInstalling: ServiceWorker | null = null;
+
+  const handleStateChange = () => {
+    if (
+      !disposed &&
+      trackedInstalling?.state === "installed" &&
+      navigator.serviceWorker.controller &&
+      trackedRegistration
+    ) {
+      onUpdateReady(trackedRegistration);
+    }
+  };
+
+  const handleUpdateFound = () => {
+    if (!trackedRegistration) return;
+    if (trackedInstalling) {
+      trackedInstalling.removeEventListener("statechange", handleStateChange);
+    }
+    trackedInstalling = trackedRegistration.installing;
+    if (trackedInstalling) {
+      trackedInstalling.addEventListener("statechange", handleStateChange);
+    }
+  };
+
+  void navigator.serviceWorker
+    .getRegistration("/")
+    .then((reg) => {
+      if (disposed || !reg) return;
+      trackedRegistration = reg;
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        onUpdateReady(reg);
+      }
+      reg.addEventListener("updatefound", handleUpdateFound);
+    })
+    .catch(() => {
+      // Abaikan error saat environment memblokir akses service worker
+    });
+
+  return () => {
+    disposed = true;
+    trackedInstalling?.removeEventListener("statechange", handleStateChange);
+    trackedRegistration?.removeEventListener("updatefound", handleUpdateFound);
+  };
+}
+
+/**
+ * Aktifkan Service Worker baru yang sedang menunggu lalu muat ulang halaman.
+ */
+export function activateWaitingServiceWorker(registration: ServiceWorkerRegistration): void {
+  const waiting = registration.waiting;
+  if (!waiting) {
+    if (typeof window !== "undefined") {
+      window.location.reload();
+    }
+    return;
+  }
+
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener(
+      "controllerchange",
+      () => {
+        if (reloaded) return;
+        reloaded = true;
+        window.location.reload();
+      },
+      { once: true },
+    );
+  }
+
+  waiting.postMessage({ type: "SKIP_WAITING" });
+}

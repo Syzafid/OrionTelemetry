@@ -43,8 +43,8 @@ import {
 import { applyRemoteUpdate } from "@/lib/telemetry-sync";
 import { useAuth } from "@/context/auth-store";
 
-export type ModuleId = "01" | "02" | "03" | "04" | "05" | "06";
-const MODULE_ORDER: ReadonlyArray<ModuleId> = ["01", "02", "03", "04", "05", "06"];
+export type ModuleId = "01" | "02" | "03" | "04" | "05" | "06" | "07";
+const MODULE_ORDER: ReadonlyArray<ModuleId> = ["01", "02", "03", "04", "05", "06", "07"];
 export type DataSource = "SIMULATOR" | "LIVE_API";
 export type ApiStatus = "SANDBOX" | "CONNECTING" | "CONNECTED" | "FALLBACK_ERROR";
 export type FleetScale = 3 | 12;
@@ -76,6 +76,9 @@ const MODULE_PARAM_MAP: Record<string, ModuleId> = {
   "06": "06",
   "6": "06",
   config: "06",
+  "07": "07",
+  "7": "07",
+  dtc: "07",
 };
 
 export interface DeepLinkResolution {

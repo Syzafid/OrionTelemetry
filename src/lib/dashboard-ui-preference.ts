@@ -162,9 +162,9 @@ export function getDashboardUiMeta(ui: DashboardUiId): DashboardUiOptionMeta {
   return DASHBOARD_UI_OPTIONS.find((item) => item.id === ui) ?? DASHBOARD_UI_OPTIONS[0]!;
 }
 
-export type CrossUiModuleId = "01" | "02" | "03" | "04" | "05" | "06";
+export type CrossUiModuleId = "01" | "02" | "03" | "04" | "05" | "06" | "07";
 export type CrossUiGcuiViewId =
-  "overview" | "fleet" | "monitoring" | "warmup" | "diagnostics" | "presence" | "config";
+  "overview" | "fleet" | "monitoring" | "warmup" | "diagnostics" | "dtc" | "presence" | "config";
 export type CrossUiDataSource = "SIMULATOR" | "LIVE_API";
 export type CrossUiFleetScale = 3 | 12;
 
@@ -175,6 +175,7 @@ const MODULE_TO_GCUI_VIEW: Record<CrossUiModuleId, CrossUiGcuiViewId> = {
   "04": "diagnostics",
   "05": "presence",
   "06": "config",
+  "07": "dtc",
 };
 
 const GCUI_VIEW_TO_MODULE: Record<CrossUiGcuiViewId, CrossUiModuleId> = {
@@ -183,6 +184,7 @@ const GCUI_VIEW_TO_MODULE: Record<CrossUiGcuiViewId, CrossUiModuleId> = {
   fleet: "02",
   warmup: "03",
   diagnostics: "04",
+  dtc: "07",
   presence: "05",
   config: "06",
 };
@@ -193,6 +195,7 @@ const GCUI_VIEW_CONTEXT_LABELS: Record<CrossUiGcuiViewId, string> = {
   monitoring: "Monitoring & Topologi",
   warmup: "Antrean Pemanasan",
   diagnostics: "Diagnostik OBD-II",
+  dtc: "DTC Diagnostics",
   presence: "Kehadiran & Log",
   config: "Konfigurasi & Kalibrasi",
 };
@@ -204,6 +207,7 @@ const CLASSIC_MODULE_CONTEXT_LABELS: Record<CrossUiModuleId, string> = {
   "04": "Menu 04 · Diagnostik",
   "05": "Menu 05 · Presensi",
   "06": "Menu 06 · Konfigurasi",
+  "07": "Menu 07 · DTC Diagnostics",
 };
 
 export function mapModuleToGcuiView(moduleId: CrossUiModuleId): CrossUiGcuiViewId {

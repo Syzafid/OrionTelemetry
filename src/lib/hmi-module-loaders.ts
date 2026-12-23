@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { createElement, type ComponentType } from "react";
 import type { ModuleId } from "@/context/TelemetryContext";
 
 export const loadFleetModule = () =>
@@ -15,6 +15,11 @@ export const loadPresenceModule = () =>
 
 export const loadConfigModule = () =>
   import("@/components/hmi/ConfigModule").then((m) => ({ default: m.ConfigModule }));
+
+export const loadDtcModule = () =>
+  import("@/components/shared/DtcDiagnosticsWorkspace").then((m) => ({
+    default: () => createElement(m.DtcDiagnosticsWorkspace, { variant: "classic" }),
+  }));
 
 export const loadCommandPaletteModal = () =>
   import("@/components/hmi/CommandPaletteModal").then((m) => ({
@@ -39,6 +44,7 @@ const MODULE_PREFETCH_LOADERS: Partial<
   "04": loadDiagnosticsModule,
   "05": loadPresenceModule,
   "06": loadConfigModule,
+  "07": loadDtcModule,
 };
 
 const prefetchedKeys = new Set<string>();

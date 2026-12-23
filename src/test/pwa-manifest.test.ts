@@ -2,11 +2,13 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+  getWebPushDiagnostics,
   isIosSafariUserAgent,
   isSecureOriginForServiceWorker,
   isStandaloneDisplayMode,
   registerPwaServiceWorkerSafely,
   subscribeInstallPrompt,
+  subscribeServiceWorkerUpdate,
 } from "@/lib/pwa-install";
 
 interface ManifestIcon {
@@ -150,5 +152,35 @@ describe("pwa-install pure helpers", () => {
         location: { protocol: "http:", hostname: "192.168.1.25" },
       } as unknown as Window),
     ).toBe(false);
+  });
+
+  it("reports Web Push diagnostics and iOS Home Screen guidance accurately", () => {
+    const iosUa =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+    const iosDiag = getWebPushDiagnostics(
+      {
+        matchMedia: () => ({ matches: false }),
+        navigator: { userAgent: iosUa, standalone: false },
+      } as unknown as Window,
+      iosUa,
+    );
+    expect(iosDiag.isIosSafari).toBe(true);
+    expect(iosDiag.isStandalone).toBe(false);
+    expect(iosDiag.needsIosHomeScreen).toBe(true);
+    expect(iosDiag.supported).toBe(false);
+
+    const cleanup = subscribeServiceWorkerUpdate(vi.fn());
+    expect(typeof cleanup).toBe("function");
+    cleanup();
+  });
+
+  it("keeps public/sw.js free of API caching and handles SKIP_WAITING + icon-192", () => {
+    const swPath = path.resolve(process.cwd(), "public", "sw.js");
+    const sw = readFileSync(swPath, "utf8");
+    expect(sw).toContain("SKIP_WAITING");
+    expect(sw).toContain("/icons/icon-192.png");
+    expect(sw).toContain("renotify: true");
+    expect(sw).not.toContain("respondWith(");
+    expect(sw).not.toContain("caches.open(");
   });
 });

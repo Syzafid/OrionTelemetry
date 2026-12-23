@@ -17,6 +17,7 @@ import {
 import {
   loadGcuiConfigPage,
   loadGcuiDiagnosticsPage,
+  loadGcuiDtcPage,
   loadGcuiFleetTablePage,
   loadGcuiMonitoringPage,
   loadGcuiOverviewPage,
@@ -40,6 +41,7 @@ const GcuiFleetTablePage = lazy(loadGcuiFleetTablePage);
 const GcuiMonitoringPage = lazy(loadGcuiMonitoringPage);
 const GcuiWarmupPage = lazy(loadGcuiWarmupPage);
 const GcuiDiagnosticsPage = lazy(loadGcuiDiagnosticsPage);
+const GcuiDtcPage = lazy(loadGcuiDtcPage);
 const GcuiPresencePage = lazy(loadGcuiPresencePage);
 const GcuiConfigPage = lazy(loadGcuiConfigPage);
 
@@ -49,6 +51,7 @@ const GCUI_VIEW_ORDER: ReadonlyArray<GcuiViewId> = [
   "monitoring",
   "warmup",
   "diagnostics",
+  "dtc",
   "presence",
   "config",
 ];
@@ -59,8 +62,9 @@ const GCUI_VIEW_SHORTCUTS: ReadonlyArray<{ key: string; view: GcuiViewId; label:
   { key: "Alt+3", view: "monitoring", label: "Monitoring & Topologi" },
   { key: "Alt+4", view: "warmup", label: "Antrean Pemanasan" },
   { key: "Alt+5", view: "diagnostics", label: "Diagnostik OBD-II" },
-  { key: "Alt+6", view: "presence", label: "Kehadiran & Log" },
-  { key: "Alt+7", view: "config", label: "Konfigurasi & Kalibrasi" },
+  { key: "Alt+6", view: "dtc", label: "DTC Diagnostics" },
+  { key: "Alt+7", view: "presence", label: "Kehadiran & Log" },
+  { key: "Alt+8", view: "config", label: "Konfigurasi & Kalibrasi" },
 ];
 
 function playGcuiCriticalChime(): void {
@@ -293,6 +297,14 @@ export function GcuiShell() {
       }).length,
     [units, configs],
   );
+  const dtcCount = useMemo(
+    () =>
+      units.filter(
+        (u) =>
+          (u.telemetry.dtc_cnt ?? 0) > 0 || Boolean(u.telemetry.dtc && u.telemetry.dtc !== "NONE"),
+      ).length,
+    [units],
+  );
 
   const drawerUnit = useMemo(
     () => (drawerUnitId ? (units.find((u) => u.unit_id === drawerUnitId) ?? null) : null),
@@ -351,12 +363,13 @@ export function GcuiShell() {
             onMobileOpenChange={setMobileNavOpen}
             criticalCount={statusCounts.CRITICAL}
             warmupCount={warmupCount}
+            dtcCount={dtcCount}
             lastSyncTime={lastSyncTime}
           />
 
           <main
             ref={mainRef}
-            className="min-w-0 flex-1 overflow-y-auto overflow-x-clip gcui-scroll pb-20 lg:pb-0"
+            className="min-w-0 flex-1 overflow-y-auto overflow-x-clip gcui-scroll pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0"
           >
             <GcuiPrintHeader lastSyncTime={lastSyncTime} />
 
@@ -420,6 +433,7 @@ export function GcuiShell() {
                   )}
                   {activeView === "warmup" && <GcuiWarmupPage onInspectUnit={handleInspectUnit} />}
                   {activeView === "diagnostics" && <GcuiDiagnosticsPage />}
+                  {activeView === "dtc" && <GcuiDtcPage />}
                   {activeView === "presence" && (
                     <GcuiPresencePage onInspectUnit={handleInspectUnit} />
                   )}

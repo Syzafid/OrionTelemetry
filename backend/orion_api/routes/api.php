@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BranchController;
 use App\Http\Controllers\Api\V1\DeviceCredentialController;
 use App\Http\Controllers\Api\V1\DiagnosticMetricController;
+use App\Http\Controllers\Api\V1\DtcController;
 use App\Http\Controllers\Api\V1\ExportController;
 use App\Http\Controllers\Api\V1\FleetSnapshotController;
 use App\Http\Controllers\Api\V1\NodeMutationController;
@@ -87,6 +88,25 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:diagnostics.view');
             Route::get('/units/{unit_id}/diagnostics/metrics/{metric}/csv', [DiagnosticMetricController::class, 'exportCsv'])
                 ->middleware('can:diagnostics.view');
+
+            // DTC Diagnostics & Historical Logs
+            Route::get('/dtc/summary', [DtcController::class, 'summary'])
+                ->middleware('can:diagnostics.view');
+            Route::get('/dtc/active', [DtcController::class, 'active'])
+                ->middleware('can:diagnostics.view');
+            Route::get('/dtc/logs', [DtcController::class, 'logs'])
+                ->middleware('can:diagnostics.view');
+            Route::get('/dtc/logs/export', [DtcController::class, 'exportCsv'])
+                ->middleware('can:diagnostics.view');
+            Route::get('/dtc/{id}', [DtcController::class, 'show'])
+                ->whereNumber('id')
+                ->middleware('can:diagnostics.view');
+            Route::patch('/dtc/{id}/acknowledge', [DtcController::class, 'acknowledge'])
+                ->whereNumber('id')
+                ->middleware('can:ops.ticket.manage');
+            Route::post('/dtc/{id}/ticket', [DtcController::class, 'createTicket'])
+                ->whereNumber('id')
+                ->middleware('can:ops.ticket.manage');
 
             // Notification Config, Subscriptions & Logs
             Route::get('/notifications/config', [NotificationController::class, 'config']);

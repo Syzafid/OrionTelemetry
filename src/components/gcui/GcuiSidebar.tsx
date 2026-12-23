@@ -32,6 +32,7 @@ interface GcuiSidebarProps {
   onMobileOpenChange: (open: boolean) => void;
   criticalCount: number;
   warmupCount: number;
+  dtcCount?: number;
   lastSyncTime: string | null;
 }
 
@@ -42,6 +43,7 @@ function SidebarNavContent({
   collapsed,
   criticalCount,
   warmupCount,
+  dtcCount = 0,
   onCloseMobile,
 }: {
   scopeId: "desktop" | "mobile";
@@ -50,6 +52,7 @@ function SidebarNavContent({
   collapsed: boolean;
   criticalCount: number;
   warmupCount: number;
+  dtcCount?: number;
   onCloseMobile?: () => void;
 }) {
   return (
@@ -69,7 +72,13 @@ function SidebarNavContent({
               const Icon = GCUI_NAV_ICON_MAP[item.id];
               const isActive = activeView === item.id;
               const badgeCount =
-                item.id === "fleet" ? criticalCount : item.id === "warmup" ? warmupCount : 0;
+                item.id === "fleet"
+                  ? criticalCount
+                  : item.id === "warmup"
+                    ? warmupCount
+                    : item.id === "dtc"
+                      ? dtcCount
+                      : 0;
 
               const buttonEl = (
                 <button
@@ -123,7 +132,7 @@ function SidebarNavContent({
                         aria-hidden="true"
                         className={cn(
                           "absolute -right-1 -top-1 h-2 w-2 rounded-full ring-2 ring-[var(--gc-surface)]",
-                          item.id === "fleet"
+                          item.id === "fleet" || item.id === "dtc"
                             ? "bg-[var(--gc-badge-danger-bg)]"
                             : "bg-[var(--gc-badge-warning-bg)]",
                         )}
@@ -136,7 +145,7 @@ function SidebarNavContent({
                     <span
                       className={cn(
                         "gcui-mono relative z-10 shrink-0 text-xs font-medium",
-                        item.id === "fleet"
+                        item.id === "fleet" || item.id === "dtc"
                           ? "text-[var(--gc-danger)]"
                           : "text-[var(--gc-ink-muted)]",
                       )}
@@ -184,6 +193,7 @@ export function GcuiSidebar({
   onMobileOpenChange,
   criticalCount,
   warmupCount,
+  dtcCount = 0,
   lastSyncTime,
 }: GcuiSidebarProps) {
   const { selected, dataSource, setDataSource, apiUrl, fleetScale, setFleetScale } = useTelemetry();
@@ -217,6 +227,7 @@ export function GcuiSidebar({
           collapsed={collapsed}
           criticalCount={criticalCount}
           warmupCount={warmupCount}
+          dtcCount={dtcCount}
         />
 
         <div className="shrink-0 space-y-1 border-t border-[var(--gc-border)] p-2">
@@ -350,6 +361,7 @@ export function GcuiSidebar({
             collapsed={false}
             criticalCount={criticalCount}
             warmupCount={warmupCount}
+            dtcCount={dtcCount}
             onCloseMobile={() => onMobileOpenChange(false)}
           />
 

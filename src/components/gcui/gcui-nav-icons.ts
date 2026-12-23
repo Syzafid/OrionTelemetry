@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   MapPin,
   Server,
+  ShieldAlert,
   SlidersHorizontal,
   Stethoscope,
   type LucideIcon,
@@ -16,6 +17,7 @@ export const GCUI_NAV_ICON_MAP: Record<GcuiViewId, LucideIcon> = {
   monitoring: Activity,
   warmup: Flame,
   diagnostics: Stethoscope,
+  dtc: ShieldAlert,
   presence: MapPin,
   config: SlidersHorizontal,
 };

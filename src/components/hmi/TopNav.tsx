@@ -67,6 +67,7 @@ const MODULES: { id: ModuleId; label: string }[] = [
   { id: "04", label: "OBD-II Diagnostik" },
   { id: "05", label: "Presensi & Log" },
   { id: "06", label: "Konfigurasi Node" },
+  { id: "07", label: "DTC Diagnostics" },
 ];
 
 /**
@@ -244,6 +245,7 @@ export function TopNav() {
           "4": "04",
           "5": "05",
           "6": "06",
+          "7": "07",
         };
         const mod = keyMap[e.key];
         if (mod) {
@@ -265,6 +267,9 @@ export function TopNav() {
       : "text-amber";
 
   const inYardUnits = units.filter((u) => u.in_yard);
+  const activeDtcUnitCount = units.filter(
+    (u) => (u.telemetry.dtc_cnt ?? 0) > 0 || Boolean(u.telemetry.dtc && u.telemetry.dtc !== "NONE"),
+  ).length;
   const activeOnlineUnits = units.filter((u) => getUnitConnectionState(u, live).isOnline);
   const onlineCount = activeOnlineUnits.length;
   const totalCount = units.length;
@@ -906,6 +911,11 @@ export function TopNav() {
                     {mod.id}
                   </span>
                   <span className="relative z-10">{mod.label}</span>
+                  {mod.id === "07" && activeDtcUnitCount > 0 && (
+                    <span className="num relative z-10 rounded-[2px] border border-crimson/50 bg-crimson/15 px-1.5 py-0.5 text-xs font-semibold text-crimson">
+                      {activeDtcUnitCount}
+                    </span>
+                  )}
                   {on && (
                     <m.span
                       layoutId="module-tab-indicator"

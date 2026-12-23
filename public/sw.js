@@ -8,6 +8,12 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const url = event.request.url || "";
   if (url.includes("/api/") || url.includes("/dipo_api/")) {
@@ -20,13 +26,22 @@ self.addEventListener("push", (event) => {
     title: "ORION Notifikasi Armada",
     body: "Pembaruan telemetri penting diterima.",
     url: "/gcui/dashboard",
-    tag: "orion-alert",
+    tag: `orion-alert-${Date.now()}`,
+    requireInteraction: false,
   };
 
   if (event.data) {
     try {
       const parsed = event.data.json();
       if (parsed && typeof parsed === "object") {
+        const eventType =
+          typeof parsed.event_type === "string" && parsed.event_type ? parsed.event_type : "";
+        const unitId = typeof parsed.unit_id === "string" && parsed.unit_id ? parsed.unit_id : "";
+        const isCritical =
+          parsed.severity === "critical" ||
+          eventType === "CRITICAL_BATTERY" ||
+          eventType === "DTC_ALERT";
+
         payload = {
           title: typeof parsed.title === "string" && parsed.title ? parsed.title : payload.title,
           body: typeof parsed.body === "string" && parsed.body ? parsed.body : payload.body,
@@ -34,9 +49,10 @@ self.addEventListener("push", (event) => {
           tag:
             typeof parsed.tag === "string" && parsed.tag
               ? parsed.tag
-              : typeof parsed.event_type === "string" && parsed.event_type
-                ? `orion-${parsed.event_type}-${parsed.unit_id || "unit"}`
-                : payload.tag,
+              : eventType
+                ? `orion-${eventType}-${unitId || "unit"}-${Date.now()}`
+                : `orion-alert-${Date.now()}`,
+          requireInteraction: isCritical,
         };
       }
     } catch {
@@ -51,9 +67,10 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(payload.title, {
       body: payload.body,
       icon: "/icons/icon-192.png",
-      badge: "/favicon.ico",
+      badge: "/icons/icon-192.png",
       tag: payload.tag,
       renotify: true,
+      requireInteraction: payload.requireInteraction,
       data: { url: payload.url },
     }),
   );
@@ -65,16 +82,20 @@ self.addEventListener("notificationclick", (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if ("focus" in client) {
-          return client.focus().then((focused) => {
-            if (focused && "navigate" in focused && typeof focused.navigate === "function") {
-              return focused.navigate(targetUrl).catch(() => focused);
-            }
-            return focused;
-          });
-        }
+      const origin = self.location ? self.location.origin : "";
+      const sameOriginClient = clientList.find(
+        (c) => "focus" in c && (!origin || (c.url && c.url.startsWith(origin))),
+      );
+
+      if (sameOriginClient && "focus" in sameOriginClient) {
+        return sameOriginClient.focus().then((focused) => {
+          if (focused && "navigate" in focused && typeof focused.navigate === "function") {
+            return focused.navigate(targetUrl).catch(() => focused);
+          }
+          return focused;
+        });
       }
+
       if (self.clients.openWindow) {
         return self.clients.openWindow(targetUrl);
       }

@@ -30,6 +30,7 @@ class TelemetryIngestService
     public function __construct(
         private readonly VinDecoderService $vinDecoder,
         private readonly BranchContext $branchContext,
+        private readonly DtcLifecycleService $dtcLifecycle,
     ) {}
 
     /**
@@ -373,6 +374,9 @@ class TelemetryIngestService
                     if ($incomingVin !== '') {
                         $this->vinDecoder->processIncomingEcuVin($vehicle, $incomingVin, $branchId);
                     }
+
+                    // Sync DTC lifecycle (deduplicate active codes, snapshot freeze-frame, auto-clear on healthy CAN)
+                    $this->dtcLifecycle->syncFromTelemetry($branchId, $headerNodeId, $newestBatchRec, now());
 
                     // Alert audit & auto-ticket (strictly separated: ce8871c behavior)
                     if ($isBatteryCrit || $hasActiveDtc || $hasSilentDtc) {

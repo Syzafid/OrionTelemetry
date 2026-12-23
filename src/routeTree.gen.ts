@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClassicRouteImport } from './routes/classic'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as DtcRouteImport } from './routes/dtc'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as GcuiIndexRouteImport } from './routes/gcui/index'
 import { Route as GcuiDashboardRouteImport } from './routes/gcui/dashboard'
@@ -29,6 +30,11 @@ const ClassicRoute = ClassicRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DtcRoute = DtcRouteImport.update({
+  id: '/dtc',
+  path: '/dtc',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/classic': typeof ClassicRoute
   '/dashboard': typeof DashboardRoute
+  '/dtc': typeof DtcRoute
   '/login': typeof LoginRoute
   '/gcui/dashboard': typeof GcuiDashboardRoute
   '/gcui/': typeof GcuiIndexRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/classic': typeof ClassicRoute
   '/dashboard': typeof DashboardRoute
+  '/dtc': typeof DtcRoute
   '/login': typeof LoginRoute
   '/gcui/dashboard': typeof GcuiDashboardRoute
   '/gcui': typeof GcuiIndexRoute
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/classic': typeof ClassicRoute
   '/dashboard': typeof DashboardRoute
+  '/dtc': typeof DtcRoute
   '/login': typeof LoginRoute
   '/gcui/dashboard': typeof GcuiDashboardRoute
   '/gcui/': typeof GcuiIndexRoute
@@ -75,14 +84,28 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/classic' | '/dashboard' | '/login' | '/gcui/dashboard' | '/gcui/'
+    | '/'
+    | '/classic'
+    | '/dashboard'
+    | '/dtc'
+    | '/login'
+    | '/gcui/dashboard'
+    | '/gcui/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/classic' | '/dashboard' | '/login' | '/gcui/dashboard' | '/gcui'
+  to:
+    | '/'
+    | '/classic'
+    | '/dashboard'
+    | '/dtc'
+    | '/login'
+    | '/gcui/dashboard'
+    | '/gcui'
   id:
     | '__root__'
     | '/'
     | '/classic'
     | '/dashboard'
+    | '/dtc'
     | '/login'
     | '/gcui/dashboard'
     | '/gcui/'
@@ -92,6 +115,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ClassicRoute: typeof ClassicRoute
   DashboardRoute: typeof DashboardRoute
+  DtcRoute: typeof DtcRoute
   LoginRoute: typeof LoginRoute
   GcuiDashboardRoute: typeof GcuiDashboardRoute
   GcuiIndexRoute: typeof GcuiIndexRoute
@@ -118,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dtc': {
+      id: '/dtc'
+      path: '/dtc'
+      fullPath: '/dtc'
+      preLoaderRoute: typeof DtcRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -148,6 +179,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ClassicRoute: ClassicRoute,
   DashboardRoute: DashboardRoute,
+  DtcRoute: DtcRoute,
   LoginRoute: LoginRoute,
   GcuiDashboardRoute: GcuiDashboardRoute,
   GcuiIndexRoute: GcuiIndexRoute,

@@ -23,6 +23,11 @@ export const loadGcuiDiagnosticsPage = () =>
     default: m.GcuiDiagnosticsPage,
   }));
 
+export const loadGcuiDtcPage = () =>
+  import("@/components/gcui/GcuiDtcPage").then((m) => ({
+    default: m.GcuiDtcPage,
+  }));
+
 export const loadGcuiPresencePage = () =>
   import("@/components/gcui/GcuiPresencePage").then((m) => ({
     default: m.GcuiPresencePage,
