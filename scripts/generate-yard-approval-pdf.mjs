@@ -14,187 +14,307 @@ import path from "node:path";
  *    `docs/static/img/pcb-v2-step22ag-atas.jpg` dan `docs/static/img/pcb-v2-step22ag-bawah-cermin.jpg`.
  *    Foto fisik hasil perakitan aktual berada di `docs/static/img/pcb-v2-fisik-*.jpg` (Lampiran E).
  * 2. Ubah angka terukur atau status gerbang pada objek `APPROVAL_DOC_MEMO` di bawah.
- * 3. Jalankan `npm run pdf:yard-approval` untuk mencetak ulang 9 halaman PDF ke:
+ * 3. Jalankan `npm run pdf:yard-approval` untuk mencetak ulang 11 halaman PDF ke:
  *    `docs/static/pdf/ORION_Dokumen_Izin_Teknis_Gudang.pdf`.
  */
 export const APPROVAL_DOC_MEMO = {
-  docCode: "ORION-DOC-YARD-02 / Rev 4.0",
+  docCode: "ORION-DOC-YARD-02 / Rev 5.0",
   dateLabel: "Desember 2026",
-  hardwareRef: "Perangkat Keras PCB ORION v2.0 Step 2.2-AG (70 x 50 mm) · Firmware v1.6.2 (Auto-CAN ISO 15765-4)",
+  hardwareRef:
+    "Perangkat Keras PCB ORION v2.0 Step 2.2-AG (70 x 50 mm) · Firmware v1.6.4 (Auto-CAN ISO 15765-4)",
   title:
     'Dokumen Teknis Uji Coba Perangkat Pemantau Aki & Diagnostik OBD-II "ORION v2.0" pada Unit Kendaraan Gudang',
   executiveSummary:
-    "Dokumen ini merangkum cara kerja, jalur kabel, kondisi fisik perakitan aktual PCB ORION v2.0 (Step 2.2-AG), serta rencana pengujian meja sebelum uji coba terbatas pada unit kendaraan operasional di gudang. Uji coba bertujuan memverifikasi pembacaan data diagnostik CAN bus / OBD-II (ISO 15765-4 11/29-bit x 500/250 kbps otomatis pada firmware v1.6.2), pemantauan tegangan aki 12V, serta mode tidur hemat daya secara non-invasif tanpa memotong kabel asli kendaraan. Seluruh hasil fisik rakitan dan cek komponen dipisahkan tegas dari pengukuran listrik berdaya penuh yang dijadwalkan sebelum instalasi di kendaraan.",
+    "Dokumen ini merangkum arsitektur perangkat keras, skema jalur kabel, arsitektur perangkat lunak Laravel multi-cabang, serta hasil pengujian meja dan uji lapangan terbatas perangkat ORION v2.0 (PCB Step 2.2-AG, Firmware v1.6.4). Perangkat telah lulus uji integrasi meja end-to-end (2026-12-18) dan uji lapangan terbatas non-invasif pada unit practice Mitsubishi Xpander 2017 (VIN MK2NCWTARHJ000206, 2026-12-19) tanpa memotong kabel asli kendaraan. Dokumen memisahkan tegas angka terukur dari empat gerbang fisik akhir sebelum uji parkir berhari-hari tanpa pengawasan.",
   architectureItems: [
     {
       block: "Mikrokontroler Utama",
-      spec: "ESP32 DevKit V1 (30-Pin Base) · Firmware v1.6.2",
+      spec: "ESP32 DevKit V1 (30-Pin Base) · Firmware v1.6.4",
       detail:
-        "Mengelola sampling berkala tegangan aki, komunikasi I2C/CAN (deteksi otomatis 4 varian ISO 15765-4 CAN secara Listen-Only pasif), penyimpanan cadangan 2-tingkat, serta aturan keselamatan H8 (suplai +12V dan USB pemrograman dilarang aktif bersamaan).",
+        "Menjalankan deteksi otomatis 4 protokol ISO 15765-4 CAN secara Listen-Only, akses 100% Read-Only Mode 0x01/0x03/0x07/0x09 (Mode 0x04 dilarang), Anti-ETACS Bus Silence, Engine ECU Lock (0x7E0 -> 0x7E8), estimasi BBM Speed-Density non-MAF, Auto-VIN, perbaikan ce8871c, autentikasi X-Device-Token, ORION_WIFI_DEBUG_CONSOLE 0 (produksi), serta aturan keselamatan H8.",
     },
     {
       block: "Transceiver CAN Bus",
       spec: "WCMCU-230 (SN65HVD230) · CRX=GPIO4, CTX=GPIO5",
       detail:
-        "Terhubung ke pin 6 (CAN_H) & pin 14 (CAN_L) port OBD-II dalam mode diagnostik 100% read-only (Mode 0x01/0x03/0x07/0x09; Mode 0x04 dilarang keras). Resistor terminasi SMD 121 (120 Ohm) bawaan modul sudah dilepas fisik agar tidak membebani impedansi bus CAN mobil.",
+        "Terhubung ke pin 6 (CAN_H) & pin 14 (CAN_L) port OBD-II dalam mode diagnostik pasif/read-only. Resistor terminasi SMD 121 (120 Ohm) bawaan modul sudah dilepas fisik sehingga tidak menambah beban impedansi pada bus CAN kendaraan.",
     },
     {
       block: "Regulator Daya",
       spec: "Buck Converter MP1584 (3,3 V Fix · Common Ground)",
       detail:
-        "Menurunkan +12V menjadi 3,3 V konstan dengan jalur ground tersambung ke cincin ground 0,6 mm. Modul bertumpu tinggi di atas kombinasi header female pada PCB dan header male pada modul sehingga terpisah lega dari seluruh komponen bawah.",
+        "Menurunkan +12V menjadi 3,3 V konstan dengan jalur ground tersambung ke cincin ground 0,6 mm. Modul bertumpu tinggi di atas kombinasi header female pada PCB dan header male pada modul sehingga terpisah lega dari komponen di bawahnya.",
     },
     {
       block: "Real-Time Clock (RTC)",
       spec: "ZS-042 (DS3231) · SDA=GPIO21, SCL=GPIO22, SQW=GPIO32",
       detail:
-        "Dipasang terangkat menggunakan kombinasi header female dan male (baterai CR2032 menghadap atas). LED indikator dan rangkaian charger baterai telah dilepas untuk mencegah arus bocor dan overcharge baterai koin primer.",
+        "Dipasang terangkat menggunakan kombinasi header female dan male (baterai CR2032 menghadap atas). LED indikator daya dan rangkaian pengisi baterai koin sudah dilepas untuk mencegah arus bocor dan overcharge baterai primer.",
     },
     {
       block: "Power Gating & Konektor Terpisah",
       spec: "Q1 AO3401A (CAN, GPIO26) & Q2/Q3 (ADC, GPIO27) · Dual JST-XH",
       detail:
-        "Q1 memutus 3V3_CAN saat tidur; Q2/Q3 memutus pembagi R1 100 kOhm / R2 27 kOhm (0 uA bocor). Input daya J1_PWR (c2r7-r8) dan sinyal CAN J1_CAN (c2r2-r3) dipisah 3 lubang kosong (c2r4-r6) dengan wiring kawat email 24 AWG 0,5 mm dan cincin GND 0,6 mm.",
+        "Q1 memutus 3V3_CAN saat tidur; Q2/Q3 memutus pembagi R1 100 kOhm / R2 27 kOhm (0 uA bocor). Input daya J1_PWR (c2r7-r8) dan sinyal CAN J1_CAN (c2r2-r3) dipisah 3 lubang kosong (c2r4-r6, celah 5,30 mm) memakai kawat email 24 AWG dan cincin GND 0,6 mm.",
     },
   ],
   testResults: [
     {
-      parameter: "Perakitan Fisik PCB & Kelonggaran Header",
-      status: "TERVERIFIKASI FISIK",
+      parameter: "Uji Integrasi Meja End-to-End (2026-12-18)",
+      status: "LULUS",
       result:
-        "Seluruh komponen & jalur solder bawah (Step 2.2-AG) selesai dirakit; J1_PWR digeser ke c2r7-r8 (selisih 3 lubang dari J1_CAN). Header female+male menaikkan posisi MP1584 (3,3V Fix), WCMCU-230, & ZS-042 tinggi aman tanpa butuh isolasi Kapton di PCB utama; jarak Dupont Header c23 lolos longgar (G2).",
+        "Pasca-cuci residu flux: boot=78, seq=13844..13848, adc_off_mv=142 mV (noise floor normal ADC_11db saat Q2/Q3 OFF), adc_on_mv=2298 mV (v_bat_calc=11,351 V), DS3231 rtc_ok=true (27,75 C, sinkron NTP), can_loopback_ok=true, littlefs_ok=true, free_heap=210.188 B, active_ms=199 ms, Piggyback ACK sinkron (cal_slope=0.0047017, cal_offset=0.5466, pending_ack=false).",
       meaning:
-        "Eliminasi risiko gesekan/hubung singkat antarlapis modul terhadap komponen bawah (Q1/C1/C3/JV1) serta mencegah tertukarnya konektor daya (+12V merah c2r7, GND hitam c2r8) dengan port sinyal CAN.",
+        "Membuktikan subsistem PCB v2.0, RTC, CAN loopback, memori LittleFS, serta pengiriman HTTPS + Piggyback ACK berfungsi utuh setelah pembersihan flux.",
     },
     {
-      parameter: "Proteksi arus lebih (sekring)",
-      status: "DESAIN / SIAP PASANG",
+      parameter: "Uji Lapangan Mitsubishi Xpander 2017 (2026-12-19)",
+      status: "LULUS TERBATAS",
       result:
-        "Sekring 500 mA time-lag (slow-blow) pada jalur masuk +12V (c2r7 merah) untuk perkiraan beban kerja nominal ORION sekitar 0,20-0,25 A, atau opsi sekring 500 mA fast-blow / 1 A fast-blow sesuai ketebalan konduktor.",
+        "10:20:32-10:32:28 WIB (11 menit 56 detik), 98 paket RAW (19 standby kontak OFF dengan PID ECU 0 tanpa fabrikasi; 79 mesin hidup), can_ok=98/98 (100%), active_ms rata-rata 219,73 ms. Auto-VIN Mode 0x09 terbaca MK2NCWTARHJ000206 (MITSUBISHI XPANDER 2017, Indonesia). 12 PID aktif: RPM 730-1.140, coolant 61->84 C, IAT 33-42 C, MAP 26-33 kPa, load 0-33,7%, TPS 13,3-16,5%, ign 9-31 deg, fuel_rate_lh Speed-Density 0,64-1,12 L/h, o2_v 0,08-0,90 V, stft_pct -3,1%..+6,2%, run_time_s s/d 524 s, ecu_v 12,52-13,99 V. Empat PID 0 wajar (speed_kmh diam, maf_gs non-MAF, fuel_pct & dist_clr_km tidak didukung/nol).",
       meaning:
-        "Jika terjadi korsleting pada modul, sekring putus di batas pengaman (di atas beban 0,20-0,25 A) sebelum arus berlebih membebani jalur kelistrikan mobil.",
+        "Memvalidasi pembacaan CAN OBD-II non-invasif, Auto-VIN, serta perhitungan Speed-Density non-MAF pada mobil nyata tanpa mengganggu jaringan kendaraan.",
     },
     {
-      parameter: "Proteksi polaritas & lonjakan transien",
+      parameter: "DTC Bawaan Unit Practice & Burst Sync",
+      status: "LULUS (PATCH v1.6.4)",
+      result:
+        "Unit latihan memiliki 1 gangguan/MIL bawaan bengkel (bukan disebabkan ORION). ORION membaca dtc_cnt=1 secara read-only tanpa mengubah MIL; edge case label CRITICAL_BATTERY saat Mode 0x03 kosong sudah diperbaiki di commit ce8871c (fallback Mode 0x07 + pemisahan alarm aki dari DTC). Burst Sync mengirim 5 rekaman antrean luring (seq 14991-14995) otomatis pada 10:20:32 WIB.",
+      meaning:
+        "Menjamin data tetap utuh saat jaringan putus sementara dan mencegah alarm aki palsu akibat kode DTC pending.",
+    },
+    {
+      parameter: "Offset Kalibrasi v_bat vs ecu_v & Box X5",
+      status: "DALAM PENYEMPURNAAN",
+      result:
+        "Selisih rata-rata v_bat terhadap ecu_v tercatat +0,82 V (14,60 V vs 13,78 V) karena cal_offset=0.5466 masih berasal dari kalibrasi baterai 3S 18650 di meja. Prototipe Box X5 (145 x 95 x 50 mm) sudah dirakit dan diuji di kabin dengan rumah sekring in-line 500 mA di dalam kotak; finishing tutup, busa EVA, stiker H8, dan opsi sekring kabel luar masih dijadwalkan.",
+      meaning:
+        "Kalibrasi ulang SOP C.1 langsung di terminal aki mobil menutup offset tegangan sebelum pemantauan jangka panjang.",
+    },
+    {
+      parameter: "Proteksi Arus Lebih, Polaritas & Transien",
       status: "TERUJI KOMPONEN",
       result:
-        "Dioda Schottky D1 1N5819 terukur pada uji komponen 0,15-0,35 V untuk proteksi polaritas terbalik, dipasangkan dengan dioda TVS P6KE18A paralel ke GND (c4r4-r5).",
+        "Sekring in-line 500 mA time-lag terpasang pada jalur masuk +12V (di atas beban nominal 0,20-0,25 A). Dioda Schottky D1 1N5819 terukur 0,15-0,35 V (anti-balik), berpasangan dengan TVS P6KE18A paralel ke GND (c4r4-r5).",
       meaning:
-        "Dioda D1 menahan aliran arus bila pemasangan +12V dan GND tertukar, sedangkan dioda TVS membuang lonjakan tegangan sesaat di atas 18 V menuju cincin ground.",
+        "Memutus arus lebih jika terjadi korsleting, menahan polaritas terbalik, serta membuang lonjakan tegangan > 18 V ke ground.",
     },
     {
-      parameter: "Sakelar daya CAN (Q1 / GPIO26)",
-      status: "TERUJI MEJA AWAL",
+      parameter: "Sakelar Daya Q1 (CAN) & MOSFET AO3401A",
+      status: "TERVERIFIKASI",
       result:
-        "Uji awal rangkaian Q1 mencatat OFF = 0,00 V dan ON = 3,33 V; validasi penuh pada papan akhir Step 2.2-AG dijadwalkan dalam checklist uji terintegrasi (Bab 3 panduan uji).",
+        "Uji Q1 mencatat OFF=0,00 V dan ON=3,33 V; kedua adaptor SOT-23 AO3401A (Q1 rotasi 90 CW c17, Q2 rotasi 180 c3-c5) lolos uji dioda body (~0,5 V D->S, OL dibalik). Verifikasi akhir multimeter DC Node M=0,00 V saat GPIO27 LOW masuk Gerbang Fisik T5.2.",
       meaning:
-        "Suplai ke chip transceiver WCMCU-230 turun hingga 0,00 V saat GPIO26 nonaktif sehingga tidak membebani maupun membangunkan bus CAN kendaraan ketika tidur.",
+        "Memastikan transceiver CAN mati penuh saat mode tidur sehingga tidak membangunkan ECU kendaraan.",
     },
     {
-      parameter: "Integritas MOSFET AO3401A (Q1 & Q2)",
+      parameter: "Modifikasi Fisik RTC ZS-042 & Terminasi 120 Ohm",
       status: "TERVERIFIKASI FISIK",
       result:
-        "Kedua MOSFET SOT-23 terpasang pada adaptor 2-3-1 = S-D-G (Q1 rotasi 90 CW di c17, Q2 rotasi 180 di c3-c5) dan telah melewati uji dioda body awal (~0,5 V D->S, OL dibalik).",
+        "LED daya & rangkaian charger baterai koin pada ZS-042 dilepas fisik (dudukan CR2032 menghadap atas). Resistor terminasi SMD 121 (120 Ohm) pada WCMCU-230 sudah dilepas fisik (pad bersih pada Lampiran E).",
       meaning:
-        "Menjamin fungsi pemutusan arus satu arah oleh sakelar high-side bekerja sesuai polaritas sebelum dialiri tegangan kendaraan 12V.",
+        "Mencegah pemborosan arus statis/overcharge baterai koin serta menjaga impedansi bus CAN mobil tetap ~60 Ohm.",
     },
     {
-      parameter: "Modifikasi fisik RTC ZS-042",
-      status: "TERVERIFIKASI FISIK",
+      parameter: "Arus Tidur Aktual (E5) & Deep Sleep Alarm",
+      status: "GERBANG FISIK T5.2",
       result:
-        "Jalur LED indikator daya dan rangkaian pengisian baterai koin telah dilepas fisik; dudukan CR2032 menghadap atas pada orientasi 180 derajat (6-pin di c7, 4-pin di c21).",
+        "Rutin Deep Sleep berbasis alarm DS3231 dan pengukuran arus tidur aktual E5 melalui shunt R5 (10 Ohm) dijadwalkan sebelum pengujian parkir berhari-hari tanpa pengawasan (target < 500 uA).",
       meaning:
-        "Pelepasan komponen LED dan charger menghentikan pemborosan daya statis serta arus balik ke baterai koin CR2032 saat papan mendapat suplai 3,3 V.",
-    },
-    {
-      parameter: "Resistor terminasi 120 Ohm (WCMCU-230)",
-      status: "TERVERIFIKASI FISIK",
-      result:
-        "Resistor terminasi SMD 121 (R2) pada papan WCMCU-230 sudah dilepas secara fisik (terkonfirmasi pad bersih pada foto Lampiran E); verifikasi akhir nilai Ohm (>= puluhan kOhm / OL) dicatat pada uji meja 0 V.",
-      meaning:
-        "Bus CAN mobil umumnya sudah memiliki dua resistor 120 Ohm paralel (60 Ohm). Melepas terminasi 120 Ohm tambahan mencegah resistansi bus turun ke ~40 Ohm.",
-    },
-    {
-      parameter: "Output MP1584 (3,3V Fix) & Sakelar Q2/Q3",
-      status: "JADWAL UJI PENUH",
-      result:
-        "MP1584 terkonfirmasi tipe 3,3 V Fix (versi D-SUN tetap); pengukuran keluaran terintegrasi di PCB pada 11,5 V / 12,0 V / 12,6 V / 14,4 V, target Vgs Q2 (-7,4 V s/d -9,0 V), serta pembagi Node M (~2,50 V @ 12 V) dijadwalkan sesuai panduan uji.",
-      meaning:
-        "Memastikan regulasi 3,3 V stabil dari kondisi aki lemah hingga pengisian alternator sekaligus menjaga Vgs Q2 dan tegangan GPIO34 ESP32 tetap di batas aman.",
-    },
-    {
-      parameter: "Kontinuitas 0 V, Uji Resistor, Arus Tidur (E5) & Kalibrasi ADC",
-      status: "JADWAL UJI PENUH",
-      result:
-        "Pemeriksaan kontinuitas penuh (termasuk jalur email 0,5 mm VIN vs CAN_H), audit 8 resistor in-circuit, arus tidur E5 lewat shunt R5 10 Ohm, serta kalibrasi 4-titik ADC dijadwalkan sebelum pemasangan ke unit.",
-      meaning:
-        "Seluruh parameter kelistrikan dan konsumsi arus tidur aktual (< 500 uA) diverifikasi penuh menggunakan checklist panduan uji sebelum dipasang ke kendaraan.",
+        "Menjamin beban parasit perangkat aman bagi aki kendaraan stok yang terparkir berminggu-minggu.",
     },
   ],
   riskMatrix: [
     {
       risk: "Korsleting atau salah colok antara kabel daya (+12V/GND) dan jalur sinyal CAN",
       mitigation:
-        "Dipisahkan pada dua konektor terkunci JST-XH 2-pin yang terpisah jarak 3 lubang kosong (J1_CAN di c2r2-r3 dan J1_PWR di c2r7-r8 dengan +12V merah ke c4r7 & GND hitam ke c1r8), disertai penanda warna kontras dan sekring 500 mA.",
+        "Dipisahkan pada dua konektor terkunci JST-XH 2-pin berjarak 3 lubang kosong (J1_CAN di c2r2-r3 dan J1_PWR di c2r7-r8, celah 5,30 mm), penanda warna kontras, serta sekring in-line 500 mA.",
     },
     {
       risk: "Aki tekor atau ECU kendaraan terus terbangun saat parkir",
       mitigation:
-        "Saat mode tidur, MOSFET Q1 memutus suplai 3V3_CAN (0,00 V saat OFF) sehingga transceiver WCMCU-230 tidak aktif mengirim frame ke ECU, dan mode protokol otomatis v1.6.2 memakai Listen-Only sniffing pasif sebelum transmisi. Pembagi ADC juga diputus via Q2/Q3.",
+        "Saat mode tidur, MOSFET Q1 memutus suplai 3V3_CAN (0,00 V saat OFF) dan firmware v1.6.4 memakai Listen-Only sniffing pasif 100% read-only (Mode 0x04 dilarang) serta Anti-ETACS Bus Silence. Pembagi ADC diputus via Q2/Q3.",
     },
     {
       risk: "Suhu panas di dalam kabin kendaraan saat parkir di gudang",
       mitigation:
-        "Perangkat tidak memakai baterai isi ulang LiPo/Li-Ion dan hanya menggunakan baterai koin primer CR2032 pada modul RTC ZS-042 (jalur charger dan LED sudah dilepas fisik), sehingga bebas risiko sel lithium menggelembung.",
+        "Perangkat tidak memakai baterai isi ulang LiPo/Li-Ion dan hanya menggunakan baterai koin primer CR2032 pada modul RTC ZS-042 (jalur charger dan LED sudah dilepas fisik).",
     },
     {
-      risk: "Jarak modul sempit atau kawat email terkelupas antar-jalur saat getaran",
+      risk: "Jarak modul sempit atau getaran di dalam casing Box X5",
       mitigation:
-        "Seluruh modul (MP1584, WCMCU-230, ZS-042) ditinggikan memakai pasangan header female+male agar berjarak lega di atas komponen PCB, jumper JV1 dibungkus heat-shrink, C2 di ESP32 Base dilapisi Kapton, dan seluruh jalur email 0,5 mm diuji isolasi (OL) serta dibersihkan dari residu flux sebelum diberi daya.",
+        "Modul ditinggikan memakai header female+male agar bebas jarak di atas PCB utama, JV1 ber-heat-shrink, C2 di ESP32 Base dilapisi Kapton, serta finishing busa EVA non-konduktif di dalam Box X5 (145 x 95 x 50 mm).",
     },
     {
-      risk: "Kesalahan prosedur saat debugging atau pemrograman ulang",
+      risk: "Kesalahan prosedur USB/12V atau akses port debug tidak sah di jaringan",
       mitigation:
-        "Penerapan aturan keselamatan H8: larangan menyalakan suplai +12V kendaraan/PSU bersamaan dengan kabel USB pemrograman ke ESP32 Base.",
+        "Aturan keselamatan H8 melarang suplai +12V dan kabel USB aktif bersamaan. Pada firmware produksi v1.6.4, ORION_WIFI_DEBUG_CONSOLE disetel 0 (nol port TCP/UDP terbuka) dan API menggunakan X-Device-Token per perangkat.",
+    },
+  ],
+  softwareBlocks: [
+    {
+      layer: "Firmware ESP32 v1.6.4 & Keamanan Node",
+      detail:
+        "Ukuran struct TelemetryItem tetap 88 byte; buffer 2-tingkat (20 rekaman RTC SRAM + 2.000 rekaman LittleFS, batch 5 rekaman via X-Burst-Sync); konfigurasi OTA via Piggyback ACK; autentikasi X-Device-Token unik per perangkat (hash SHA-256, mendukung rotasi & pencabutan di Modul 06); NVS fleksibel untuk api_url dan dev_token via USB Serial (SET_TOKEN: / SET_API:); serta ORION_WIFI_DEBUG_CONSOLE 0 untuk produksi (nol port debug terbuka).",
+    },
+    {
+      layer: "Backend Laravel 12 API-Only (backend/orion_api/)",
+      detail:
+        "Isolasi multi-cabang otomatis (trait BelongsToBranch & BranchContext); autentikasi Laravel Sanctum dengan RBAC 4-role (SUPER_ADMIN, BRANCH_ADMIN, SERVICE_TECH, YARD_STAFF); Mass Disconnect Guard per cabang (>= 66% timeout serentak, min 2 unit aktif); 0 advisory keamanan Composer (league/commonmark 2.11.1); terverifikasi 55 tes otomatis PHPUnit; siap deploy on-premise/VPS memakai Docker Compose (Nginx + PHP-FPM + MySQL 8 + Redis + Queue + Scheduler) sesuai DEPLOYMENT_DIPO.md.",
+    },
+    {
+      layer: "Web HMI (GCUI & Classic) + Detail & Log Per Parameter OBD-II",
+      detail:
+        "Dua antarmuka web berdampingan (/gcui/dashboard dan /classic) dengan tema terang/gelap. Tab 04 Modul 04 menyediakan Detail & Log Per Parameter OBD-II (22 metrik dalam 4 kategori, grafik fokus + 1 pembanding opsional, filter nilai/anomali, deteksi sesi mesin otomatis, tabel log mentah paginasi penuh, ekspor CSV terfilter, dan deep-link notifikasi).",
+    },
+    {
+      layer: "Notifikasi Luar-Web & Asisten AI Cabang",
+      detail:
+        "Antrean asinkron Laravel Queue mengirim alert EXIT_YARD, ENTER_YARD, CRITICAL_BATTERY, dan DTC_ALERT (dengan deduplikasi dedup_key & stale event guard 30 menit) lewat Web Push PWA (VAPID) dan Telegram Bot Grup Cabang (tombol inline tag TD/PW/DT/CD serta perintah /keluar, /aki, /status). Tersedia Asisten AI Knowledge Base (Gemini/Groq function calling terisolasi cabang) di Telegram dan Chat In-App.",
+    },
+  ],
+  physicalGates: [
+    {
+      gate: "Gerbang 1: Kompilasi, Flash Firmware v1.6.4 & Provisioning Node",
+      detail:
+        "Kompilasi dan unggah sketch_oct16aa.ino v1.6.4 melalui Arduino IDE (wajib patuh aturan H8 dan pastikan ORION_WIFI_DEBUG_CONSOLE tetap 0), lalu jalankan provisioning USB Serial SET_TOKEN:<token> dan SET_API:<url> saat cutover menuju backend Laravel.",
+    },
+    {
+      gate: "Gerbang 2: Kalibrasi Akhir SOP C.1 & Audit Node M",
+      detail:
+        "Lakukan kalibrasi regresi OLS 4-titik langsung pada terminal aki mobil untuk menutup offset +0,82 V (memastikan R^2 >= 0,9900), sekaligus verifikasi multimeter DC pada Node M = 0,00 V ketika GPIO27 = LOW.",
+    },
+    {
+      gate: "Gerbang 3: Deep Sleep DS3231 & Pengukuran Arus Tidur Aktual (E5)",
+      detail:
+        "Aktifkan rutin Deep Sleep berbasis interupsi alarm DS3231 (GPIO32), lalu ukur arus tidur aktual E5 melalui resistor shunt R5 (10 Ohm) dengan target < 500 uA sebelum mengizinkan uji parkir berhari-hari tanpa pengawasan.",
+    },
+    {
+      gate: "Gerbang 4: Finishing Mekanis Box X5 & Posisi Sekring 500 mA",
+      detail:
+        "Pasang tutup casing Box X5 (145 x 95 x 50 mm), busa EVA non-konduktif penahan getar, stiker peringatan aturan keselamatan H8 di permukaan kotak, dan tetapkan keputusan akhir posisi rumah sekring 500 mA (tetap di dalam kotak atau dipindah ke kabel luar dekat colokan OBD-II).",
     },
   ],
   scopeItems: [
     {
-      topic: "Ruang Lingkup & Pendampingan Uji",
+      topic: "Status Uji Saat Ini & Pendampingan",
       detail:
-        "Pengujian awal dilakukan pada 1 unit kendaraan di area gudang dalam kondisi kunci kontak ON atau mesin idle di tempat setelah seluruh uji meja penuh dinyatakan lulus. Penguji mendampingi serta memantau langsung di kabin.",
+        "Uji integrasi meja (2026-12-18) telah lulus dan uji lapangan terbatas pada 1 unit practice Mitsubishi Xpander 2017 (2026-12-19) selesai terpantau langsung di kabin. Penguji tetap mendampingi setiap uji coba lanjutan sampai empat gerbang fisik T5.2 ditutup.",
     },
     {
-      topic: "Batas Pengujian Parkir Lama",
+      topic: "Batas Pengujian Parkir Jangka Panjang",
       detail:
-        "Pengujian parkir jangka panjang atau tanpa pengawasan langsung hanya boleh dilakukan setelah nilai arus tidur aktual (uji E5 lewat shunt R5 10 Ohm) tercatat aman dan selesai dievaluasi.",
+        "Uji parkir berhari-hari tanpa pengawasan langsung hanya boleh dimulai setelah arus tidur aktual (Gerbang 3 / E5 lewat shunt R5 10 Ohm) terukur stabil di bawah 500 uA dan rutin Deep Sleep alarm DS3231 aktif.",
     },
     {
       topic: "Status Pasif CAN & Bebas Baterai LiPo",
       detail:
-        "Saat tidur, pemutusan 3V3_CAN oleh Q1 (0,00 V) menghentikan aktivitas frame CAN agar tidak membangunkan ECU kendaraan. Perangkat juga tidak membawa baterai LiPo/Li-Ion di dalam kabin.",
+        "Saat tidur, pemutusan 3V3_CAN oleh Q1 (0,00 V) menghentikan aktivitas frame CAN agar tidak membangunkan ECU kendaraan. Perangkat juga bebas baterai isi ulang LiPo/Li-Ion di dalam kabin.",
     },
     {
-      topic: "Kebutuhan Jaringan Wi-Fi / Data",
+      topic: "Keamanan Jaringan & Operasional",
       detail:
-        "Pengujian menggunakan penyimpanan lokal dua tingkat (RTC + LittleFS) serta hotspot mandiri bila diperlukan, sehingga tidak membebani jaringan Wi-Fi internal gudang.",
+        "Firmware produksi v1.6.4 menutup konsol debug Wi-Fi (ORION_WIFI_DEBUG_CONSOLE 0), memakai token unik X-Device-Token per node, dan didukung penyimpanan offline 2-tingkat (RTC + LittleFS) sehingga tetap bekerja saat jaringan Wi-Fi area parkir terganggu.",
     },
   ],
   bomItems: [
-    { ref: "U1", name: "ESP32 DevKit V1 (30-Pin Base)", qty: "1", role: "Pengendali utama v1.6.2, baca ADC/I2C/CAN 4-protokol, log 2-tier, patuh H8." },
-    { ref: "U2", name: "Modul RTC DS3231 (ZS-042 Modifikasi)", qty: "1", role: "Pewaktu akurat & interupsi SQW pada header tinggi female+male; LED & charger dilepas." },
-    { ref: "U3", name: "Transceiver CAN WCMCU-230 (SN65HVD230)", qty: "1", role: "Antarmuka CAN_H/CAN_L read-only; terminasi SMD 121 (120 Ohm) sudah dilepas." },
-    { ref: "U4", name: "Buck Converter MP1584 (3,3 V Fix D-SUN)", qty: "1", role: "Penurun tegangan +12V ke 3,3 V stabil (common ground), terpasang tinggi via header." },
-    { ref: "J_PWR, J_CAN", name: "Dual Konektor Terkunci JST-XH 2-Pin", qty: "2", role: "J1_CAN (c2r2-r3) & J1_PWR (c2r7 merah, c2r8 hitam) terpisah 3 lubang anti-tertukar." },
-    { ref: "F1", name: "Sekring In-Line 500 mA Time-Lag (opsi Fast-Blow)", qty: "1", role: "Pengaman arus berlebih di jalur masuk +12V di atas beban 0,20-0,25 A." },
-    { ref: "D1, TVS1", name: "Dioda Schottky 1N5819 & TVS P6KE18A", qty: "2", role: "Penahan polaritas terbalik (D1) dan peredam lonjakan > 18 V ke GND (TVS1)." },
-    { ref: "R5, JP1", name: "Resistor Shunt 10 Ohm & Header Jumper 2-Pin", qty: "2", role: "Titik ukur arus deep sleep (E5) dan jumper bypass operasi normal." },
-    { ref: "Q1, R3", name: "MOSFET Kanal-P AO3401A + Pull-Up 47 kOhm", qty: "2", role: "Sakelar high-side pemutus rel 3V3_CAN via GPIO26 aktif-LOW." },
-    { ref: "Q2, Q3", name: "MOSFET AO3401A + NPN 2N3904", qty: "2", role: "Sakelar high-side pemutus jalur pembagi tegangan aki via GPIO27 aktif-HIGH." },
-    { ref: "R4, R6, R7, R8", name: "Jaringan Resistor Bias Gate (47k, 27k, 10k, 100k)", qty: "4", role: "Pengendali bias sakelar Q2/Q3 agar Vgs bekerja aman di bawah batas +/- 12 V." },
-    { ref: "R1, R2", name: "Pembagi Tegangan Aki (100 kOhm & 27 kOhm 1/8W)", qty: "2", role: "Penurun skala tegangan 12-14,4 V agar aman dibaca pin ADC GPIO34." },
-    { ref: "C1, C2, C3", name: "Kapasitor Filter (2x 100 nF Keramik, 1x 100 uF)", qty: "3", role: "Filter ADC (C1), penyangga 3V3 Base C2 PSA + Kapton, peredam riak 3V3_CAN (C3)." },
-    { ref: "PCB & Kawat", name: "PCB Matriks 70 x 50 mm + Header Peninggi + Kawat Email", qty: "1 set", role: "Kawat email 0,5 mm (24 AWG) + cincin GND 0,6 mm, header female+male peninggi modul." },
+    {
+      ref: "U1",
+      name: "ESP32 DevKit V1 (30-Pin Base)",
+      qty: "1",
+      role: "Pengendali utama v1.6.4, Auto-CAN 4-protokol, log 2-tier, X-Device-Token, patuh H8.",
+    },
+    {
+      ref: "U2",
+      name: "Modul RTC DS3231 (ZS-042 Modifikasi)",
+      qty: "1",
+      role: "Pewaktu akurat & interupsi SQW pada header tinggi female+male; LED & charger dilepas.",
+    },
+    {
+      ref: "U3",
+      name: "Transceiver CAN WCMCU-230 (SN65HVD230)",
+      qty: "1",
+      role: "Antarmuka CAN_H/CAN_L read-only; terminasi SMD 121 (120 Ohm) sudah dilepas.",
+    },
+    {
+      ref: "U4",
+      name: "Buck Converter MP1584 (3,3 V Fix D-SUN)",
+      qty: "1",
+      role: "Penurun tegangan +12V ke 3,3 V stabil (common ground), terpasang tinggi via header.",
+    },
+    {
+      ref: "J_PWR, J_CAN",
+      name: "Dual Konektor Terkunci JST-XH 2-Pin",
+      qty: "2",
+      role: "J1_CAN (c2r2-r3) & J1_PWR (c2r7 merah, c2r8 hitam) terpisah 3 lubang anti-tertukar.",
+    },
+    {
+      ref: "F1",
+      name: "Sekring In-Line 500 mA Time-Lag + Rumah Sekring",
+      qty: "1",
+      role: "Pengaman arus lebih jalur +12V (saat ini di dalam Box X5; opsi pindah ke kabel luar OBD-II).",
+    },
+    {
+      ref: "D1, TVS1",
+      name: "Dioda Schottky 1N5819 & TVS P6KE18A",
+      qty: "2",
+      role: "Penahan polaritas terbalik (D1) dan peredam lonjakan > 18 V ke GND (TVS1).",
+    },
+    {
+      ref: "R5, JP1",
+      name: "Resistor Shunt 10 Ohm & Header Jumper 2-Pin",
+      qty: "2",
+      role: "Titik ukur arus deep sleep (E5) dan jumper bypass operasi normal.",
+    },
+    {
+      ref: "Q1, R3",
+      name: "MOSFET Kanal-P AO3401A + Pull-Up 47 kOhm",
+      qty: "2",
+      role: "Sakelar high-side pemutus rel 3V3_CAN via GPIO26 aktif-LOW.",
+    },
+    {
+      ref: "Q2, Q3",
+      name: "MOSFET AO3401A + NPN 2N3904",
+      qty: "2",
+      role: "Sakelar high-side pemutus jalur pembagi tegangan aki via GPIO27 aktif-HIGH.",
+    },
+    {
+      ref: "R4, R6, R7, R8",
+      name: "Jaringan Resistor Bias Gate (47k, 27k, 10k, 100k)",
+      qty: "4",
+      role: "Pengendali bias sakelar Q2/Q3 agar Vgs bekerja aman di bawah batas +/- 12 V.",
+    },
+    {
+      ref: "R1, R2",
+      name: "Pembagi Tegangan Aki (100 kOhm & 27 kOhm 1/8W)",
+      qty: "2",
+      role: "Penurun skala tegangan 12-14,4 V agar aman dibaca pin ADC GPIO34.",
+    },
+    {
+      ref: "C1, C2, C3",
+      name: "Kapasitor Filter (2x 100 nF Keramik, 1x 100 uF)",
+      qty: "3",
+      role: "Filter ADC (C1), penyangga 3V3 Base C2 PSA + Kapton, peredam riak 3V3_CAN (C3).",
+    },
+    {
+      ref: "PCB & Box",
+      name: "PCB Matriks 70 x 50 mm + Box X5 (145 x 95 x 50 mm)",
+      qty: "1 set",
+      role: "Kawat email 0,5 mm, cincin GND 0,6 mm, header peninggi, Box X5 dirakit & diuji (finishing tutup/EVA/stiker H8).",
+    },
+  ],
+  fieldTestStats: [
+    { metric: "Kendaraan & VIN (Mode 0x09)", value: "Mitsubishi Xpander 2017, Indonesia (MK2NCWTARHJ000206)" },
+    { metric: "Waktu & Durasi Uji", value: "2026-12-19, 10:20:32 - 10:32:28 WIB (11 menit 56 detik)" },
+    { metric: "Jumlah Paket & Fase", value: "98 paket RAW (19 standby kontak OFF / 79 mesin hidup)" },
+    { metric: "Keberhasilan CAN & Siklus", value: "can_ok = 98/98 (100%) | active_ms rata-rata 219,73 ms" },
+    { metric: "Putaran Mesin (RPM) & Suhu Coolant", value: "RPM 730 - 1.140 | Coolant 61 -> 84 C (2 sesi, restart 10:30:28 WIB)" },
+    { metric: "Udara Masuk & Beban Mesin", value: "IAT 33 - 42 C | MAP 26 - 33 kPa | Load 0 - 33,7% | TPS 13,3 - 16,5%" },
+    { metric: "Pengapian, O2 & STFT", value: "Ign 9 - 31 deg | O2 0,08 - 0,90 V | STFT -3,1% s/d +6,2%" },
+    { metric: "BBM Speed-Density & Durasi Hidup", value: "fuel_rate_lh 0,64 - 1,12 L/h (non-MAF) | run_time_s s/d 524 s" },
+    { metric: "Tegangan ECU vs PCB v_bat", value: "ecu_v 12,52 - 13,99 V | avg v_bat 14,60 V vs ecu_v 13,78 V (+0,82 V offset)" },
+    { metric: "4 PID Bernilai 0 (Wajar)", value: "speed_kmh (diam), maf_gs (non-MAF), fuel_pct & dist_clr_km (tidak didukung/nol)" },
+    { metric: "Burst Sync & Status DTC", value: "5 rekaman offline terkirim (seq 14991-14995) | 1 DTC/MIL bawaan unit practice" },
   ],
   onlineRefs: [
     { label: "Dashboard & Aplikasi Web", url: "https://www.oriontelemetry.tech" },
@@ -221,6 +341,21 @@ const PCB_BOTTOM_IMG_PATH = path.join(
 const PCB_REAL_TOP_MOD_PATH = path.join(ROOT, "docs", "static", "img", "pcb-v2-fisik-atas-modul.jpg");
 const PCB_REAL_TOP_BARE_PATH = path.join(ROOT, "docs", "static", "img", "pcb-v2-fisik-atas-tanpa-modul.jpg");
 const PCB_REAL_BOT_PATH = path.join(ROOT, "docs", "static", "img", "pcb-v2-fisik-bawah-solder.jpg");
+const FIELD_XPANDER_KABIN_PATH = path.join(ROOT, "docs", "static", "img", "field-xpander-kabin.jpg.jpeg");
+const FIELD_XPANDER_DASH_PATH = path.join(
+  ROOT,
+  "docs",
+  "static",
+  "img",
+  "field-xpander-box-dashboard.jpg.jpeg",
+);
+const FIELD_XPANDER_INT_PATH = path.join(
+  ROOT,
+  "docs",
+  "static",
+  "img",
+  "field-xpander-box-interior.jpg.jpeg",
+);
 const CIRKIT_MODULES_DIR = path.join(ROOT, "docs", "static", "img", "cirkit-modules");
 
 function findHeadlessBrowser() {
@@ -243,6 +378,38 @@ function findHeadlessBrowser() {
 function fileToDataUri(filePath, mimeType) {
   const buf = readFileSync(filePath);
   return `data:${mimeType};base64,${buf.toString("base64")}`;
+}
+
+function fileToOptimizedJpegDataUri(filePath, maxW, maxH, quality) {
+  if (process.platform === "win32") {
+    const tmpOut = path.join(os.tmpdir(), `orion-pdf-opt-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.jpg`);
+    try {
+      const psScript = [
+        "Add-Type -AssemblyName System.Drawing",
+        "$enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }",
+        `$img = [System.Drawing.Image]::FromFile('${filePath.replace(/'/g, "''")}')`,
+        `$scale = [math]::Min(1.0, [math]::Min(${maxW} / $img.Width, ${maxH} / $img.Height))`,
+        "$nw = [int][math]::Round($img.Width * $scale)",
+        "$nh = [int][math]::Round($img.Height * $scale)",
+        "$bmp = New-Object System.Drawing.Bitmap($nw, $nh)",
+        "$g = [System.Drawing.Graphics]::FromImage($bmp)",
+        "$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic",
+        "$g.DrawImage($img, 0, 0, $nw, $nh)",
+        "$ep = New-Object System.Drawing.Imaging.EncoderParameters(1)",
+        `$ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]${quality})`,
+        `$bmp.Save('${tmpOut.replace(/'/g, "''")}', $enc, $ep)`,
+        "$g.Dispose(); $bmp.Dispose(); $img.Dispose()",
+      ].join("; ");
+      execFileSync("powershell", ["-NoProfile", "-Command", psScript], { stdio: "ignore" });
+      if (existsSync(tmpOut)) {
+        const buf = readFileSync(tmpOut);
+        return `data:image/jpeg;base64,${buf.toString("base64")}`;
+      }
+    } finally {
+      if (existsSync(tmpOut)) rmSync(tmpOut, { force: true });
+    }
+  }
+  return fileToDataUri(filePath, "image/jpeg");
 }
 
 function loadCirkitModuleUris() {
@@ -720,16 +887,68 @@ function buildRealisticCirkitSvg(moduleUris) {
   `;
 }
 
+function buildSoftwareArchitectureSvg() {
+  return `
+    <svg viewBox="0 0 760 170" width="100%" height="162" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Arsitektur Perangkat Lunak ORION Multi-Cabang">
+      <defs>
+        <marker id="sw-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto">
+          <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#111111" />
+        </marker>
+      </defs>
+      <rect x="2" y="2" width="756" height="166" rx="4" fill="#ffffff" stroke="#111111" stroke-width="1.3" />
+
+      <rect x="16" y="34" width="146" height="96" rx="3" fill="#f5f5f5" stroke="#111111" stroke-width="1.2" />
+      <text x="89" y="51" text-anchor="middle" font-size="8.0" font-weight="700" fill="#111111">ESP32 NODE v1.6.4</text>
+      <text x="89" y="65" text-anchor="middle" font-size="6.9" fill="#222222">Struct 88 B | Read-Only CAN</text>
+      <text x="89" y="78" text-anchor="middle" font-size="6.9" fill="#222222">20 RTC + 2.000 LittleFS</text>
+      <text x="89" y="91" text-anchor="middle" font-size="6.9" fill="#222222">Header X-Device-Token</text>
+      <text x="89" y="104" text-anchor="middle" font-size="6.8" font-weight="700" fill="#111111">WIFI_DEBUG_CONSOLE = 0</text>
+      <text x="89" y="118" text-anchor="middle" font-size="6.4" fill="#444444">HTTPS POST + Piggyback ACK</text>
+
+      <path d="M 162 82 H 196" fill="none" stroke="#111111" stroke-width="1.8" marker-end="url(#sw-arr)" />
+      <text x="179" y="75" text-anchor="middle" font-size="6.2" font-weight="700" fill="#111111">TLS</text>
+
+      <rect x="198" y="20" width="212" height="124" rx="3" fill="#ffffff" stroke="#111111" stroke-width="1.4" />
+      <text x="304" y="37" text-anchor="middle" font-size="8.1" font-weight="700" fill="#111111">LARAVEL 12 API-ONLY</text>
+      <text x="304" y="50" text-anchor="middle" font-size="6.8" fill="#333333">backend/orion_api/ (Docker Compose)</text>
+      <line x1="210" y1="57" x2="398" y2="57" stroke="#bbbbbb" stroke-width="0.9" />
+      <text x="210" y="71" font-size="6.8" fill="#111111">- BelongsToBranch &amp; RBAC 4-Role</text>
+      <text x="210" y="84" font-size="6.8" fill="#111111">- Sanctum + SHA-256 Device Token</text>
+      <text x="210" y="97" font-size="6.8" fill="#111111">- Mass Disconnect Guard (&gt;= 66%)</text>
+      <text x="210" y="110" font-size="6.8" fill="#111111">- Detail 22 Metrik OBD-II &amp; CSV/Excel</text>
+      <text x="210" y="123" font-size="6.8" fill="#111111">- MySQL 8 + Redis + Queue + Scheduler</text>
+      <text x="210" y="136" font-size="6.4" font-weight="700" fill="#333333">55 Tes Otomatis | 0 Advisory Composer</text>
+
+      <path d="M 410 54 H 450" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#sw-arr)" />
+      <path d="M 410 112 H 450" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#sw-arr)" />
+
+      <rect x="452" y="20" width="292" height="58" rx="3" fill="#f6f6f6" stroke="#111111" stroke-width="1.2" />
+      <text x="598" y="36" text-anchor="middle" font-size="7.9" font-weight="700" fill="#111111">WEB HMI: GCUI (/gcui/dashboard) &amp; CLASSIC</text>
+      <text x="598" y="50" text-anchor="middle" font-size="6.9" fill="#222222">Tab 04 Detail 22 Metrik, Pembanding Opsional, Filter Anomali,</text>
+      <text x="598" y="62" text-anchor="middle" font-size="6.9" fill="#222222">Tabel Log Paginasi &amp; CSV | Modul 06 Token &amp; Notifikasi</text>
+
+      <rect x="452" y="88" width="292" height="56" rx="3" fill="#f6f6f6" stroke="#111111" stroke-width="1.2" />
+      <text x="598" y="104" text-anchor="middle" font-size="7.9" font-weight="700" fill="#111111">ALERT ASINKRON &amp; ASISTEN AI CABANG</text>
+      <text x="598" y="118" text-anchor="middle" font-size="6.9" fill="#222222">Web Push PWA (VAPID) + Telegram Grup Cabang (/keluar, /aki, /status)</text>
+      <text x="598" y="131" text-anchor="middle" font-size="6.8" fill="#333333">Gemini/Groq Tool Calling Terisolasi Cabang | Stale Guard 30 Menit</text>
+    </svg>
+  `;
+}
+
 function buildHtmlDocument() {
   const pcbTopUri = fileToDataUri(PCB_TOP_IMG_PATH, "image/jpeg");
   const pcbBottomUri = fileToDataUri(PCB_BOTTOM_IMG_PATH, "image/jpeg");
-  const realTopModUri = fileToDataUri(PCB_REAL_TOP_MOD_PATH, "image/jpeg");
-  const realTopBareUri = fileToDataUri(PCB_REAL_TOP_BARE_PATH, "image/jpeg");
-  const realBotUri = fileToDataUri(PCB_REAL_BOT_PATH, "image/jpeg");
+  const realTopModUri = fileToOptimizedJpegDataUri(PCB_REAL_TOP_MOD_PATH, 820, 620, 68);
+  const realTopBareUri = fileToOptimizedJpegDataUri(PCB_REAL_TOP_BARE_PATH, 720, 520, 68);
+  const realBotUri = fileToOptimizedJpegDataUri(PCB_REAL_BOT_PATH, 720, 520, 68);
+  const fieldKabinUri = fileToOptimizedJpegDataUri(FIELD_XPANDER_KABIN_PATH, 540, 720, 68);
+  const fieldDashUri = fileToOptimizedJpegDataUri(FIELD_XPANDER_DASH_PATH, 380, 840, 68);
+  const fieldIntUri = fileToOptimizedJpegDataUri(FIELD_XPANDER_INT_PATH, 380, 840, 68);
   const cirkitModuleUris = loadCirkitModuleUris();
 
   const wiringSvg = buildMonochromeWiringSvg();
   const realisticWiringSvg = buildRealisticCirkitSvg(cirkitModuleUris);
+  const softwareArchSvg = buildSoftwareArchitectureSvg();
 
   const archRows = APPROVAL_DOC_MEMO.architectureItems
     .map(
@@ -786,10 +1005,40 @@ function buildHtmlDocument() {
     )
     .join("\n");
 
+  const softwareRows = APPROVAL_DOC_MEMO.softwareBlocks
+    .map(
+      (item) => `
+      <tr>
+        <td style="width: 28%;"><strong>${item.layer}</strong></td>
+        <td style="width: 72%;">${item.detail}</td>
+      </tr>`,
+    )
+    .join("\n");
+
+  const gateRows = APPROVAL_DOC_MEMO.physicalGates
+    .map(
+      (item) => `
+      <tr>
+        <td style="width: 30%;"><strong>${item.gate}</strong></td>
+        <td style="width: 70%;">${item.detail}</td>
+      </tr>`,
+    )
+    .join("\n");
+
+  const fieldStatsRows = APPROVAL_DOC_MEMO.fieldTestStats
+    .map(
+      (item) => `
+      <tr>
+        <td style="width: 34%;"><strong>${item.metric}</strong></td>
+        <td style="width: 66%;">${item.value}</td>
+      </tr>`,
+    )
+    .join("\n");
+
   const renderFooter = (pageNum) => `
     <div class="footer-note">
       <span>${APPROVAL_DOC_MEMO.docCode}</span>
-      <span>Halaman ${pageNum} dari 9</span>
+      <span>Halaman ${pageNum} dari 11</span>
     </div>
   `;
 
@@ -1003,7 +1252,7 @@ function buildHtmlDocument() {
     </div>
 
     <div>
-      <h2>3. Data Pengujian (Bench Test, Uji Komponen &amp; Target Validasi Tahap C)</h2>
+      <h2>3. Data Pengujian (Meja 2026-12-18 &amp; Lapangan Xpander 2026-12-19)</h2>
       <table>
         <thead>
           <tr>
@@ -1014,7 +1263,7 @@ function buildHtmlDocument() {
           </tr>
         </thead>
         <tbody>
-          ${testRows.split("</tr>").slice(0, 4).join("</tr>") + "</tr>"}
+          ${testRows.split("</tr>").slice(0, 3).join("</tr>") + "</tr>"}
         </tbody>
       </table>
     </div>
@@ -1032,7 +1281,7 @@ function buildHtmlDocument() {
     </div>
 
     <div>
-      <h2>3. Data Pengujian (Lanjutan: Sakelar Aktif, Terminasi 120 Ohm &amp; Target Tahap C)</h2>
+      <h2>3. Data Pengujian (Lanjutan: Kalibrasi, Proteksi &amp; Gerbang Fisik)</h2>
       <table>
         <thead>
           <tr>
@@ -1043,7 +1292,7 @@ function buildHtmlDocument() {
           </tr>
         </thead>
         <tbody>
-          ${testRows.split("</tr>").slice(4).join("</tr>")}
+          ${testRows.split("</tr>").slice(3).join("</tr>")}
         </tbody>
       </table>
     </div>
@@ -1067,12 +1316,53 @@ function buildHtmlDocument() {
     ${renderFooter(3)}
   </section>
 
-  <!-- HALAMAN 4: SKENARIO UJI, BATAS PENGUJIAN, JARINGAN & DAFTAR VERIFIKASI WAJIB -->
+  <!-- HALAMAN 4: ARSITEKTUR PERANGKAT LUNAK LARAVEL, DETAIL PARAMETER OBD-II & NOTIFIKASI -->
   <section class="page">
     <div class="doc-header">
       <div class="doc-meta-top">
         <span>${APPROVAL_DOC_MEMO.docCode}</span>
-        <span>Skenario Uji Coba, Kebutuhan Jaringan &amp; Cek Pra-Pemasangan</span>
+        <span>Arsitektur Perangkat Lunak Multi-Cabang, Detail Parameter OBD-II &amp; Notifikasi</span>
+      </div>
+    </div>
+
+    <div>
+      <h2>4A. Arsitektur Perangkat Lunak Final (Firmware v1.6.4 s/d Web HMI &amp; Alert)</h2>
+      <div class="figure-box">
+        ${softwareArchSvg}
+        <div class="figure-caption">
+          Gambar 3: Alur perangkat lunak ORION dari node ESP32 v1.6.4 (X-Device-Token, debug port tertutup) ke backend Laravel 12 multi-cabang, Web HMI, Web Push, Telegram Grup Cabang, dan Asisten AI.
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2>4B. Ringkasan Lapisan Perangkat Lunak &amp; Verifikasi</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 28%;">Lapisan / Komponen</th>
+            <th style="width: 72%;">Spesifikasi Teknis, Keamanan &amp; Bukti Verifikasi</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${softwareRows}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="notice-box">
+      <strong>Status Siap Operasional Perangkat Lunak:</strong> Seluruh pengujian backend Laravel (<strong>55/55 tes</strong>, <strong>0 advisory Composer</strong>) dan frontend React (<strong>34/34 file tes Vitest</strong>, typecheck, lint, audit anti-slop, serta hygiene repositori) lulus penuh. Skrip deployment on-premise/VPS Docker Compose tersedia di <code>backend/orion_api/DEPLOYMENT_DIPO.md</code>.
+    </div>
+
+    ${renderFooter(4)}
+  </section>
+
+  <!-- HALAMAN 5: SKENARIO LANJUTAN & 4 GERBANG FISIK WAJIB (T5.2) -->
+  <section class="page">
+    <div class="doc-header">
+      <div class="doc-meta-top">
+        <span>${APPROVAL_DOC_MEMO.docCode}</span>
+        <span>Skenario Uji Lanjutan &amp; 4 Gerbang Fisik Wajib (T5.2)</span>
       </div>
     </div>
 
@@ -1091,23 +1381,29 @@ function buildHtmlDocument() {
       </table>
     </div>
 
-    <div class="notice-box" style="margin-top: 2px;">
-      <div style="font-weight: 700; margin-bottom: 5px; text-transform: uppercase;">
-        6. Urutan Verifikasi Wajib Sebelum Pemasangan ke Unit Kendaraan (Uji Penuh Pra-Kendaraan)
-      </div>
-      <ol class="checklist-ul">
-        <li>Memverifikasi hasil ukur akhir Ohm (&ge; puluhan kOhm / OL) pada modul <strong>WCMCU-230</strong> setelah pelepasan resistor terminasi SMD <strong>121</strong> (120 Ohm) sehingga impedansi bus CAN mobil tetap sekitar <strong>60 Ohm</strong>.</li>
-        <li>Menjalankan pemeriksaan kontinuitas penuh 22 net, audit in-circuit 8 resistor (<code>R1..R8</code>), serta uji isolasi antar-pin dan kawat email <code>0,5 mm</code> (khususnya titik rapat <code>CAN_H &harr; VIN</code> = OL) pada kondisi <strong>0 V tanpa modul</strong>.</li>
-        <li>Menguji keluaran regulator <strong>MP1584 (3,3 V Fix)</strong> terintegrasi di PCB pada variasi <strong>11,5 V / 12,0 V / 12,6 V / 14,4 V</strong> dengan PSU berbatas arus <strong>100 mA</strong> (atau sekering 500 mA + pembatas arus darurat).</li>
-        <li>Mengukur tegangan gerbang <strong>Vgs Q2</strong> saat aktif (target <strong>-7,4 V</strong> di 12,0 V s/d <strong>-9,0 V</strong> di 14,4 V), sakelar <strong>Q1</strong> (<code>0,00 V</code> vs <code>3,33 V</code>), arus tidur aktual (<strong>E5</strong> lewat shunt <code>R5</code>), serta kalibrasi 4-titik ADC.</li>
-        <li>Menerapkan aturan keselamatan <strong>H8</strong> selama pengujian bengkel (suplai +12V dan kabel USB pemrograman tidak pernah dihubungkan bersamaan ke ESP32 Base).</li>
-      </ol>
+    <div>
+      <h2>6. Empat Gerbang Fisik Wajib Sebelum Uji Parkir Jangka Panjang (T5.2)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 30%;">Gerbang Verifikasi Fisik</th>
+            <th style="width: 70%;">Tindakan &amp; Kriteria Kelulusan</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${gateRows}
+        </tbody>
+      </table>
     </div>
 
-    ${renderFooter(4)}
+    <div class="notice-box">
+      <strong>Aturan Keselamatan Keras H8:</strong> Selama proses kompilasi/flash firmware maupun provisioning <code>SET_TOKEN:</code>/<code>SET_API:</code> melalui kabel USB ke ESP32 Base, suplai daya <strong>+12V kendaraan maupun PSU wajib dilepas penuh</strong> terlebih dahulu agar tidak terjadi arus balik ke laptop atau papan mikrokontroler.
+    </div>
+
+    ${renderFooter(5)}
   </section>
 
-  <!-- HALAMAN 5: LAMPIRAN A - DESAIN PCB TAMPAK ATAS (FULL PAGE) -->
+  <!-- HALAMAN 6: LAMPIRAN A - DESAIN PCB TAMPAK ATAS (FULL PAGE) -->
   <section class="page">
     <div class="doc-header">
       <div class="doc-meta-top">
@@ -1153,10 +1449,10 @@ function buildHtmlDocument() {
       </tbody>
     </table>
 
-    ${renderFooter(5)}
+    ${renderFooter(6)}
   </section>
 
-  <!-- HALAMAN 6: LAMPIRAN B - DESAIN PCB TAMPAK BAWAH CERMIN (FULL PAGE) -->
+  <!-- HALAMAN 7: LAMPIRAN B - DESAIN PCB TAMPAK BAWAH CERMIN (FULL PAGE) -->
   <section class="page">
     <div class="doc-header">
       <div class="doc-meta-top">
@@ -1202,10 +1498,10 @@ function buildHtmlDocument() {
       </tbody>
     </table>
 
-    ${renderFooter(6)}
+    ${renderFooter(7)}
   </section>
 
-  <!-- HALAMAN 7: LAMPIRAN C - DIAGRAM WIRING REALISTIS BERBASIS ASET MODUL FISIK (FULL PAGE) -->
+  <!-- HALAMAN 8: LAMPIRAN C - DIAGRAM WIRING REALISTIS BERBASIS ASET MODUL FISIK (FULL PAGE) -->
   <section class="page">
     <div class="doc-header">
       <div class="doc-meta-top">
@@ -1243,10 +1539,10 @@ function buildHtmlDocument() {
       </tbody>
     </table>
 
-    ${renderFooter(7)}
+    ${renderFooter(8)}
   </section>
 
-  <!-- HALAMAN 8: LAMPIRAN D - DAFTAR KOMPONEN (BOM), SOP AMAN & REFERENSI DARING (FULL PAGE) -->
+  <!-- HALAMAN 9: LAMPIRAN D - DAFTAR KOMPONEN (BOM), SOP AMAN & REFERENSI DARING (FULL PAGE) -->
   <section class="page">
     <div class="doc-header">
       <div class="doc-meta-top">
@@ -1294,10 +1590,10 @@ function buildHtmlDocument() {
       </div>
     </div>
 
-    ${renderFooter(8)}
+    ${renderFooter(9)}
   </section>
 
-  <!-- HALAMAN 9: LAMPIRAN E - DOKUMENTASI FOTO HASIL PERAKITAN FISIK AKTUAL -->
+  <!-- HALAMAN 10: LAMPIRAN E - DOKUMENTASI FOTO HASIL PERAKITAN FISIK AKTUAL -->
   <section class="page">
     <div class="doc-header">
       <div class="doc-meta-top">
@@ -1366,7 +1662,74 @@ function buildHtmlDocument() {
       </tbody>
     </table>
 
-    ${renderFooter(9)}
+    ${renderFooter(10)}
+  </section>
+
+  <!-- HALAMAN 11 (BARU): LAMPIRAN F - DOKUMENTASI & HASIL UJI LAPANGAN XPANDER 2017 -->
+  <section class="page">
+    <div class="doc-header">
+      <div class="doc-meta-top">
+        <span>${APPROVAL_DOC_MEMO.docCode}</span>
+        <span>Lampiran F · Dokumentasi &amp; Hasil Uji Lapangan Unit Practice Mitsubishi Xpander</span>
+      </div>
+    </div>
+
+    <div>
+      <h2>Lampiran F. Uji Lapangan Mitsubishi Xpander 2017 (2026-12-19)</h2>
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px;">
+        <div class="figure-box" style="padding: 4px 5px;">
+          <img
+            src="${fieldKabinUri}"
+            alt="Uji lapangan ORION di kabin unit practice Mitsubishi Xpander"
+            style="width: 100%; height: 245px; object-fit: contain; background: #f8f8f8; display: block; margin: 0 auto; border: 0.75pt solid #cccccc;"
+          />
+          <div class="figure-caption" style="margin-top: 3px; font-size: 7.0pt;">
+            Gambar F.1: Penguji memantau perangkat ORION aktif langsung di kabin unit practice Mitsubishi Xpander 2017.
+          </div>
+        </div>
+        <div class="figure-box" style="padding: 4px 5px;">
+          <img
+            src="${fieldDashUri}"
+            alt="Box X5 ORION aktif di bawah tombol START STOP ENGINE"
+            style="width: 100%; height: 245px; object-fit: contain; background: #f8f8f8; display: block; margin: 0 auto; border: 0.75pt solid #cccccc;"
+          />
+          <div class="figure-caption" style="margin-top: 3px; font-size: 7.0pt;">
+            Gambar F.2: Perangkat ORION di dalam Box X5 aktif (LED menyala) tepat di bawah tombol START STOP ENGINE.
+          </div>
+        </div>
+        <div class="figure-box" style="padding: 4px 5px;">
+          <img
+            src="${fieldIntUri}"
+            alt="Tampak dalam aktual Box X5 ORION saat menyala"
+            style="width: 100%; height: 245px; object-fit: contain; background: #f8f8f8; display: block; margin: 0 auto; border: 0.75pt solid #cccccc;"
+          />
+          <div class="figure-caption" style="margin-top: 3px; font-size: 7.0pt;">
+            Gambar F.3: Tampak dalam Box X5: ESP32 Base, PCB v2.0, kabel Dupont, dan rumah sekring 500 mA in-line.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2>Ringkasan Statistik Pengujian Nyata (2026-12-19, 10:20:32 - 10:32:28 WIB)</h2>
+      <table class="bom-table">
+        <thead>
+          <tr>
+            <th style="width: 34%;">Parameter Pengujian</th>
+            <th style="width: 66%;">Hasil Terukur (98 Paket RAW)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${fieldStatsRows}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="notice-box" style="font-size: 7.9pt; padding: 6px 8px;">
+      <strong>Catatan Transparansi Teknis:</strong> (1) Gangguan/MIL <code>dtc_cnt=1</code> yang terbaca berasal dari kondisi bawaan unit latihan bengkel, bukan disebabkan perangkat ORION; edge case alarm baterai akibat Mode 0x03 kosong sudah diperbaiki pada commit <code>ce8871c</code> (fallback Mode 0x07). (2) Offset tegangan rata-rata <code>v_bat</code> terhadap <code>ecu_v</code> sebesar <strong>+0,82 V</strong> berasal dari kalibrasi meja 3S 18650 sebelumnya dan dijadwalkan untuk dikalibrasi ulang langsung di terminal aki mobil sesuai SOP C.1 (Gerbang Fisik 2).
+    </div>
+
+    ${renderFooter(11)}
   </section>
 
 </body>

@@ -1,23 +1,26 @@
 ---
 id: obd2-can-protocol
-title: Protokol OBD-II CAN Bus 100% Read-Only
+title: Protokol OBD-II CAN Bus 100% Read-Only (v1.6.4)
 ---
 
-# Protokol OBD-II CAN Bus (ISO 15765-4 500 kbps)
+# Protokol OBD-II CAN Bus (ISO 15765-4 Auto-Detect, Firmware v1.6.4)
 
-Mobil stok yang terparkir di diler masih menjadi aset baru bernilai tinggi dengan garansi resmi pabrik. Karena itu, ORION mengunci protokol komunikasinya secara **100% Read-Only (`STRICT_MODE_01_03_07_ONLY_NO_MODE_04`)**. Perangkat keras maupun firmware sama sekali tidak diizinkan mengirim perintah hapus fault code (`Mode 0x04`), menulis memori, atau menggerakkan aktuator mobil lewat jaringan CAN.
+Mobil stok yang terparkir di diler masih menjadi aset baru bernilai tinggi dengan garansi resmi pabrik. Karena itu, ORION mengunci protokol komunikasinya secara **100% Read-Only (`STRICT_MODE_01_03_07_09_ONLY_NO_MODE_04`)**. Perangkat keras maupun firmware sama sekali tidak diizinkan mengirim perintah hapus fault code (`Mode 0x04`), menulis memori, atau menggerakkan aktuator mobil lewat jaringan CAN.
 
-## 1. Penjagaan Read-Only di Level Driver TWAI
+## 1. Penjagaan Read-Only, Auto-CAN 4 Protokol & Anti-ETACS (`v1.6.4`)
 
-Sebelum menyusun frame permintaan ke ID broadcast ECU `0x7DF`, fungsi `queryObdPid(mode, pid, ...)` di [sketch_oct16aa.ino](file:///d:/magang/v1/pixel-twin-workbench/firmware/sketch_oct16aa/sketch_oct16aa.ino) langsung menolak perintah apa pun di luar mode pembacaan resmi:
+Firmware `v1.6.4` ([sketch_oct16aa.ino](file:///d:/magang/v1/pixel-twin-workbench/firmware/sketch_oct16aa/sketch_oct16aa.ino)) menambahkan empat lapisan pengaman komunikasi sebelum menarik PID:
+
+1. **Deteksi Otomatis 4 Protokol ISO 15765-4:** Melakukan sniffing awal `Listen-Only` untuk mengunci salah satu varian `11-bit / 500 kbps`, `29-bit / 500 kbps`, `11-bit / 250 kbps`, atau `29-bit / 250 kbps`.
+2. **Anti-ETACS Bus Silence & Engine ECU Lock:** Tidak melakukan broadcast ke modul bodi (seperti ETACS Mitsubishi) dan mengunci alamat fisik ECU mesin `0x7E0 -> 0x7E8`.
+3. **Pembatasan Mode Baca Keras:** Sebelum menyusun frame permintaan, `queryObdPid(mode, pid, ...)` menolak perintah apa pun di luar mode pembacaan resmi (`0x01`, `0x03`, `0x07`, dan `0x09` untuk VIN).
+4. **Dukungan Speed-Density Non-MAF:** Untuk mesin tanpa sensor MAF (contohnya Mitsubishi Xpander 2017 `MK2NCWTARHJ000206`), konsumsi BBM dihitung dari sensor `MAP` dan `IAT` sehingga `MAF = 0,00 g/s` adalah normal.
 
 ```cpp
-if (mode != 0x01 && mode != 0x03 && mode != 0x07) {
+if (mode != 0x01 && mode != 0x03 && mode != 0x07 && mode != 0x09) {
   return false;
 }
 ```
-
-Driver hanya menerima balasan *single-frame* ISO 15765-4 pada rentang identifier `0x7E8` hingga `0x7EF` yang memiliki Service ID balasan `mode + 0x40`.
 
 ## 2. Daftar 17 Parameter & Kode Gangguan yang Dibaca
 
@@ -41,8 +44,10 @@ Driver hanya menerima balasan *single-frame* ISO 15765-4 pada rentang identifier
 | `0x01 0x42` | `ecu_v` | `(256*A + B) / 1000` | Tegangan internal ECU (`V`); otomatis memakai `v_bat` jika ECU tidak mengirim PID `0x42`. |
 | `0x01 0x31` | `dist_clr_km` | `(A << 8) \| B` | Jarak tempuh mobil sejak kode gangguan terakhir dihapus (`km`). |
 | `0x03` | `dtc` | `decodeObdDtcBytes(b1, b2)` | Mengubah 2 byte biner ECU menjadi kode gangguan tersimpan standar `P/C/B/U` (contoh `P0133`). |
+| `0x07` | `dtc` (fallback) | `decodeObdDtcBytes(b1, b2)` | *Pending DTC*; dipanggil sebagai fallback bila `dtc_cnt > 0` namun balasan Mode `0x03` kosong (`ce8871c` / `v1.6.4`). |
+| `0x09 0x02` | `vin` | ASCII 17-karakter ISO 3779 | Membaca nomor rangka (VIN) otomatis untuk dekode merek/model/tahun/pabrik (contoh: `MK2NCWTARHJ000206`). |
 
-Catatan cakupan polling: fungsi pembantu `queryObdPid()` sudah mengizinkan `Mode 0x01`, `0x03`, dan `0x07`, sedangkan siklus aktif `pollRealEcuObd2()` pada firmware v1.6.0 mem-poll `Mode 0x01` (17 PID) serta `Mode 0x03` (*Stored DTC*), sehingga `Mode 0x07` (*Pending DTC*) belum ditarik secara aktif.
+Catatan pemisahan alarm (`v1.6.4` / `ce8871c`): kondisi `dtc_cnt > 0` saat tegangan aki sehat tidak lagi memicu alarm `CRITICAL_BATTERY` palsu; bila Mode `0x03` dan `0x07` sama-sama kosong, backend mencatatnya sebagai `DTC Check Pending`.
 
 ## 3. Membedakan "Kunci Kontak Mati" vs "Chip CAN PCB Rusak" (`runCanTransceiverLoopbackTest`)
 

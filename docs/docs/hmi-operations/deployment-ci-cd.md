@@ -40,3 +40,11 @@ Setiap perubahan yang masuk ke branch `main` melewati empat tahap otomatis serta
 | `build-and-bundle-check` (`ci.yml`) | Setelah 2 job di atas lulus | Menjalankan `npm run build`, memverifikasi HTML pra-render, isi `.htaccess`, keluaran `/docs/`, dan batas ukuran chunk `/dashboard < 450 kB`. |
 | `deploy-heroku` (`cd-heroku.yml`) | Otomatis setelah CI sukses | Mendorong kode terverifikasi ke Heroku remote lalu menguji `HTTP 200` pada `/`, `/dashboard`, `/docs/`, `/docs/raw-md/...`, header `gzip` & `immutable`, `HEAD get_data.php`, dan kode blokir `403/404` pada file sensitif. |
 | Git Hooks Lokal (`.githooks/`) | `pre-commit` & `pre-push` | Menjalankan [check-repo-hygiene.mjs](file:///d:/magang/v1/pixel-twin-workbench/scripts/check-repo-hygiene.mjs) (`--staged` saat commit dan `--strict` saat push) agar berkas sensitif, hasil backup, atau folder sementara tidak ikut terunggah. |
+
+## 5. Opsi Deployment On-Premise / VPS Docker Compose (Backend Laravel `backend/orion_api/`)
+
+Untuk operasional multi-cabang penuh dengan autentikasi Sanctum, RBAC 4-role, token unik `X-Device-Token`, antrean notifikasi Web Push/Telegram, dan Asisten AI, tersedia stack Docker Compose mandiri di [docker-compose.yml](file:///d:/magang/v1/pixel-twin-workbench/backend/orion_api/docker-compose.yml) beserta runbook operasional [DEPLOYMENT_DIPO.md](file:///d:/magang/v1/pixel-twin-workbench/backend/orion_api/DEPLOYMENT_DIPO.md):
+
+- **Layanan Container:** `nginx` (header keamanan HTTP, `server_tokens off`, `client_max_body_size 2m`, blokir akses dotfiles dan `resources/knowledge/`, healthcheck `/api/v1/health`), `app` (PHP-FPM Laravel 12), `mysql` 8.0, `redis` 7, `queue` (`php artisan queue:work`), dan `scheduler` (`php artisan schedule:work`).
+- **Langkah Utama:** salin `.env.example` ke `.env`, jalankan `docker compose up -d --build`, migrasi & seed database, bangkitkan kunci VAPID (`php artisan orion:vapid-keys`), atur webhook Telegram dengan secret header, lalu lakukan provisioning token node (`SET_TOKEN:`/`SET_API:`) pada firmware ESP32 `v1.6.4` (patuh aturan H8).
+- **Status Keamanan & Tes:** `0` advisory Composer (`league/commonmark 2.11.1`) dan `47/47` tes otomatis PHPUnit lulus.
