@@ -1,0 +1,412 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Contracts\WebPushTransportInterface;
+use App\Enums\UserRole;
+use App\Events\OrionTelemetryAlertRaised;
+use App\Jobs\DispatchNotificationJob;
+use App\Models\Branch;
+use App\Models\NodeConfig;
+use App\Models\NotificationLog;
+use App\Models\NotificationSubscription;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Services\Notifications\TelegramBotClient;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Laravel\Sanctum\Sanctum;
+use Mockery;
+use Tests\TestCase;
+
+class NotificationEngineTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Branch $mdn;
+
+    private Branch $jkt;
+
+    private User $adminMdn;
+
+    private User $techMdn;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'orion.notifications.enabled' => true,
+            'orion.notifications.max_age_min' => 30,
+            'orion.notifications.telegram.enabled' => true,
+            'orion.notifications.telegram.bot_token' => 'test-bot-token',
+            'orion.notifications.telegram.bot_username' => 'orion_test_bot',
+            'orion.notifications.telegram.webhook_secret' => 'super-secret-tg-key',
+            'orion.notifications.web_push.enabled' => true,
+            'orion.notifications.web_push.public_key' => 'VAPID_PUBLIC_TEST',
+            'orion.notifications.web_push.private_key' => 'VAPID_PRIVATE_TEST',
+        ]);
+
+        $this->mdn = Branch::create([
+            'code' => 'DIPO-MDN',
+            'name' => 'Mitsubishi DIPO Medan',
+            'city' => 'Medan',
+            'is_active' => true,
+        ]);
+
+        $this->jkt = Branch::create([
+            'code' => 'DIPO-JKT',
+            'name' => 'Mitsubishi DIPO Jakarta',
+            'city' => 'Jakarta',
+            'is_active' => true,
+        ]);
+
+        $this->adminMdn = User::create([
+            'name' => 'Admin Medan',
+            'email' => 'admin.mdn@orion.test',
+            'password' => Hash::make('secret12345'),
+            'role' => UserRole::BRANCH_ADMIN->value,
+            'branch_id' => $this->mdn->id,
+            'is_active' => true,
+        ]);
+
+        $this->techMdn = User::create([
+            'name' => 'Tech Medan',
+            'email' => 'tech.mdn@orion.test',
+            'password' => Hash::make('secret12345'),
+            'role' => UserRole::SERVICE_TECH->value,
+            'branch_id' => $this->mdn->id,
+            'is_active' => true,
+        ]);
+
+        Vehicle::withoutGlobalScopes()->create([
+            'unit_id' => 'MITSUBISHI-MDN-01',
+            'branch_id' => $this->mdn->id,
+            'bay' => 'A-01',
+            'model' => 'MITSUBISHI XPANDER',
+            'trim' => 'ULTIMATE',
+            'vin' => 'MK2NCWTARHJ000206',
+            'color' => 'White',
+            'v_bat' => 11.40,
+            'last_seq' => 600,
+            'in_yard' => true,
+            'last_seen' => now(),
+        ]);
+    }
+
+    public function test_event_queues_matching_subscriptions_and_deduplicates(): void
+    {
+        Queue::fake();
+
+        $tgSub = NotificationSubscription::withoutGlobalScopes()->create([
+            'branch_id' => $this->mdn->id,
+            'channel' => 'TELEGRAM',
+            'target_address' => '-100111222',
+            'notify_movement' => true,
+            'notify_critical' => true,
+            'notify_dtc' => true,
+            'is_active' => true,
+        ]);
+
+        $pushSub = NotificationSubscription::withoutGlobalScopes()->create([
+            'branch_id' => $this->mdn->id,
+            'user_id' => $this->techMdn->id,
+            'channel' => 'WEB_PUSH',
+            'target_address' => 'https://push.example.com/sub/1',
+            'notify_movement' => false,
+            'notify_critical' => true,
+            'notify_dtc' => false,
+            'is_active' => true,
+        ]);
+
+        // Different branch subscriber must NOT receive alert
+        NotificationSubscription::withoutGlobalScopes()->create([
+            'branch_id' => $this->jkt->id,
+            'channel' => 'TELEGRAM',
+            'target_address' => '-100999888',
+            'notify_movement' => true,
+            'notify_critical' => true,
+            'notify_dtc' => true,
+            'is_active' => true,
+        ]);
+
+        OrionTelemetryAlertRaised::dispatch(
+            $this->mdn->id,
+            'MITSUBISHI-MDN-01',
+            'EXIT_YARD',
+            [
+                'event_id' => 'MV-01',
+                'event_epoch' => now()->getTimestamp(),
+                'to_zone' => 'OFFLINE',
+                'v_bat' => 12.40,
+            ],
+            'exit:MV-01',
+        );
+
+        // Only TELEGRAM subscriber has notify_movement = true in MDN
+        Queue::assertPushed(DispatchNotificationJob::class, 1);
+        $this->assertDatabaseHas('notification_logs', [
+            'dedup_key' => "exit:MV-01:sub:{$tgSub->id}",
+            'status' => 'PENDING',
+        ]);
+
+        // Re-dispatch identical dedup key -> no duplicate job/log
+        OrionTelemetryAlertRaised::dispatch(
+            $this->mdn->id,
+            'MITSUBISHI-MDN-01',
+            'EXIT_YARD',
+            [
+                'event_id' => 'MV-01',
+                'event_epoch' => now()->getTimestamp(),
+                'to_zone' => 'OFFLINE',
+                'v_bat' => 12.40,
+            ],
+            'exit:MV-01',
+        );
+        Queue::assertPushed(DispatchNotificationJob::class, 1);
+
+        // CRITICAL_BATTERY targets both TELEGRAM and WEB_PUSH in MDN
+        OrionTelemetryAlertRaised::dispatch(
+            $this->mdn->id,
+            'MITSUBISHI-MDN-01',
+            'CRITICAL_BATTERY',
+            [
+                'event_epoch' => now()->getTimestamp(),
+                'v_bat' => 11.40,
+                'crit_v' => 11.80,
+            ],
+            'crit:MDN-01:1',
+        );
+        Queue::assertPushed(DispatchNotificationJob::class, 3);
+        $this->assertDatabaseHas('notification_logs', [
+            'dedup_key' => "crit:MDN-01:1:sub:{$pushSub->id}",
+        ]);
+    }
+
+    public function test_stale_event_guard_and_mass_disconnect_guard_skip_alerts(): void
+    {
+        Queue::fake();
+
+        NotificationSubscription::withoutGlobalScopes()->create([
+            'branch_id' => $this->mdn->id,
+            'channel' => 'TELEGRAM',
+            'target_address' => '-100111222',
+            'notify_movement' => true,
+            'notify_critical' => true,
+            'notify_dtc' => true,
+            'is_active' => true,
+        ]);
+
+        // Stale event (> 30 minutes old) must NOT queue
+        OrionTelemetryAlertRaised::dispatch(
+            $this->mdn->id,
+            'MITSUBISHI-MDN-01',
+            'CRITICAL_BATTERY',
+            [
+                'event_epoch' => now()->subMinutes(45)->getTimestamp(),
+                'v_bat' => 11.30,
+                'crit_v' => 11.80,
+            ],
+            'stale:1',
+        );
+        Queue::assertNothingPushed();
+
+        // Trigger Mass Disconnect Guard for MDN (2 active units both timed out)
+        Vehicle::withoutGlobalScopes()->where('unit_id', 'MITSUBISHI-MDN-01')
+            ->update(['last_seen' => now()->subMinutes(40), 'last_seq' => 600]);
+        NodeConfig::withoutGlobalScopes()->create([
+            'unit_id' => 'MITSUBISHI-MDN-01',
+            'branch_id' => $this->mdn->id,
+            'sleep_cfg' => 300,
+            'updated_at' => now(),
+        ]);
+
+        Vehicle::withoutGlobalScopes()->create([
+            'unit_id' => 'MITSUBISHI-MDN-02',
+            'branch_id' => $this->mdn->id,
+            'bay' => 'A-02',
+            'model' => 'MITSUBISHI XFORCE',
+            'trim' => 'ULTIMATE',
+            'vin' => 'MK2NCWTARHJ000207',
+            'color' => 'Gray',
+            'v_bat' => 12.20,
+            'last_seq' => 600,
+            'in_yard' => true,
+            'last_seen' => now()->subMinutes(40),
+        ]);
+        NodeConfig::withoutGlobalScopes()->create([
+            'unit_id' => 'MITSUBISHI-MDN-02',
+            'branch_id' => $this->mdn->id,
+            'sleep_cfg' => 300,
+            'updated_at' => now(),
+        ]);
+
+        OrionTelemetryAlertRaised::dispatch(
+            $this->mdn->id,
+            'MITSUBISHI-MDN-01',
+            'EXIT_YARD',
+            [
+                'event_id' => 'MV-GUARD-01',
+                'event_epoch' => now()->getTimestamp(),
+                'to_zone' => 'OFFLINE',
+                'v_bat' => 12.10,
+            ],
+            'guard:MV-01',
+        );
+
+        Queue::assertNothingPushed();
+        $this->assertDatabaseHas('notification_logs', [
+            'dedup_key' => 'guard:MV-01:guard',
+            'status' => 'SKIPPED',
+            'error_msg' => 'Mass disconnect guard active for branch',
+        ]);
+    }
+
+    public function test_job_disables_subscription_on_telegram_403_and_web_push_410(): void
+    {
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => false, 'description' => 'Forbidden: bot was kicked'], 403),
+        ]);
+
+        $tgSub = NotificationSubscription::withoutGlobalScopes()->create([
+            'branch_id' => $this->mdn->id,
+            'channel' => 'TELEGRAM',
+            'target_address' => '-100111222',
+            'is_active' => true,
+        ]);
+        $tgLog = NotificationLog::withoutGlobalScopes()->create([
+            'branch_id' => $this->mdn->id,
+            'unit_id' => 'MITSUBISHI-MDN-01',
+            'subscription_id' => $tgSub->id,
+            'channel' => 'TELEGRAM',
+            'event_type' => 'CRITICAL_BATTERY',
+            'dedup_key' => 'job:tg:403',
+            'payload_summary' => 'Test',
+            'status' => 'PENDING',
+            'created_at' => now(),
+        ]);
+
+        $pushMock = Mockery::mock(WebPushTransportInterface::class);
+        $pushMock->shouldReceive('send')
+            ->once()
+            ->andReturn([
+                'ok' => false,
+                'http_code' => 410,
+                'expired' => true,
+                'retryable' => false,
+                'error' => '410 Gone',
+            ]);
+
+        (new DispatchNotificationJob($tgLog->id, 'Alert', 'Test text', 'https://example.com'))
+            ->handle(app(TelegramBotClient::class), $pushMock);
+
+        $this->assertFalse($tgSub->fresh()->is_active);
+        $this->assertSame('FAILED', $tgLog->fresh()->status);
+        $this->assertSame(403, $tgLog->fresh()->http_code);
+
+        $pushSub = NotificationSubscription::withoutGlobalScopes()->create([
+            'branch_id' => $this->mdn->id,
+            'user_id' => $this->techMdn->id,
+            'channel' => 'WEB_PUSH',
+            'target_address' => 'https://push.example.com/expired',
+            'metadata_json' => ['keys' => ['p256dh' => 'abc', 'auth' => 'def']],
+            'is_active' => true,
+        ]);
+        $pushLog = NotificationLog::withoutGlobalScopes()->create([
+            'branch_id' => $this->mdn->id,
+            'unit_id' => 'MITSUBISHI-MDN-01',
+            'subscription_id' => $pushSub->id,
+            'channel' => 'WEB_PUSH',
+            'event_type' => 'CRITICAL_BATTERY',
+            'dedup_key' => 'job:push:410',
+            'payload_summary' => 'Test push',
+            'status' => 'PENDING',
+            'created_at' => now(),
+        ]);
+
+        (new DispatchNotificationJob($pushLog->id, 'Alert', 'Push text', 'https://example.com'))
+            ->handle(app(TelegramBotClient::class), $pushMock);
+
+        $this->assertFalse($pushSub->fresh()->is_active);
+        $this->assertSame('FAILED', $pushLog->fresh()->status);
+        $this->assertSame(410, $pushLog->fresh()->http_code);
+    }
+
+    public function test_notification_controller_hides_secrets_and_enforces_rbac(): void
+    {
+        Sanctum::actingAs($this->techMdn);
+
+        // GET /config never leaks secrets
+        $cfgRes = $this->getJson('/api/v1/notifications/config');
+        $cfgRes->assertOk()
+            ->assertJsonPath('alerts_enabled', true)
+            ->assertJsonPath('vapid_public_key', 'VAPID_PUBLIC_TEST')
+            ->assertJsonMissingPath('bot_token')
+            ->assertJsonMissingPath('webhook_secret')
+            ->assertJsonMissingPath('vapid_private_key');
+        $this->assertStringNotContainsString('test-bot-token', (string) $cfgRes->getContent());
+        $this->assertStringNotContainsString('super-secret-tg-key', (string) $cfgRes->getContent());
+        $this->assertStringNotContainsString('VAPID_PRIVATE_TEST', (string) $cfgRes->getContent());
+
+        // SERVICE_TECH can register own WEB_PUSH
+        $this->postJson('/api/v1/notifications/subscriptions', [
+            'channel' => 'WEB_PUSH',
+            'target_address' => 'https://push.example.com/tech1',
+            'metadata_json' => ['keys' => ['p256dh' => 'p', 'auth' => 'a']],
+        ])->assertStatus(201);
+
+        // SERVICE_TECH denied TELEGRAM registration and /logs
+        $this->postJson('/api/v1/notifications/subscriptions', [
+            'channel' => 'TELEGRAM',
+            'target_address' => '-100555666',
+        ])->assertStatus(403);
+
+        $this->getJson('/api/v1/notifications/logs')->assertStatus(403);
+
+        // BRANCH_ADMIN allowed TELEGRAM registration and /logs
+        Sanctum::actingAs($this->adminMdn);
+        $this->postJson('/api/v1/notifications/subscriptions', [
+            'channel' => 'TELEGRAM',
+            'target_address' => '-100555666',
+        ])->assertStatus(201);
+
+        $this->getJson('/api/v1/notifications/logs')->assertOk();
+    }
+
+    public function test_alert_message_formatter_builds_metric_deep_links(): void
+    {
+        config(['orion.notifications.frontend_url' => 'https://www.oriontelemetry.tech']);
+        $formatter = app(\App\Services\Notifications\AlertMessageFormatter::class);
+
+        $crit = $formatter->format($this->mdn->id, 'MITSUBISHI-MDN-01', 'CRITICAL_BATTERY', [
+            'v_bat' => 11.40,
+            'crit_v' => 11.80,
+        ]);
+        $this->assertSame(
+            'https://www.oriontelemetry.tech/gcui/dashboard?module=diagnostics&unit=MITSUBISHI-MDN-01&metric=v_bat&compare=ecu_v',
+            $crit['url']
+        );
+
+        $dtc = $formatter->format($this->mdn->id, 'MITSUBISHI-MDN-01', 'DTC_ALERT', [
+            'dtc_cnt' => 1,
+            'dtc' => 'P0133',
+            'v_bat' => 14.10,
+        ]);
+        $this->assertSame(
+            'https://www.oriontelemetry.tech/gcui/dashboard?module=diagnostics&unit=MITSUBISHI-MDN-01&metric=rpm',
+            $dtc['url']
+        );
+
+        $exit = $formatter->format($this->mdn->id, 'MITSUBISHI-MDN-01', 'EXIT_YARD', [
+            'event_id' => 'MV-99',
+            'to_zone' => 'OFFLINE',
+            'v_bat' => 12.50,
+        ]);
+        $this->assertSame(
+            'https://www.oriontelemetry.tech/gcui/dashboard?unit=MITSUBISHI-MDN-01',
+            $exit['url']
+        );
+    }
+}
