@@ -36,14 +36,15 @@ void processConsoleCommand(char c);
 // ======================== PILIH VERSI HARDWARE PCB ===========================
 // Pilih 1 untuk PCB v1.0 (R1=300k, R2=68k) atau 2 untuk PCB v2.0 (R1=100k, R2=27k)
 #define ORION_PCB_VERSION 2
-#define ORION_FW_VERSION  "1.6.3"
+#define ORION_FW_VERSION  "1.6.4"
 // 0 = Produksi / Mobil Nyata (jangan buat data RPM/Coolant/BBM palsu saat ECU mati)
 // 1 = Bench-Test Simulator Fallback saat sensor/ECU belum terpasang
 #define ORION_BENCH_SIM_FALLBACK 0
 
 // =================== WIRELESS SERIAL CONSOLE (BENCH AUDIT) ===================
-// Set 0 sebelum deploy produksi DIPO agar kode TCP/UDP debug tidak dikompilasi.
-#define ORION_WIFI_DEBUG_CONSOLE 1
+// Wajib 0 untuk produksi DIPO (tidak ada port TCP 2323 / UDP 4210 terbuka).
+// Ubah sementara ke 1 hanya saat audit meja lokal.
+#define ORION_WIFI_DEBUG_CONSOLE 0
 #define WIFI_CONSOLE_PORT        2323
 #define WIFI_BEACON_PORT         4210
 
@@ -88,6 +89,8 @@ const char* API_ENDPOINT  = "https://www.oriontelemetry.tech/dipo_api/simpan_dat
 // Fallback Heroku URL    : "https://<nama-app-heroku>.herokuapp.com/dipo_api/simpan_data.php"
 // Fallback LAN Lokal     : "http://10.73.83.110/dipo_api/simpan_data.php"
 const char* UNIT_ID       = "MITSUBISHI-STOCK-01";
+// Token unik perangkat wajib diisi lewat USB Serial (`SET_TOKEN:<token>`) ke NVS, bukan hardcoded di repo.
+const char* DEFAULT_DEVICE_TOKEN = "";
 
 // ======================== ENUM ZONA JARINGAN =================================
 enum OrionNetZone : uint8_t {
@@ -293,7 +296,10 @@ bool     littleFsReady = false;
 float    cfgAdcSlopeM   = DEFAULT_SLOPE_M;
 float    cfgAdcOffsetC  = DEFAULT_OFFSET_C;
 float    cfgCritVoltage = 11.80f;
-String   cfgSleepMode   = "6 Hours";
+String   cfgSleepMode        = "6 Hours";
+bool     cfgDeepSleepEnabled = false;
+String   cfgDeviceToken      = "";
+String   cfgApiEndpoint = "";
 
 // Variabel Simulasi Gelombang & Pengujian Interaktif
 enum WaveMode { WAVE_IDLE_STANDBY = 0, WAVE_ALTERNATOR_CHARGE = 1, WAVE_PARASITIC_DRAIN = 2 };
@@ -343,7 +349,11 @@ void initAndLoadNvsState() {
   cfgAdcSlopeM   = nvsStore.getFloat("cfg_slope",  DEFAULT_SLOPE_M);
   cfgAdcOffsetC  = nvsStore.getFloat("cfg_offset", DEFAULT_OFFSET_C);
   cfgCritVoltage = nvsStore.getFloat("cfg_critv",  11.80f);
-  cfgSleepMode   = nvsStore.getString("cfg_sleep", "6 Hours");
+  cfgSleepMode        = nvsStore.getString("cfg_sleep", "6 Hours");
+  cfgDeepSleepEnabled = nvsStore.getBool("cfg_dsleep", false);
+  cfgDeviceToken      = nvsStore.getString("dev_token", DEFAULT_DEVICE_TOKEN);
+  cfgApiEndpoint = nvsStore.getString("api_url", API_ENDPOINT);
+  if (cfgApiEndpoint.length() == 0) cfgApiEndpoint = API_ENDPOINT;
 
   // Pulihkan override kredensial Dual-SSID dari NVS jika ada
   wifiYardSsid = nvsStore.getString("yard_ssid", DEFAULT_YARD_SSID);
@@ -434,9 +444,27 @@ bool extractJsonString(const String &json, const char *key, String &outStr) {
   return false;
 }
 
+bool extractJsonBool(const String &json, const char *key, bool &outVal) {
+  String pattern = String("\"") + key + "\":";
+  int idx = json.indexOf(pattern);
+  if (idx == -1) return false;
+  idx += pattern.length();
+  while (idx < (int)json.length() && (json[idx] == ' ' || json[idx] == '\"')) idx++;
+  if (json.startsWith("true", idx) || json.startsWith("TRUE", idx) || json.startsWith("1", idx)) {
+    outVal = true;
+    return true;
+  }
+  if (json.startsWith("false", idx) || json.startsWith("FALSE", idx) || json.startsWith("0", idx)) {
+    outVal = false;
+    return true;
+  }
+  return false;
+}
+
 void applyPiggybackAck(const String &resp) {
   bool updated = false;
   float fVal = 0.0f;
+  bool bVal = false;
   String sVal;
 
   if (extractJsonFloat(resp, "crit_v", fVal) && fVal > 5.0f && fVal < 16.0f) {
@@ -468,10 +496,16 @@ void applyPiggybackAck(const String &resp) {
     nvsStore.putString("cfg_sleep", cfgSleepMode);
     updated = true;
   }
+  if (extractJsonBool(resp, "deep_sleep", bVal)) {
+    cfgDeepSleepEnabled = bVal;
+    nvsStore.putBool("cfg_dsleep", cfgDeepSleepEnabled);
+    updated = true;
+  }
 
   if (updated) {
-    consolePrintf("[PIGGYBACK APPLIED] tersimpan ke NVS -> CritV=%.2fV | Slope=%.6f | Offset=%.4f | Sleep=%s\n",
-                  cfgCritVoltage, cfgAdcSlopeM, cfgAdcOffsetC, cfgSleepMode.c_str());
+    consolePrintf("[PIGGYBACK APPLIED] tersimpan ke NVS -> CritV=%.2fV | Slope=%.6f | Offset=%.4f | Sleep=%s | DeepSleep=%s\n",
+                  cfgCritVoltage, cfgAdcSlopeM, cfgAdcOffsetC, cfgSleepMode.c_str(),
+                  cfgDeepSleepEnabled ? "ON" : "OFF");
   }
 }
 
@@ -1935,18 +1969,19 @@ bool postBatchRecords(const TelemetryItem *items, uint8_t count, bool isBurst) {
 
   HTTPClient http;
   WiFiClientSecure client;
-  String urlStr = String(API_ENDPOINT);
+  String urlStr = (cfgApiEndpoint.length() > 0) ? cfgApiEndpoint : String(API_ENDPOINT);
   if (urlStr.startsWith("https://")) {
     client.setInsecure();
     client.setTimeout(6);
-    http.begin(client, API_ENDPOINT);
+    http.begin(client, urlStr.c_str());
   } else {
-    http.begin(API_ENDPOINT);
+    http.begin(urlStr.c_str());
   }
 
   http.setTimeout(urlStr.startsWith("https://") ? 6000 : 3500);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Orion-Node", UNIT_ID);
+  if (cfgDeviceToken.length() > 0) http.addHeader("X-Device-Token", cfgDeviceToken);
   if (isBurst) http.addHeader("X-Burst-Sync", "true");
   http.addHeader("X-Sync-SSID", sanitizeSsidHeader(WiFi.SSID()));
 
@@ -2307,6 +2342,10 @@ void processConsoleCommand(char c) {
   }
 #endif
   else if (c == 's') {
+    consolePrintf("[STATUS] FW v%s | PCB v%d | API=%s | device_token_set=%s\n",
+      ORION_FW_VERSION, ORION_PCB_VERSION,
+      (cfgApiEndpoint.length() > 0 ? cfgApiEndpoint.c_str() : API_ENDPOINT),
+      (cfgDeviceToken.length() > 0 ? "true" : "false"));
     consolePrintf("[STATUS] Boot: %lu | Seq: %lu | Zone: %s (RTC=%u, Miss=%u, Hit=%u, 1stMiss=%lu) | OBD Proto=%s | Tier-1 RTC: %u/20 | Tier-2 LittleFS: %u/%u | Total Antrean: %u\n",
                   (unsigned long)rtcBootCount, (unsigned long)rtcSeqCounter,
                   netZoneToString(rtcCurrentZone), rtcCurrentZone, rtcYardMissCount, rtcYardHitCount, (unsigned long)rtcFirstMissEpoch,
@@ -2314,19 +2353,23 @@ void processConsoleCommand(char c) {
                   tier1Count, tier2Count, TIER2_MAX_RECORDS, (uint16_t)(tier1Count + tier2Count));
     consolePrintf("[WIFI CFG] Yard SSID='%s' | Tech SSID='%s'\n",
                   wifiYardSsid.c_str(), wifiTechSsid.c_str());
-    consolePrintf("[NVS CFG] Slope=%.6f | Offset=%.4f | CritV=%.2fV | Sleep=%s\n",
-                  cfgAdcSlopeM, cfgAdcOffsetC, cfgCritVoltage, cfgSleepMode.c_str());
+    consolePrintf("[NVS CFG] Slope=%.6f | Offset=%.4f | CritV=%.2fV | Sleep=%s | DeepSleep=%s\n",
+                  cfgAdcSlopeM, cfgAdcOffsetC, cfgCritVoltage, cfgSleepMode.c_str(),
+                  cfgDeepSleepEnabled ? "ON" : "OFF");
   } else if (c == 'r') {
-    cfgAdcSlopeM   = DEFAULT_SLOPE_M;
-    cfgAdcOffsetC  = DEFAULT_OFFSET_C;
-    cfgCritVoltage = 11.80f;
-    cfgSleepMode   = "6 Hours";
+    cfgAdcSlopeM        = DEFAULT_SLOPE_M;
+    cfgAdcOffsetC       = DEFAULT_OFFSET_C;
+    cfgCritVoltage      = 11.80f;
+    cfgSleepMode        = "6 Hours";
+    cfgDeepSleepEnabled = false;
     nvsStore.putFloat("cfg_slope",  cfgAdcSlopeM);
     nvsStore.putFloat("cfg_offset", cfgAdcOffsetC);
     nvsStore.putFloat("cfg_critv",  cfgCritVoltage);
     nvsStore.putString("cfg_sleep", cfgSleepMode);
-    consolePrintf("[NVS RESET] Konfigurasi dikembalikan ke default PCB v%d.0 -> Slope=%.6f | Offset=%.4f | CritV=%.2fV | Sleep=%s\n",
-                  ORION_PCB_VERSION, cfgAdcSlopeM, cfgAdcOffsetC, cfgCritVoltage, cfgSleepMode.c_str());
+    nvsStore.putBool("cfg_dsleep",  cfgDeepSleepEnabled);
+    consolePrintf("[NVS RESET] Konfigurasi dikembalikan ke default PCB v%d.0 -> Slope=%.6f | Offset=%.4f | CritV=%.2fV | Sleep=%s | DeepSleep=%s\n",
+                  ORION_PCB_VERSION, cfgAdcSlopeM, cfgAdcOffsetC, cfgCritVoltage, cfgSleepMode.c_str(),
+                  cfgDeepSleepEnabled ? "ON" : "OFF");
   } else if (c == 'h') {
     // Audit Hardware Bench: ADC OFF, ADC ON (40ms pulse), DS3231, CAN Loopback
     digitalWrite(PIN_GATE_ADC, LOW);
@@ -2380,30 +2423,103 @@ void processConsoleCommand(char c) {
     consolePrintf(
       "ORION_STATUS_JSON:{\"unit_id\":\"%s\",\"fw_ver\":\"%s\",\"pcb_ver\":%d,"
       "\"boot\":%lu,\"seq\":%lu,\"cal_slope\":%.6f,\"cal_offset\":%.4f,"
-      "\"crit_v\":%.2f,\"sleep_cfg\":\"%s\",\"wifi_connected\":%s,"
+      "\"crit_v\":%.2f,\"sleep_cfg\":\"%s\",\"deep_sleep_enabled\":%s,\"wifi_connected\":%s,"
       "\"ssid\":\"%s\",\"ip\":\"%s\",\"rssi\":%d,\"net_zone\":\"%s\","
       "\"obd_proto\":\"%s\",\"tier1_cnt\":%u,\"tier2_cnt\":%u,"
+      "\"device_token_set\":%s,\"api_url\":\"%s\","
       "\"active_ms\":%lu,\"free_heap\":%lu}\n",
       UNIT_ID, ORION_FW_VERSION, ORION_PCB_VERSION,
       (unsigned long)rtcBootCount, (unsigned long)rtcSeqCounter,
       cfgAdcSlopeM, cfgAdcOffsetC, cfgCritVoltage, cfgSleepMode.c_str(),
+      cfgDeepSleepEnabled ? "true" : "false",
       wifiConn ? "true" : "false",
       curSsid.c_str(), curIp.c_str(), curRssi,
       netZoneToString(rtcCurrentZone),
       obdProtoToString(rtcLockedObdProto),
       (unsigned)tier1Count, (unsigned)tier2Count,
+      (cfgDeviceToken.length() > 0 ? "true" : "false"),
+      (cfgApiEndpoint.length() > 0 ? cfgApiEndpoint.c_str() : API_ENDPOINT),
       (unsigned long)activeMsVal, (unsigned long)ESP.getFreeHeap()
     );
   }
 }
 
+void processProvisionLine(const String &rawLine) {
+  String line = rawLine;
+  line.trim();
+  if (line.length() == 0) return;
+
+  if (line.startsWith("SET_TOKEN:")) {
+    String tok = line.substring(10);
+    tok.trim();
+    if (tok.length() >= 8 && tok.length() <= 160) {
+      cfgDeviceToken = tok;
+      nvsStore.putString("dev_token", cfgDeviceToken);
+      consolePrintln("[NVS PROVISION] device_token_set=true (tersimpan, nilai disembunyikan)");
+    } else {
+      consolePrintln("[NVS PROVISION] ERR: panjang token tidak valid");
+    }
+    return;
+  }
+  if (line == "CLEAR_TOKEN") {
+    cfgDeviceToken = "";
+    nvsStore.remove("dev_token");
+    consolePrintln("[NVS PROVISION] device_token_set=false (token dihapus)");
+    return;
+  }
+  if (line.startsWith("SET_API:")) {
+    String url = line.substring(8);
+    url.trim();
+    if ((url.startsWith("http://") || url.startsWith("https://")) && url.length() <= 200) {
+      cfgApiEndpoint = url;
+      nvsStore.putString("api_url", cfgApiEndpoint);
+      consolePrintf("[NVS PROVISION] api_url diperbarui: %s\n", cfgApiEndpoint.c_str());
+    } else {
+      consolePrintln("[NVS PROVISION] ERR: URL API harus diawali http:// atau https://");
+    }
+    return;
+  }
+  if (line == "RESET_API") {
+    cfgApiEndpoint = API_ENDPOINT;
+    nvsStore.remove("api_url");
+    consolePrintf("[NVS PROVISION] api_url direset ke default: %s\n", cfgApiEndpoint.c_str());
+    return;
+  }
+
+  for (size_t i = 0; i < line.length(); i++) {
+    char ch = line.charAt(i);
+    if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n') continue;
+    processConsoleCommand((char)tolower((unsigned char)ch));
+  }
+}
+
 void handleSerialCommands() {
+  static String serialLineBuf = "";
   while (Serial.available()) {
     int raw = Serial.read();
     if (raw < 0) break;
     char ch = (char)raw;
-    if (ch == '\r' || ch == '\n' || ch == ' ' || ch == '\t') continue;
-    processConsoleCommand((char)tolower((unsigned char)ch));
+    if (ch == '\r') continue;
+    if (ch == '\n') {
+      if (serialLineBuf.length() > 0) {
+        processProvisionLine(serialLineBuf);
+        serialLineBuf = "";
+      }
+      continue;
+    }
+    if (serialLineBuf.length() < 240) {
+      serialLineBuf += ch;
+    }
+  }
+  // Dukung pengiriman karakter tunggal tanpa newline untuk perintah audit interaktif
+  if (serialLineBuf.length() == 1 && !Serial.available()) {
+    char single = serialLineBuf.charAt(0);
+    if (single != 'S' && single != 'C' && single != 'R') {
+      serialLineBuf = "";
+      if (single != ' ' && single != '\t') {
+        processConsoleCommand((char)tolower((unsigned char)single));
+      }
+    }
   }
 }
 
