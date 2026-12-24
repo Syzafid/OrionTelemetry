@@ -214,6 +214,43 @@ export function subscribeServiceWorkerUpdate(
   };
 }
 
+export type WebPushGuidePlatform = "android" | "ios" | "desktop-edge" | "desktop-chrome";
+
+export const WEB_PUSH_GUIDE_DISMISSED_KEY = "orion_web_push_guide_dismissed";
+
+/**
+ * Deteksi platform panduan Web Push agar tab yang paling relevan otomatis terpilih.
+ */
+export function detectWebPushGuidePlatform(userAgent?: string): WebPushGuidePlatform {
+  const ua = userAgent ?? (typeof navigator !== "undefined" ? navigator.userAgent : "");
+  if (/iPad|iPhone|iPod/i.test(ua)) return "ios";
+  if (/Android/i.test(ua)) return "android";
+  if (/Edg\//i.test(ua)) return "desktop-edge";
+  return "desktop-chrome";
+}
+
+export function isWebPushGuideDismissed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(WEB_PUSH_GUIDE_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setWebPushGuideDismissed(dismissed: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (dismissed) {
+      window.localStorage.setItem(WEB_PUSH_GUIDE_DISMISSED_KEY, "1");
+    } else {
+      window.localStorage.removeItem(WEB_PUSH_GUIDE_DISMISSED_KEY);
+    }
+  } catch {
+    // Abaikan error storage pada mode privat / terkunci
+  }
+}
+
 /**
  * Aktifkan Service Worker baru yang sedang menunggu lalu muat ulang halaman.
  */

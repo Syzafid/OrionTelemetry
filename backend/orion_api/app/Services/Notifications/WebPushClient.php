@@ -61,8 +61,16 @@ class WebPushClient implements WebPushTransportInterface
 
             $subscription = Subscription::create($subscriptionData);
             $encodedPayload = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
+            $eventType = strtoupper((string) ($payload['event_type'] ?? ''));
+            $severity = strtolower((string) ($payload['severity'] ?? ''));
+            $isCritical = $severity === 'critical' || in_array($eventType, ['CRITICAL_BATTERY', 'DTC_ALERT'], true);
+            $ttl = max(3600, min(86400, (int) config('orion.notifications.web_push.ttl_sec', 86400)));
+            $options = [
+                'TTL' => $ttl,
+                'urgency' => $isCritical ? 'high' : 'normal',
+            ];
 
-            $report = $webPush->sendOneNotification($subscription, $encodedPayload);
+            $report = $webPush->sendOneNotification($subscription, $encodedPayload, $options);
             $response = $report->getResponse();
             $status = $response ? $response->getStatusCode() : 0;
 

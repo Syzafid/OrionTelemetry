@@ -87,6 +87,7 @@ class WebPushClientTest extends TestCase
         $result = $client->send($subscription, [
             'title' => 'ORION Alert',
             'body' => 'Tegangan aki kritis pada MITSUBISHI-STOCK-01.',
+            'event_type' => 'CRITICAL_BATTERY',
         ]);
 
         $this->assertTrue($result['ok'], 'Expected WebPushClient::send to succeed: '.($result['error'] ?? ''));
@@ -99,7 +100,34 @@ class WebPushClientTest extends TestCase
         $this->assertSame('POST', $captured->getMethod());
         $this->assertStringStartsWith('vapid ', $captured->getHeaderLine('Authorization'));
         $this->assertSame('aes128gcm', $captured->getHeaderLine('Content-Encoding'));
+        $this->assertSame('86400', $captured->getHeaderLine('TTL'));
+        $this->assertSame('high', $captured->getHeaderLine('Urgency'));
         $this->assertGreaterThan(0, strlen((string) $captured->getBody()));
+
+        // Non-critical notifications send normal urgency with 24h TTL
+        $capturedNormal = null;
+        $normalClient = new WebPushClient($this->makeFakeHttpClient(201, 'Created', $capturedNormal));
+        $normalResult = $normalClient->send($subscription, [
+            'title' => 'ORION Test',
+            'body' => 'Uji coba Web Push.',
+            'event_type' => 'TEST_NOTIFICATION',
+        ]);
+        $this->assertTrue($normalResult['ok']);
+        $this->assertInstanceOf(RequestInterface::class, $capturedNormal);
+        $this->assertSame('86400', $capturedNormal->getHeaderLine('TTL'));
+        $this->assertSame('normal', $capturedNormal->getHeaderLine('Urgency'));
+
+        // DTC_ALERT also sends high urgency
+        $capturedDtc = null;
+        $dtcClient = new WebPushClient($this->makeFakeHttpClient(201, 'Created', $capturedDtc));
+        $dtcResult = $dtcClient->send($subscription, [
+            'title' => 'ORION DTC',
+            'body' => 'Kode P0300 terdeteksi.',
+            'event_type' => 'DTC_ALERT',
+        ]);
+        $this->assertTrue($dtcResult['ok']);
+        $this->assertInstanceOf(RequestInterface::class, $capturedDtc);
+        $this->assertSame('high', $capturedDtc->getHeaderLine('Urgency'));
     }
 
     public function test_send_marks_410_and_404_as_expired_and_503_as_retryable(): void

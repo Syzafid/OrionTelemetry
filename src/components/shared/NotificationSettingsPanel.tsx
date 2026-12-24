@@ -28,10 +28,12 @@ import {
 import { isLaravelApiUrl, resolveLaravelApiBase } from "@/lib/orion-auth";
 import {
   getWebPushDiagnostics,
+  isWebPushGuideDismissed,
   subscribeInstallPrompt,
   type BeforeInstallPromptEvent,
 } from "@/lib/pwa-install";
 import { cn } from "@/lib/utils";
+import { WebPushDeviceGuideModal } from "./WebPushDeviceGuideModal";
 
 interface NotificationSettingsPanelProps {
   variant?: "gcui" | "classic";
@@ -84,6 +86,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
 
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [pushError, setPushError] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [pushDiagnostics, setPushDiagnostics] = useState(() => getWebPushDiagnostics());
 
   useEffect(() => {
@@ -193,6 +196,9 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
       }
       setPushDiagnostics(getWebPushDiagnostics());
       toast.success("Notifikasi Web Push perangkat ini aktif.");
+      if (!isWebPushGuideDismissed()) {
+        setGuideOpen(true);
+      }
       void refreshAll();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Gagal mengaktifkan Web Push.";
@@ -448,6 +454,18 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
             >
               <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Nonaktifkan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className={cn(
+                "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium sm:min-h-[36px]",
+                isGcui
+                  ? "gcui-focus gcui-btn-secondary"
+                  : "border-input bg-background text-foreground hover:bg-secondary",
+              )}
+            >
+              <span>Panduan Agar Notifikasi Tetap Aktif</span>
             </button>
           </div>
         </div>
@@ -1071,6 +1089,12 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
           </div>
         </section>
       )}
+
+      <WebPushDeviceGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        variant={variant}
+      />
     </div>
   );
 }
