@@ -126,12 +126,71 @@ class NotificationController extends Controller
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
+        $metadata = is_array($data['metadata_json'] ?? null) ? $data['metadata_json'] : [];
+        if ($channel === 'WEB_PUSH') {
+            $rawLabel = trim((string) ($metadata['device_label'] ?? ''));
+            $safeLabel = $rawLabel !== ''
+                ? mb_substr(str_replace("\u{2014}", '-', $rawLabel), 0, 60)
+                : $this->resolveDeviceLabel($request->userAgent());
+            $metadata['device_label'] = $safeLabel;
+
+            $existingPush = NotificationSubscription::withoutGlobalScopes()
+                ->where('channel', 'WEB_PUSH')
+                ->where('target_address', $targetAddress)
+                ->first();
+
+            if ($existingPush) {
+                $mergedMeta = is_array($existingPush->metadata_json) ? $existingPush->metadata_json : [];
+                $mergedMeta = array_merge($mergedMeta, $metadata);
+                $existingPush->update([
+                    'branch_id' => $branchId,
+                    'user_id' => $targetUserId,
+                    'metadata_json' => $mergedMeta,
+                    'notify_movement' => (bool) ($data['notify_movement'] ?? true),
+                    'notify_critical' => (bool) ($data['notify_critical'] ?? true),
+                    'notify_dtc' => (bool) ($data['notify_dtc'] ?? true),
+                    'is_active' => (bool) ($data['is_active'] ?? true),
+                ]);
+
+                return response()->json([
+                    'subscription' => $existingPush->fresh(),
+                    'deduplicated' => true,
+                ], Response::HTTP_OK);
+            }
+        }
+
+        $existingSub = $channel !== 'WEB_PUSH'
+            ? NotificationSubscription::withoutGlobalScopes()
+                ->where('branch_id', $branchId)
+                ->where('channel', $channel)
+                ->where('target_address', $targetAddress)
+                ->first()
+            : null;
+
+        if ($existingSub) {
+            $mergedMeta = is_array($existingSub->metadata_json) ? $existingSub->metadata_json : [];
+            $mergedMeta = array_merge($mergedMeta, $metadata);
+            $existingSub->update([
+                'user_id' => $targetUserId,
+                'metadata_json' => $mergedMeta,
+                'notify_movement' => (bool) ($data['notify_movement'] ?? true),
+                'notify_critical' => (bool) ($data['notify_critical'] ?? true),
+                'notify_dtc' => (bool) ($data['notify_dtc'] ?? true),
+                'is_active' => (bool) ($data['is_active'] ?? true),
+            ]);
+
+            return response()->json([
+                'subscription' => $existingSub->fresh(),
+                'deduplicated' => true,
+            ], Response::HTTP_OK);
+        }
+
         $subscription = NotificationSubscription::withoutGlobalScopes()->create([
             'branch_id' => $branchId,
             'user_id' => $targetUserId,
             'channel' => $channel,
             'target_address' => $targetAddress,
-            'metadata_json' => $data['metadata_json'] ?? null,
+            'metadata_json' => $metadata !== [] ? $metadata : null,
             'notify_movement' => (bool) ($data['notify_movement'] ?? true),
             'notify_critical' => (bool) ($data['notify_critical'] ?? true),
             'notify_dtc' => (bool) ($data['notify_dtc'] ?? true),
@@ -213,9 +272,21 @@ class NotificationController extends Controller
         }
 
         $channel = strtoupper((string) ($validator->validated()['channel'] ?? 'ALL'));
+        $canManageAll = Gate::allows('node.config.manage');
+
+        if (! $canManageAll && $channel !== 'WEB_PUSH') {
+            return response()->json([
+                'error' => 'FORBIDDEN',
+                'message' => 'Hanya Admin Cabang atau Super Admin yang dapat menguji kanal Telegram, WhatsApp, atau semua kanal.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
         $query = NotificationSubscription::query()->where('is_active', true);
         if ($channel !== 'ALL') {
             $query->where('channel', $channel);
+        }
+        if (! $canManageAll) {
+            $query->where('user_id', $request->user()->id);
         }
 
         $subs = $query->get();
@@ -236,6 +307,40 @@ class NotificationController extends Controller
             'queued' => count($logIds),
             'log_ids' => $logIds,
         ], Response::HTTP_ACCEPTED);
+    }
+
+    private function resolveDeviceLabel(?string $userAgent): string
+    {
+        $ua = (string) $userAgent;
+        $isIos = preg_match('/iPhone|iPad|iPod/i', $ua) === 1;
+        $isAndroid = preg_match('/Android/i', $ua) === 1;
+        $isWindows = preg_match('/Windows/i', $ua) === 1;
+        $isMac = preg_match('/Macintosh|Mac OS X/i', $ua) === 1;
+        $isEdge = preg_match('/Edg\//i', $ua) === 1;
+        $isFirefox = preg_match('/Firefox|FxiOS/i', $ua) === 1;
+        $isChrome = preg_match('/Chrome|CriOS/i', $ua) === 1 && ! $isEdge;
+        $isSafari = preg_match('/Safari/i', $ua) === 1 && ! $isChrome && ! $isEdge;
+
+        if ($isIos) {
+            return $isSafari ? 'Safari iOS' : ($isChrome ? 'Chrome iOS' : 'Perangkat iOS');
+        }
+        if ($isAndroid) {
+            return $isFirefox ? 'Firefox Android' : ($isChrome ? 'Chrome Android' : 'Browser Android');
+        }
+        if ($isEdge) {
+            return $isWindows ? 'Edge Windows' : 'Edge Desktop';
+        }
+        if ($isChrome) {
+            return $isWindows ? 'Chrome Windows' : ($isMac ? 'Chrome macOS' : 'Chrome Desktop');
+        }
+        if ($isFirefox) {
+            return 'Firefox Desktop';
+        }
+        if ($isSafari) {
+            return 'Safari macOS';
+        }
+
+        return 'Browser PWA';
     }
 
     private function queueTestForSubscription(NotificationSubscription $sub): NotificationLog

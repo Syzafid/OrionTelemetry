@@ -213,5 +213,27 @@ describe("DtcDiagnosticsWorkspace interactions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Log Riwayat DTC" }));
     expect(await screen.findByRole("button", { name: "Export CSV" })).toBeTruthy();
     expect(screen.getByLabelText("Tanggal awal log DTC")).toBeTruthy();
+
+    // Uji preset cepat 7 Hari, 30 Hari, dan Semua
+    const fromInput = screen.getByLabelText("Tanggal awal log DTC") as HTMLInputElement;
+    const toInput = screen.getByLabelText("Tanggal akhir log DTC") as HTMLInputElement;
+    fireEvent.click(screen.getByRole("button", { name: "7 Hari" }));
+    await waitFor(() => {
+      expect(fromInput.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(toInput.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+    const from7d = fromInput.value;
+
+    fireEvent.click(screen.getByRole("button", { name: "30 Hari" }));
+    await waitFor(() => {
+      expect(fromInput.value).not.toBe(from7d);
+      expect(fromInput.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Semua" }));
+    await waitFor(() => {
+      expect(fromInput.value).toBe("");
+      expect(toInput.value).toBe("");
+    });
   });
 });

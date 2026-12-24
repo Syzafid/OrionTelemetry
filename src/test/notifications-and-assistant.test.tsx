@@ -5,8 +5,10 @@ import { TelemetryProvider, useTelemetry } from "@/context/TelemetryContext";
 import {
   VAPID_INVALID_ERROR_MESSAGE,
   decodeVapidPublicKey,
+  detectBrowserDeviceLabel,
   fetchNotificationConfig,
   formatWhatsAppDriverLabel,
+  getSubscriptionDeviceLabel,
   isValidVapidPublicKey,
   isValidWhatsAppTargetInput,
   isWebPushSupported,
@@ -24,6 +26,11 @@ function makeValidVapidPublicKeyBase64Url(): string {
 }
 
 const VALID_VAPID_TEST_KEY = makeValidVapidPublicKeyBase64Url();
+import {
+  fetchAssistantStatus,
+  formatAssistantSourceBadge,
+  sendAssistantMessage,
+} from "@/lib/assistant";
 import { NotificationSettingsPanel } from "@/components/shared/NotificationSettingsPanel";
 import { OrionAssistantDrawer } from "@/components/shared/OrionAssistantDrawer";
 import { useEffect } from "react";
@@ -159,6 +166,40 @@ describe("notifications pure helpers", () => {
     expect(isValidWhatsAppTargetInput("1203630123456@g.us", "waha")).toBe(true);
     expect(isValidWhatsAppTargetInput("1203630123456@g.us", "meta_cloud")).toBe(false);
     expect(isValidWhatsAppTargetInput("+6281234567890", "meta_cloud")).toBe(true);
+  });
+
+  it("detects readable device labels and hides full push endpoints", () => {
+    expect(
+      detectBrowserDeviceLabel(
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36",
+        false,
+      ),
+    ).toBe("Chrome Android");
+    expect(
+      detectBrowserDeviceLabel(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
+        true,
+      ),
+    ).toBe("Safari iOS PWA");
+    expect(
+      detectBrowserDeviceLabel(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36 Edg/131.0",
+        false,
+      ),
+    ).toBe("Edge Windows");
+
+    expect(
+      getSubscriptionDeviceLabel({
+        target_address: "https://fcm.googleapis.com/fcm/send/secret-endpoint",
+        metadata_json: { device_label: "Chrome Android Utama" },
+      }),
+    ).toBe("Chrome Android Utama");
+    expect(
+      getSubscriptionDeviceLabel({
+        target_address: "https://web.push.apple.com/secret-token",
+        metadata_json: null,
+      }),
+    ).toBe("Safari iOS (Apple Push)");
   });
 });
 
@@ -364,6 +405,97 @@ describe("NotificationSettingsPanel RBAC", () => {
       expect(sent.metadata_json?.label).toBe("PIC PDI");
     });
   });
+
+  it("renders readable device labels without full endpoint URLs and broadcasts test push to all devices", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/notifications/config")) {
+        return new Response(
+          JSON.stringify({
+            alerts_enabled: true,
+            web_push_enabled: true,
+            telegram_enabled: false,
+            telegram_bot_username: "",
+            vapid_public_key: VALID_VAPID_TEST_KEY,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/notifications/subscriptions")) {
+        return new Response(
+          JSON.stringify({
+            subscriptions: [
+              {
+                id: 11,
+                branch_id: 1,
+                user_id: 1,
+                channel: "WEB_PUSH",
+                target_address: "https://fcm.googleapis.com/fcm/send/secret-desktop-id",
+                metadata_json: { device_label: "Edge Windows" },
+                notify_movement: true,
+                notify_critical: true,
+                notify_dtc: true,
+                is_active: true,
+              },
+              {
+                id: 12,
+                branch_id: 1,
+                user_id: 1,
+                channel: "WEB_PUSH",
+                target_address: "https://web.push.apple.com/secret-iphone-id",
+                metadata_json: { device_label: "Safari iOS PWA" },
+                notify_movement: true,
+                notify_critical: true,
+                notify_dtc: true,
+                is_active: true,
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/notifications/test") && init?.method === "POST") {
+        return new Response(JSON.stringify({ status: "queued", queued: 2, log_ids: [1, 2] }), {
+          status: 202,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/notifications/logs")) {
+        return new Response(JSON.stringify({ data: [], current_page: 1, last_page: 1, total: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ status: "OK", units: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    render(
+      <AuthContext.Provider value={makeAuthValue()}>
+        <TelemetryProvider>
+          <LiveModeBoot>
+            <NotificationSettingsPanel variant="gcui" />
+          </LiveModeBoot>
+        </TelemetryProvider>
+      </AuthContext.Provider>,
+    );
+
+    expect(await screen.findByText("Edge Windows")).toBeTruthy();
+    expect(screen.getByText("Safari iOS PWA")).toBeTruthy();
+    expect(screen.queryByText(/secret-desktop-id/)).toBeNull();
+    expect(screen.queryByText(/secret-iphone-id/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Kirim Uji ke Semua Perangkat" }));
+    await waitFor(() => {
+      const broadcastCall = fetchSpy.mock.calls.find(
+        ([url, init]) => String(url).includes("/notifications/test") && init?.method === "POST",
+      );
+      expect(broadcastCall).toBeTruthy();
+      expect(JSON.parse(String(broadcastCall?.[1]?.body))).toEqual({ channel: "WEB_PUSH" });
+    });
+  });
 });
 
 describe("OrionAssistantDrawer interactions", () => {
@@ -425,6 +557,103 @@ describe("OrionAssistantDrawer interactions", () => {
       ).toBeTruthy();
     });
     expect(screen.getByText("Sumber: Data Live Cabang")).toBeTruthy();
-    expect(screen.getByText("Knowledge Base · Gemini")).toBeTruthy();
+    expect(screen.getAllByText("Gemini Live").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("displays Groq Live fallback badge, fallback reason, and handles disabled / non-JSON responses safely", async () => {
+    expect(formatAssistantSourceBadge({ provider: "gemini", mode: "live" }).label).toBe(
+      "Gemini Live",
+    );
+    expect(
+      formatAssistantSourceBadge({ provider: "groq", mode: "live", is_fallback: true }).label,
+    ).toBe("Groq Live");
+    expect(formatAssistantSourceBadge({ provider: "disabled", mode: "fallback" }).label).toBe(
+      "Fallback Lokal",
+    );
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response("<html><body>Bad Gateway</body></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      }),
+    );
+    expect(await fetchAssistantStatus("http://localhost:8080/api/v1", {})).toBeNull();
+
+    fetchSpy.mockResolvedValueOnce(
+      new Response("<html><body>Error</body></html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      }),
+    );
+    const badChat = await sendAssistantMessage("http://localhost:8080/api/v1", {}, "Tes DTC", []);
+    expect(badChat.ok).toBe(false);
+    if (!badChat.ok) {
+      expect(badChat.message).toContain("JSON");
+    }
+
+    fetchSpy.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/assistant/status")) {
+        return new Response(
+          JSON.stringify({
+            enabled: false,
+            provider_configured: "none",
+            model: "",
+            config_reason: "API key Gemini atau Groq belum dikonfigurasi pada server.",
+            suggested_prompts: [
+              "Ringkas kondisi armada cabang saat ini",
+              "Analisis DTC aktif dan data freeze-frame terbaru",
+              "Prioritaskan unit dengan tegangan aki rendah",
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/assistant/chat")) {
+        return new Response(
+          JSON.stringify({
+            answer: "Cadangan Groq: 1 DTC P0300 aktif di MITSUBISHI-MDN-01.",
+            provider: "groq",
+            model: "openai/gpt-oss-120b",
+            mode: "live",
+            is_fallback: true,
+            fallback_reason: "Gemini sedang terkena batas kuota/rate limit (HTTP 429).",
+            tools_used: ["get_active_dtc_events"],
+            branch_scope: "DIPO-MDN",
+            generated_at: "2026-12-24 02:10:00",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ status: "OK", units: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    render(
+      <AuthContext.Provider value={makeAuthValue()}>
+        <TelemetryProvider>
+          <LiveModeBoot>
+            <OrionAssistantDrawer open={true} onOpenChange={vi.fn()} variant="classic" />
+          </LiveModeBoot>
+        </TelemetryProvider>
+      </AuthContext.Provider>,
+    );
+
+    expect(
+      await screen.findByText(/API key Gemini atau Groq belum dikonfigurasi pada server/),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Analisis DTC aktif dan data freeze-frame terbaru" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Cadangan Groq: 1 DTC P0300 aktif di MITSUBISHI-MDN-01."),
+      ).toBeTruthy();
+    });
+    expect(screen.getByText("Groq Live")).toBeTruthy();
+    expect(screen.getByText(/HTTP 429/)).toBeTruthy();
   });
 });

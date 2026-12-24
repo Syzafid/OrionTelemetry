@@ -59,6 +59,65 @@ export function isValidWhatsAppTargetInput(target: string, driver?: string | nul
   return /^[0-9A-Za-z._-]{6,64}@(g\.us|c\.us)$/.test(trimmed);
 }
 
+/**
+ * Buat label perangkat ringkas untuk memudahkan identifikasi Desktop vs Mobile.
+ */
+export function detectBrowserDeviceLabel(userAgent?: string, isStandalone?: boolean): string {
+  const ua = userAgent ?? (typeof navigator !== "undefined" ? navigator.userAgent : "");
+  const isIos = /iPhone|iPad|iPod/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+  const isWindows = /Windows/i.test(ua);
+  const isMac = /Macintosh|Mac OS X/i.test(ua);
+  const isEdge = /Edg\//i.test(ua);
+  const isFirefox = /Firefox|FxiOS/i.test(ua);
+  const isChrome = /Chrome|CriOS/i.test(ua) && !isEdge;
+  const isSafari = /Safari/i.test(ua) && !isChrome && !isEdge;
+
+  if (isIos) {
+    if (isSafari) return isStandalone ? "Safari iOS PWA" : "Safari iOS";
+    return isChrome ? "Chrome iOS" : "Perangkat iOS";
+  }
+  if (isAndroid) {
+    if (isFirefox) return "Firefox Android";
+    return isChrome ? "Chrome Android" : "Browser Android";
+  }
+  if (isEdge) {
+    return isWindows ? "Edge Windows" : "Edge Desktop";
+  }
+  if (isChrome) {
+    if (isWindows) return "Chrome Windows";
+    return isMac ? "Chrome macOS" : "Chrome Desktop";
+  }
+  if (isFirefox) {
+    return "Firefox Desktop";
+  }
+  if (isSafari) {
+    return "Safari macOS";
+  }
+  return "Browser PWA";
+}
+
+/**
+ * Ambil label perangkat ramah pengguna tanpa menampilkan URL endpoint push penuh.
+ */
+export function getSubscriptionDeviceLabel(
+  sub: Pick<NotificationSubscriptionRecord, "metadata_json" | "target_address">,
+): string {
+  const meta = sub.metadata_json;
+  const rawLabel =
+    meta && typeof meta["device_label"] === "string" ? meta["device_label"].trim() : "";
+  if (rawLabel) return rawLabel;
+
+  const target = (sub.target_address ?? "").toLowerCase();
+  if (target.includes("apple.com")) return "Safari iOS (Apple Push)";
+  if (target.includes("fcm.googleapis.com") || target.includes("googleapis.com")) {
+    return "Perangkat Chrome/Android (FCM)";
+  }
+  if (target.includes("mozilla.com")) return "Firefox Desktop";
+  if (target.includes("windows.com")) return "Edge Windows";
+  return "Perangkat Web Push";
+}
+
 export interface NotificationSubscriptionRecord {
   id: number;
   branch_id: number;
@@ -381,7 +440,7 @@ export async function sendTestNotificationChannel(
   apiBase: string,
   headers: Record<string, string>,
   channel: "WHATSAPP" | "TELEGRAM" | "WEB_PUSH" | "ALL",
-): Promise<{ ok: boolean; message: string }> {
+): Promise<{ ok: boolean; message: string; queued?: number }> {
   const res = await fetch(`${apiBase.replace(/\/+$/, "")}/notifications/test`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json", ...headers },
@@ -394,9 +453,14 @@ export async function sendTestNotificationChannel(
       message: body.message ?? `Gagal mengantrekan uji coba ${channel} (HTTP ${res.status}).`,
     };
   }
+  const queued = typeof body.queued === "number" ? body.queued : 0;
   return {
     ok: true,
-    message: `Uji coba ${channel} masuk antrean (${body.queued ?? 0} penerima).`,
+    queued,
+    message:
+      channel === "WEB_PUSH"
+        ? `Uji Web Push dikirim ke ${queued} perangkat aktif.`
+        : `Uji coba ${channel} masuk antrean (${queued} penerima).`,
   };
 }
 

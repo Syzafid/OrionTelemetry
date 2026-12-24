@@ -5,6 +5,7 @@ import { useTelemetry } from "@/context/TelemetryContext";
 import {
   DEFAULT_ASSISTANT_PROMPTS,
   fetchAssistantStatus,
+  formatAssistantSourceBadge,
   sendAssistantMessage,
   type AssistantMessage,
   type AssistantStatus,
@@ -42,6 +43,7 @@ export function OrionAssistantDrawer({
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const branchObj = branches.find((b) => b.id === activeBranchId) ?? user?.branch ?? null;
   const branchBadgeLabel =
@@ -76,6 +78,7 @@ export function OrionAssistantDrawer({
     const trimmed = rawText.trim().slice(0, 600);
     if (trimmed.length < 2 || sending) return;
 
+    setErrorBanner(null);
     const userMsg: AssistantMessage = { role: "user", text: trimmed };
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
@@ -88,6 +91,7 @@ export function OrionAssistantDrawer({
           role: "assistant",
           text: "Asisten AI memerlukan koneksi LIVE_API ke backend Laravel (/api/v1) yang terautentikasi. Pada mode SIMULATOR, data cabang live tidak dipanggil.",
           provider: "simulator",
+          mode: "fallback",
           tools_used: [],
         },
       ]);
@@ -107,7 +111,11 @@ export function OrionAssistantDrawer({
         }
         return;
       }
-      setMessages((prev) => [...prev, { role: "assistant", text: res.message, provider: "error" }]);
+      setErrorBanner(res.message);
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", text: res.message, provider: "error", mode: "fallback" },
+      ]);
       return;
     }
 
@@ -117,6 +125,10 @@ export function OrionAssistantDrawer({
         role: "assistant",
         text: res.data.answer,
         provider: res.data.provider,
+        model: res.data.model,
+        mode: res.data.mode,
+        is_fallback: res.data.is_fallback,
+        fallback_reason: res.data.fallback_reason,
         tools_used: res.data.tools_used,
         generated_at: res.data.generated_at,
       },
@@ -127,6 +139,12 @@ export function OrionAssistantDrawer({
     e.preventDefault();
     void submitQuestion(input);
   };
+
+  const headerStatusBadge = status?.enabled
+    ? status.provider_configured === "gemini"
+      ? { label: "Gemini Live", tone: "live" as const }
+      : { label: "Groq Live", tone: "live" as const }
+    : { label: "Fallback Lokal", tone: "fallback" as const };
 
   return (
     <div
@@ -145,14 +163,26 @@ export function OrionAssistantDrawer({
       >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-current/15 px-3.5 py-2.5">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
               <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
               <h2 className="text-sm font-semibold">Asisten AI ORION</h2>
+              {isLiveLaravel && status && (
+                <span
+                  className={cn(
+                    "inline-flex shrink-0 rounded-[2px] border px-1.5 py-0.5 text-xs font-medium",
+                    headerStatusBadge.tone === "live"
+                      ? "border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "border-amber/60 bg-amber/10 text-amber",
+                  )}
+                >
+                  {headerStatusBadge.label}
+                </span>
+              )}
             </div>
             <span
               className={cn(
-                "inline-flex rounded-[2px] border px-2 py-0.5 text-xs font-medium",
+                "inline-flex max-w-full truncate rounded-[2px] border px-2 py-0.5 text-xs font-medium",
                 isGcui
                   ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[var(--gc-ink-secondary)]"
                   : "border-hairline bg-secondary text-muted-foreground",
@@ -165,14 +195,14 @@ export function OrionAssistantDrawer({
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label="Tutup Asisten AI"
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80"
+            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80 sm:h-9 sm:w-9"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3 text-xs">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-x-hidden overflow-y-auto px-3.5 py-3 text-xs">
           {!isLiveLaravel && (
             <div className="rounded-[2px] border border-current/15 px-3 py-2 opacity-85">
               Mode SIMULATOR aktif. Sambungkan ke LIVE_API Laravel untuk membaca data live cabang
@@ -181,74 +211,106 @@ export function OrionAssistantDrawer({
           )}
 
           {isLiveLaravel && status && !status.enabled && (
-            <div className="rounded-[2px] border border-amber/60 bg-amber/10 px-3 py-2 text-amber">
-              Mode Asisten AI belum diaktifkan di server (ORION_AI_ENABLED=false). Ringkasan cepat
-              cabang tetap dapat dijawab.
-            </div>
-          )}
-
-          {messages.length === 0 && (
-            <div className="space-y-2">
-              <p className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}>
-                Pertanyaan cepat:
-              </p>
-              <div className="flex flex-col gap-1.5">
-                {prompts.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => void submitQuestion(prompt)}
-                    className={cn(
-                      "cursor-pointer rounded-[2px] border px-3 py-2 text-left text-xs transition-colors",
-                      isGcui
-                        ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)] hover:bg-[var(--gc-hover)]"
-                        : "border-hairline bg-background hover:bg-secondary",
-                    )}
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {messages.map((msg, idx) => (
             <div
-              key={`${msg.role}-${idx}`}
-              className={cn(
-                "space-y-1 rounded-[2px] border px-3 py-2 leading-relaxed whitespace-pre-wrap",
-                msg.role === "user"
-                  ? isGcui
-                    ? "ml-6 border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-ink)]"
-                    : "ml-6 border-foreground/40 bg-secondary text-foreground"
-                  : isGcui
-                    ? "mr-4 border-[var(--gc-border)] bg-[var(--gc-surface-alt)]"
-                    : "mr-4 border-hairline bg-background",
-              )}
+              role="alert"
+              className="rounded-[2px] border border-amber/60 bg-amber/10 px-3 py-2 text-amber"
             >
-              <div>{msg.text}</div>
-              {msg.role === "assistant" && (
-                <div className="flex flex-wrap gap-1.5 pt-1 text-xs opacity-70">
-                  {msg.tools_used && msg.tools_used.length > 0 && (
-                    <span>Sumber: Data Live Cabang</span>
-                  )}
-                  {msg.provider === "gemini" && <span>Knowledge Base · Gemini</span>}
-                  {msg.provider === "groq" && <span>Knowledge Base · Groq</span>}
-                  {msg.provider === "disabled" && <span>Ringkasan Lokal Server</span>}
-                </div>
-              )}
+              {status.config_reason ??
+                "Mode Asisten AI belum diaktifkan di server (ORION_AI_ENABLED=false)."}{" "}
+              Ringkasan lokal cabang tetap dapat dijawab.
             </div>
-          ))}
+          )}
+
+          {errorBanner && (
+            <div
+              role="alert"
+              className="rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2 text-crimson"
+            >
+              {errorBanner}
+            </div>
+          )}
+
+          {/* Quick prompts */}
+          <div className="space-y-1.5">
+            <p className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}>
+              Pertanyaan cepat operator:
+            </p>
+            <div className="flex flex-col gap-1.5">
+              {prompts.slice(0, 3).map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => void submitQuestion(prompt)}
+                  className={cn(
+                    "min-h-[44px] w-full cursor-pointer rounded-[2px] border px-3 py-2 text-left text-xs leading-snug break-words transition-colors disabled:opacity-60 sm:min-h-[36px]",
+                    isGcui
+                      ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)] hover:bg-[var(--gc-hover)]"
+                      : "border-hairline bg-background hover:bg-secondary",
+                  )}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {messages.map((msg, idx) => {
+            const badge = msg.role === "assistant" ? formatAssistantSourceBadge(msg) : null;
+
+            return (
+              <div
+                key={`${msg.role}-${idx}`}
+                className={cn(
+                  "min-w-0 space-y-1.5 rounded-[2px] border px-3 py-2 leading-relaxed break-words whitespace-pre-wrap",
+                  msg.role === "user"
+                    ? isGcui
+                      ? "ml-4 border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-ink)] sm:ml-6"
+                      : "ml-4 border-foreground/40 bg-secondary text-foreground sm:ml-6"
+                    : isGcui
+                      ? "mr-2 border-[var(--gc-border)] bg-[var(--gc-surface-alt)] sm:mr-4"
+                      : "mr-2 border-hairline bg-background sm:mr-4",
+                )}
+              >
+                <div>{msg.text}</div>
+                {badge && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+                    <span
+                      className={cn(
+                        "inline-flex rounded-[2px] border px-1.5 py-0.5 font-medium",
+                        badge.tone === "live"
+                          ? "border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : badge.tone === "error"
+                            ? "border-crimson/50 bg-crimson/10 text-crimson"
+                            : "border-amber/60 bg-amber/10 text-amber",
+                      )}
+                    >
+                      {badge.label}
+                    </span>
+                    {msg.tools_used && msg.tools_used.length > 0 && (
+                      <span className="opacity-75">Sumber: Data Live Cabang</span>
+                    )}
+                    {msg.model && badge.tone === "live" && (
+                      <span className="num opacity-65">{msg.model}</span>
+                    )}
+                  </div>
+                )}
+                {msg.role === "assistant" && msg.is_fallback && msg.fallback_reason && (
+                  <div className="text-xs opacity-75">Catatan: {msg.fallback_reason}</div>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         {/* Input Footer */}
         <form
           onSubmit={handleSubmit}
-          className="shrink-0 space-y-1.5 border-t border-current/15 px-3.5 py-2.5"
+          className="shrink-0 space-y-1.5 border-t border-current/15 px-3.5 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))]"
         >
-          <div className="flex items-center justify-between text-xs opacity-75">
-            <span>Tanya seputar armada cabang atau teknis ORION</span>
-            <span className="num">{input.length}/600</span>
+          <div className="flex items-center justify-between gap-2 text-xs opacity-75">
+            <span className="truncate">Tanya armada, DTC, atau teknis ORION</span>
+            <span className="num shrink-0">{input.length}/600</span>
           </div>
           <div className="flex gap-2">
             <input
@@ -259,7 +321,7 @@ export function OrionAssistantDrawer({
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ketik pertanyaan..."
               className={cn(
-                "h-10 flex-1 rounded-[2px] border px-3 text-xs",
+                "min-h-[44px] min-w-0 flex-1 rounded-[2px] border px-3 text-xs sm:h-10 sm:min-h-[40px]",
                 isGcui
                   ? "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)]"
                   : "border-input bg-background text-foreground",
@@ -269,7 +331,7 @@ export function OrionAssistantDrawer({
               type="submit"
               disabled={sending || input.trim().length < 2}
               className={cn(
-                "inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium disabled:opacity-50",
+                "inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium disabled:opacity-50 sm:h-10 sm:min-h-[40px]",
                 isGcui
                   ? "gcui-focus gcui-btn-primary"
                   : "bg-foreground text-background hover:bg-foreground/90",

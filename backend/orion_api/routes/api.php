@@ -117,7 +117,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/notifications/subscriptions/{id}/test', [NotificationController::class, 'testSend'])
                 ->middleware('throttle:notif-test');
             Route::post('/notifications/test', [NotificationController::class, 'testChannel'])
-                ->middleware(['can:node.config.manage', 'throttle:notif-test']);
+                ->middleware('throttle:notif-test');
             Route::get('/notifications/logs', [NotificationController::class, 'logs'])
                 ->middleware('can:node.config.manage');
 

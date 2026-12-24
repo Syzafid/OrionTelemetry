@@ -62,15 +62,17 @@ return [
         'knowledge_path' => resource_path('knowledge/orion_knowledge.md'),
 
         'gemini' => [
-            'api_key' => (string) env('GEMINI_API_KEY', ''),
-            'model' => (string) env('GEMINI_MODEL', 'gemini-2.5-flash-lite'),
+            'api_key' => trim((string) env('GEMINI_API_KEY', ''), " \t\n\r\0\x0B\"'"),
+            'model' => trim((string) env('GEMINI_MODEL', 'gemini-3.5-flash-lite'), " \t\n\r\0\x0B\"'"),
             'timeout_sec' => (int) env('GEMINI_TIMEOUT_SEC', 10),
+            'connect_timeout_sec' => (int) env('GEMINI_CONNECT_TIMEOUT_SEC', 5),
         ],
 
         'groq' => [
-            'api_key' => (string) env('GROQ_API_KEY', ''),
-            'model' => (string) env('GROQ_MODEL', 'llama-3.3-70b-versatile'),
+            'api_key' => trim((string) env('GROQ_API_KEY', ''), " \t\n\r\0\x0B\"'"),
+            'model' => trim((string) env('GROQ_MODEL', 'openai/gpt-oss-120b'), " \t\n\r\0\x0B\"'"),
             'timeout_sec' => (int) env('GROQ_TIMEOUT_SEC', 10),
+            'connect_timeout_sec' => (int) env('GROQ_CONNECT_TIMEOUT_SEC', 5),
         ],
     ],
 ];

@@ -7,10 +7,12 @@ import {
   VAPID_INVALID_ERROR_MESSAGE,
   createNotificationSubscription,
   deleteNotificationSubscription,
+  detectBrowserDeviceLabel,
   fetchNotificationConfig,
   fetchNotificationLogs,
   fetchNotificationSubscriptions,
   formatWhatsAppDriverLabel,
+  getSubscriptionDeviceLabel,
   isValidVapidPublicKey,
   isValidWhatsAppTargetInput,
   isWebPushSupported,
@@ -170,11 +172,16 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
         toast.error(msg);
         return;
       }
+      const deviceLabel = detectBrowserDeviceLabel(undefined, pushDiagnostics.isStandalone);
       const res = await createNotificationSubscription(apiBase, getAuthHeaders(), {
         channel: "WEB_PUSH",
         target_address: browserSub.endpoint,
         ...(resolvedBranch ? { branch_id: resolvedBranch } : {}),
-        metadata_json: { keys: browserSub.keys, device: "browser-pwa" },
+        metadata_json: {
+          keys: browserSub.keys,
+          device: "browser-pwa",
+          device_label: deviceLabel,
+        },
         notify_movement: pushNotifyMove,
         notify_critical: pushNotifyCrit,
         notify_dtc: pushNotifyDtc,
@@ -593,12 +600,54 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
 
         {ownPushSubs.length > 0 && (
           <div className="space-y-2 border-t border-current/10 pt-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground"}>
+                Perangkat aktif terdaftar ({ownPushSubs.length})
+              </span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await sendTestNotificationChannel(
+                    apiBase,
+                    getAuthHeaders(),
+                    "WEB_PUSH",
+                  );
+                  if (res.ok) {
+                    setPushError(null);
+                    toast.success(res.message);
+                    void refreshAll();
+                  } else {
+                    setPushError(res.message);
+                    toast.error(res.message);
+                  }
+                }}
+                className={cn(
+                  "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium sm:min-h-[34px]",
+                  isGcui
+                    ? "gcui-focus gcui-btn-secondary"
+                    : "border-input bg-background text-foreground hover:bg-secondary",
+                )}
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Kirim Uji ke Semua Perangkat</span>
+              </button>
+            </div>
             {ownPushSubs.map((sub) => (
               <div
                 key={sub.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-current/10 px-3 py-2"
               >
-                <span className="num truncate max-w-md">{sub.target_address}</span>
+                <div className="min-w-0">
+                  <div className="font-medium">{getSubscriptionDeviceLabel(sub)}</div>
+                  <div
+                    className={cn(
+                      "text-xs",
+                      isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground",
+                    )}
+                  >
+                    {sub.is_active ? "Aktif" : "Nonaktif"} · ID #{sub.id}
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={async () => {
@@ -607,7 +656,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
                     else toast.error(res.message);
                   }}
                   className={cn(
-                    "inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-[2px] border px-2.5 text-xs font-medium",
+                    "inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-[2px] border px-2.5 text-xs font-medium sm:min-h-[32px]",
                     isGcui
                       ? "gcui-focus gcui-btn-secondary"
                       : "border-input bg-background hover:bg-secondary",

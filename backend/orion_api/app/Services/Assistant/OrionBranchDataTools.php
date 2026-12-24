@@ -2,10 +2,12 @@
 
 namespace App\Services\Assistant;
 
+use App\Models\DtcEvent;
 use App\Models\MaintenanceTicket;
 use App\Models\MovementEvent;
 use App\Models\NodeConfig;
 use App\Models\Vehicle;
+use App\Services\DtcDecoderService;
 use App\Services\Notifications\OrionAlertService;
 use App\Support\BranchContext;
 use Illuminate\Support\Carbon;
@@ -15,10 +17,11 @@ class OrionBranchDataTools
     public function __construct(
         private readonly BranchContext $branchContext,
         private readonly OrionAlertService $alertService,
+        private readonly DtcDecoderService $dtcDecoder,
     ) {}
 
     /**
-     * Gemini API function declarations for all 5 branch-scoped read-only tools.
+     * Gemini API function declarations for all 6 branch-scoped read-only tools.
      *
      * @return list<array<string, mixed>>
      */
@@ -86,6 +89,19 @@ class OrionBranchDataTools
                     ],
                 ],
             ],
+            [
+                'name' => 'get_active_dtc_events',
+                'description' => 'Ambil daftar kode DTC aktif terbaru dari log diagnostik (dtc_events) pada cabang aktif beserta arti kode, severity, jumlah kemunculan, dan snapshot freeze-frame (tegangan aki, suhu coolant, RPM).',
+                'parameters' => [
+                    'type' => 'OBJECT',
+                    'properties' => [
+                        'limit' => [
+                            'type' => 'INTEGER',
+                            'description' => 'Jumlah maksimum kejadian DTC aktif (default 10, maks 20).',
+                        ],
+                    ],
+                ],
+            ],
         ];
     }
 
@@ -103,6 +119,7 @@ class OrionBranchDataTools
             'get_low_battery_units' => $this->getLowBatteryUnits((int) ($args['limit'] ?? 10)),
             'get_unit_detail' => $this->getUnitDetail((string) ($args['query'] ?? '')),
             'get_recent_movements' => $this->getRecentMovements((int) ($args['limit'] ?? 10)),
+            'get_active_dtc_events' => $this->getActiveDtcEvents((int) ($args['limit'] ?? 10)),
             default => ['error' => 'UNKNOWN_TOOL', 'message' => "Tool '{$name}' tidak dikenali."],
         };
     }
@@ -119,7 +136,6 @@ class OrionBranchDataTools
         $online = 0;
         $outside = 0;
         $criticalBattery = 0;
-        $withDtc = 0;
 
         foreach ($vehicles as $v) {
             $lastSeenTs = $v->last_seen ? Carbon::parse($v->last_seen)->getTimestamp() : 0;
@@ -133,15 +149,22 @@ class OrionBranchDataTools
             if ((float) $v->v_bat > 0 && (float) $v->v_bat < $critV) {
                 $criticalBattery++;
             }
-            if ((int) ($v->dtc_cnt ?? 0) > 0 || (bool) ($v->mil_on ?? false) || ($v->dtc && $v->dtc !== 'NONE')) {
-                $withDtc++;
-            }
         }
 
         $branchId = $this->branchContext->branchId();
         $guardActive = $branchId !== null
             ? $this->alertService->isBranchInMassDisconnectGuard($branchId)
             : false;
+
+        $activeDtcCount = DtcEvent::query()->where('status', 'active')->count();
+        $criticalDtcCount = DtcEvent::query()
+            ->where('status', 'active')
+            ->where('severity', 'critical')
+            ->count();
+        $withDtc = DtcEvent::query()
+            ->where('status', 'active')
+            ->distinct('unit_id')
+            ->count('unit_id');
 
         return [
             'branch_scope' => $branchId !== null ? "BRANCH_{$branchId}" : 'ALL_BRANCHES',
@@ -150,6 +173,8 @@ class OrionBranchDataTools
             'outside_yard_units' => $outside,
             'critical_battery_units' => $criticalBattery,
             'units_with_dtc' => $withDtc,
+            'active_dtc_events_count' => $activeDtcCount,
+            'critical_dtc_events_count' => $criticalDtcCount,
             'mass_disconnect_guard_active' => $guardActive,
             'checked_at_wib' => now('Asia/Jakarta')->format('d/m/Y H:i:s').' WIB',
         ];
@@ -285,6 +310,26 @@ class OrionBranchDataTools
                 'tag' => $mv->tag,
             ])->all();
 
+        $activeDtcs = DtcEvent::query()
+            ->where('unit_id', $vehicle->unit_id)
+            ->where('status', 'active')
+            ->orderByRaw("CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END")
+            ->orderByDesc('last_seen_at')
+            ->limit(10)
+            ->get()
+            ->map(function (DtcEvent $ev): array {
+                $decoded = $this->dtcDecoder->decode((string) $ev->code);
+
+                return [
+                    'code' => (string) $ev->code,
+                    'severity' => (string) $ev->severity,
+                    'occurrence_count' => (int) $ev->occurrence_count,
+                    'title_id' => $decoded['title_id'],
+                ];
+            })->all();
+
+        $dtcCodes = array_map(static fn (array $row): string => $row['code'], $activeDtcs);
+
         return [
             'found' => true,
             'unit' => [
@@ -299,12 +344,13 @@ class OrionBranchDataTools
                 'in_yard' => (bool) $vehicle->in_yard,
                 'net_zone' => $vehicle->net_zone,
                 'can_ok' => (bool) ($vehicle->can_ok ?? true),
-                'dtc_cnt' => (int) ($vehicle->dtc_cnt ?? 0),
-                'dtc' => $vehicle->dtc ?: 'NONE',
+                'dtc_cnt' => count($activeDtcs),
+                'dtc' => $dtcCodes !== [] ? implode(',', $dtcCodes) : 'NONE',
                 'last_seen_wib' => $vehicle->last_seen
                     ? Carbon::parse($vehicle->last_seen)->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s').' WIB'
                     : null,
             ],
+            'active_dtc_events' => $activeDtcs,
             'active_tickets' => $tickets,
             'recent_movements' => $movements,
         ];
@@ -335,6 +381,52 @@ class OrionBranchDataTools
                 'away_min' => $mv->away_min,
                 'tag' => $mv->tag,
             ])->all(),
+        ];
+    }
+
+    /**
+     * Ringkasan DTC aktif terbaru sesuai isolasi cabang (BelongsToBranch otomatis aktif).
+     *
+     * @return array<string, mixed>
+     */
+    public function getActiveDtcEvents(int $limit = 10): array
+    {
+        $safeLimit = max(1, min(20, $limit));
+        $events = DtcEvent::query()
+            ->where('status', 'active')
+            ->orderByRaw("CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END")
+            ->orderByDesc('last_seen_at')
+            ->limit($safeLimit)
+            ->get();
+
+        $rows = [];
+        foreach ($events as $ev) {
+            $decoded = $this->dtcDecoder->decode((string) $ev->code);
+            $ff = is_array($ev->freeze_frame) ? $ev->freeze_frame : [];
+
+            $rows[] = [
+                'unit_id' => (string) $ev->unit_id,
+                'code' => (string) $ev->code,
+                'system' => (string) $ev->system,
+                'title_id' => $decoded['title_id'],
+                'recommended_action' => $decoded['recommended_action'],
+                'severity' => (string) $ev->severity,
+                'occurrence_count' => (int) $ev->occurrence_count,
+                'last_seen_wib' => $ev->last_seen_at
+                    ? Carbon::parse($ev->last_seen_at)->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s').' WIB'
+                    : null,
+                'freeze_frame' => [
+                    'v_bat' => isset($ff['v_bat']) ? round((float) $ff['v_bat'], 2) : null,
+                    'temp_c' => isset($ff['temp_c']) ? (int) $ff['temp_c'] : null,
+                    'rpm' => isset($ff['rpm']) ? (int) $ff['rpm'] : null,
+                    'speed_kmh' => isset($ff['speed_kmh']) ? (int) $ff['speed_kmh'] : null,
+                ],
+            ];
+        }
+
+        return [
+            'count' => count($rows),
+            'events' => $rows,
         ];
     }
 }

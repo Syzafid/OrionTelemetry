@@ -20,6 +20,7 @@ import {
   type DtcEventRecord,
   type DtcSummaryResponse,
 } from "@/lib/dtc-diagnostics";
+import { toLocalIsoDate } from "@/lib/log-filters";
 import { isLaravelApiUrl, resolveLaravelApiBase } from "@/lib/orion-auth";
 import { cn } from "@/lib/utils";
 import { DtcDetailDrawer } from "./DtcDetailDrawer";
@@ -58,6 +59,21 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [datePreset, setDatePreset] = useState<"ALL" | "7D" | "30D" | "CUSTOM">("ALL");
+
+  const applyDatePreset = (preset: "ALL" | "7D" | "30D") => {
+    setDatePreset(preset);
+    if (preset === "ALL") {
+      setFromDate("");
+      setToDate("");
+      return;
+    }
+    const now = new Date();
+    const daysBack = preset === "7D" ? 6 : 29;
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack);
+    setFromDate(toLocalIsoDate(start));
+    setToDate(toLocalIsoDate(now));
+  };
 
   const [summary, setSummary] = useState<DtcSummaryResponse | null>(null);
   const [events, setEvents] = useState<DtcEventRecord[]>([]);
@@ -439,18 +455,56 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
 
         {tab === "logs" && (
           <>
+            <div
+              className="flex flex-wrap items-center gap-1.5 sm:col-span-2 lg:col-span-4"
+              role="group"
+              aria-label="Preset rentang tanggal log DTC"
+            >
+              {(
+                [
+                  { id: "7D", label: "7 Hari" },
+                  { id: "30D", label: "30 Hari" },
+                  { id: "ALL", label: "Semua" },
+                ] as const
+              ).map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={datePreset === preset.id}
+                  onClick={() => applyDatePreset(preset.id)}
+                  className={cn(
+                    "inline-flex min-h-[44px] cursor-pointer items-center rounded-[2px] border px-3 text-xs font-medium sm:min-h-[34px]",
+                    datePreset === preset.id
+                      ? isGcui
+                        ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-ink)]"
+                        : "border-foreground bg-foreground text-background"
+                      : isGcui
+                        ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"
+                        : "border-input bg-background text-foreground hover:bg-secondary",
+                  )}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
             <input
               type="date"
               aria-label="Tanggal awal log DTC"
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              onChange={(e) => {
+                setFromDate(e.target.value);
+                setDatePreset("CUSTOM");
+              }}
               className={cn(controlClass, "num")}
             />
             <input
               type="date"
               aria-label="Tanggal akhir log DTC"
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
+              onChange={(e) => {
+                setToDate(e.target.value);
+                setDatePreset("CUSTOM");
+              }}
               className={cn(controlClass, "num")}
             />
           </>

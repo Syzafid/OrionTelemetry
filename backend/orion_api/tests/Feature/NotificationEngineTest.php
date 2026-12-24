@@ -525,6 +525,77 @@ class NotificationEngineTest extends TestCase
         $this->assertSame(2, $logsRes->json('total'));
     }
 
+    public function test_web_push_store_deduplicates_endpoint_stores_device_label_and_broadcasts_own_devices(): void
+    {
+        Queue::fake();
+
+        Sanctum::actingAs($this->techMdn);
+
+        $desktopEndpoint = 'https://fcm.googleapis.com/fcm/send/device-desktop-001';
+        $mobileEndpoint = 'https://web.push.apple.com/device-mobile-002';
+
+        // Register Desktop twice -> deduplicated into 1 row, updated label preserved
+        $firstRes = $this->withHeader('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/131.0')
+            ->postJson('/api/v1/notifications/subscriptions', [
+                'channel' => 'WEB_PUSH',
+                'target_address' => $desktopEndpoint,
+                'metadata_json' => ['keys' => ['p256dh' => 'p1', 'auth' => 'a1']],
+            ])
+            ->assertStatus(201);
+
+        $firstId = (int) $firstRes->json('subscription.id');
+        $this->assertSame('Edge Windows', $firstRes->json('subscription.metadata_json.device_label'));
+
+        $secondRes = $this->postJson('/api/v1/notifications/subscriptions', [
+            'channel' => 'WEB_PUSH',
+            'target_address' => $desktopEndpoint,
+            'metadata_json' => [
+                'keys' => ['p256dh' => 'p1', 'auth' => 'a1'],
+                'device_label' => 'Edge Windows Kerja',
+            ],
+        ])->assertOk()->assertJsonPath('deduplicated', true);
+
+        $this->assertSame($firstId, (int) $secondRes->json('subscription.id'));
+        $this->assertSame('Edge Windows Kerja', $secondRes->json('subscription.metadata_json.device_label'));
+
+        // Register Mobile device for same user -> separate row (multi-device intact)
+        $this->postJson('/api/v1/notifications/subscriptions', [
+            'channel' => 'WEB_PUSH',
+            'target_address' => $mobileEndpoint,
+            'metadata_json' => [
+                'keys' => ['p256dh' => 'p2', 'auth' => 'a2'],
+                'device_label' => 'Safari iOS PWA',
+            ],
+        ])->assertStatus(201);
+
+        // Register another user's device in same branch (must NOT be hit by techMdn's self test)
+        NotificationSubscription::withoutGlobalScopes()->create([
+            'branch_id' => $this->mdn->id,
+            'user_id' => $this->adminMdn->id,
+            'channel' => 'WEB_PUSH',
+            'target_address' => 'https://fcm.googleapis.com/fcm/send/admin-device-003',
+            'metadata_json' => ['device_label' => 'Chrome Desktop Admin'],
+            'is_active' => true,
+        ]);
+
+        // SERVICE_TECH cannot test TELEGRAM/WHATSAPP/ALL
+        $this->postJson('/api/v1/notifications/test', ['channel' => 'TELEGRAM'])->assertStatus(403);
+        $this->postJson('/api/v1/notifications/test', ['channel' => 'ALL'])->assertStatus(403);
+
+        // SERVICE_TECH CAN broadcast WEB_PUSH test to ALL of their own devices (2 devices)
+        $this->postJson('/api/v1/notifications/test', ['channel' => 'WEB_PUSH'])
+            ->assertStatus(202)
+            ->assertJsonPath('queued', 2);
+
+        $this->assertSame(
+            2,
+            NotificationSubscription::withoutGlobalScopes()
+                ->where('channel', 'WEB_PUSH')
+                ->where('user_id', $this->techMdn->id)
+                ->count()
+        );
+    }
+
     public function test_notification_config_normalizes_and_rejects_invalid_vapid_public_key(): void
     {
         Sanctum::actingAs($this->adminMdn);
