@@ -111,7 +111,7 @@ export function WebPushDeviceGuideModal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          "relative z-10 flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[2px] border shadow-lg",
+          "orion-modal-in relative z-10 flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[2px] border shadow-lg",
           panelClass,
         )}
       >

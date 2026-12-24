@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { AuthContext, type AuthContextValue } from "@/context/auth-store";
+import { prefersReducedMotion } from "@/lib/motion-tokens";
 import {
   buildOrionAuthHeaders,
   clearStoredAuthToken,
@@ -32,7 +34,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeBranchId, setActiveBranchIdState] = useState<number | null>(null);
   const [apiBaseOverride, setApiBaseOverride] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
   const [branchVersion, setBranchVersion] = useState<number>(0);
+  const logoutTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (logoutTimerRef.current !== null) {
+        window.clearTimeout(logoutTimerRef.current);
+      }
+    };
+  }, []);
 
   const authRequired = isAuthRequiredEnv();
   const apiBase = useMemo(() => {
@@ -146,11 +158,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    if (token && apiBase) {
-      await logoutWithSanctum(apiBase, token);
-    }
+    setIsLoggingOut(true);
+    const delayMs =
+      typeof window === "undefined" || prefersReducedMotion() || import.meta.env.MODE === "test"
+        ? 0
+        : 260;
+
+    const revokePromise = token && apiBase ? logoutWithSanctum(apiBase, token) : Promise.resolve();
+    const fadePromise =
+      delayMs > 0
+        ? new Promise<void>((resolve) => {
+            if (logoutTimerRef.current !== null) {
+              window.clearTimeout(logoutTimerRef.current);
+            }
+            logoutTimerRef.current = window.setTimeout(() => {
+              logoutTimerRef.current = null;
+              resolve();
+            }, delayMs);
+          })
+        : Promise.resolve();
+
+    await Promise.all([revokePromise, fadePromise]);
     clearSession();
     setBranchVersion((v) => v + 1);
+    setIsLoggingOut(false);
   }, [token, apiBase, clearSession]);
 
   const refreshSession = useCallback(
@@ -210,6 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authRequired,
       isAuthenticated: Boolean(token && user),
       isLoading,
+      isLoggingOut,
       branchVersion,
       login,
       logout,
@@ -229,6 +261,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       apiBase,
       authRequired,
       isLoading,
+      isLoggingOut,
       branchVersion,
       login,
       logout,
@@ -240,5 +273,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {isLoggingOut && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="orion-fade-up fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-background text-foreground"
+        >
+          <OrionLogo variant="emblem" className="h-9 w-9" />
+          <p className="text-xs font-medium tracking-[0.06em] text-muted-foreground">
+            Mengakhiri sesi...
+          </p>
+        </div>
+      )}
+    </AuthContext.Provider>
+  );
 }

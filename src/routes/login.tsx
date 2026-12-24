@@ -68,7 +68,7 @@ function resolveSafeRedirectTarget(fallbackPath: string): string {
   return fallbackPath;
 }
 
-const LOGIN_SUCCESS_REDIRECT_DELAY_MS = 560;
+const LOGIN_SUCCESS_REDIRECT_DELAY_MS = 420;
 
 function LoginPage() {
   const { login, apiBase } = useAuth();
@@ -301,7 +301,7 @@ function LoginPage() {
                         Akses Diterima
                       </h1>
                       <p className="text-xs leading-snug text-muted-foreground">
-                        Membuka konsol telemetri ORION...
+                        Menyiapkan workspace ORION...
                       </p>
                     </div>
 
@@ -331,7 +331,7 @@ function LoginPage() {
                     {errorState && (
                       <div
                         role="alert"
-                        className="mb-3 flex items-start gap-2 rounded-[2px] border border-crimson/60 bg-crimson/10 px-3 py-2 text-xs leading-snug text-crimson"
+                        className="orion-fade-up mb-3 flex items-start gap-2 rounded-[2px] border border-crimson/60 bg-crimson/10 px-3 py-2 text-xs leading-snug text-crimson"
                       >
                         {errorState.kind === "NETWORK" ? (
                           <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -460,7 +460,7 @@ function LoginPage() {
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-primary px-4 text-xs font-semibold tracking-[0.06em] text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                        className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-primary px-4 text-xs font-semibold tracking-[0.06em] text-primary-foreground transition-colors active:scale-[0.98] hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <span>{submitting ? "Memverifikasi Sesi..." : "Masuk ke Dashboard"}</span>
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />

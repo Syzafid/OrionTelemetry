@@ -106,8 +106,13 @@ export function DtcDetailDrawer({
         onClick={onClose}
         className="flex-1 cursor-default bg-transparent"
       />
-      <aside className={cn("flex h-dvh w-full max-w-xl flex-col overflow-hidden", panelClass)}>
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-current/15 px-4 py-3">
+      <aside
+        className={cn(
+          "orion-drawer-in flex h-dvh w-full max-w-xl flex-col overflow-hidden",
+          panelClass,
+        )}
+      >
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-current/15 px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))]">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 shrink-0 text-crimson" aria-hidden="true" />
@@ -125,7 +130,7 @@ export function DtcDetailDrawer({
             type="button"
             onClick={onClose}
             aria-label="Tutup drawer DTC"
-            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/20 hover:bg-current/10"
+            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/20 transition-colors active:scale-[0.98] hover:bg-current/10 sm:h-9 sm:w-9"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

@@ -213,6 +213,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
     clearSessionOnUnauthorized,
     branchVersion,
     isAuthenticated,
+    isLoggingOut,
     apiBase,
   } = useAuth();
   const [activeModule, setActiveModuleState] = useState<ModuleId>("01");
@@ -756,7 +757,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
 
   /** Client-side only: fetch the ORION API with anti-cache timestamp and 2500ms abort timeout, merge safely. */
   const poll = useCallback(async () => {
-    if (isPollingRef.current) return;
+    if (isPollingRef.current || isLoggingOut) return;
     const activeToken = token ?? readStoredAuthToken();
     if (
       shouldDeferLivePolling({
@@ -930,7 +931,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       isPollingRef.current = false;
     }
-  }, [apiUrl, token, getAuthHeaders, isAuthenticated, clearSessionOnUnauthorized]);
+  }, [apiUrl, token, getAuthHeaders, isAuthenticated, isLoggingOut, clearSessionOnUnauthorized]);
 
   const lastBranchVersionRef = useRef(branchVersion);
   useEffect(() => {
@@ -952,7 +953,8 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     sectionHashesRef.current = {};
 
-    if (dataSource !== "LIVE_API") {
+    if (dataSource !== "LIVE_API" || isLoggingOut) {
+      if (isLoggingOut) return;
       setApiStatus("SANDBOX");
       setIsOfflineSnapshot(false);
       setMassDisconnectGuard(false);
@@ -1030,7 +1032,7 @@ export function TelemetryProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [dataSource, apiUrl, poll]);
+  }, [dataSource, apiUrl, poll, isLoggingOut]);
 
   const value = useMemo<Ctx>(
     () => ({

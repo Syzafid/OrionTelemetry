@@ -17,6 +17,7 @@ export interface AuthContextValue {
   authRequired: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isLoggingOut?: boolean | undefined;
   branchVersion: number;
   login: (
     email: string,
@@ -44,6 +45,7 @@ const FALLBACK_AUTH_CONTEXT: AuthContextValue = {
   authRequired: false,
   isAuthenticated: false,
   isLoading: false,
+  isLoggingOut: false,
   branchVersion: 0,
   login: async () => ({
     ok: false,

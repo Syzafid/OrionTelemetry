@@ -155,7 +155,7 @@ export function OrionAssistantDrawer({
     >
       <div
         className={cn(
-          "flex h-dvh min-h-0 w-full max-w-[440px] flex-col overflow-hidden border-l",
+          "orion-drawer-in flex h-dvh min-h-0 w-full max-w-[440px] flex-col overflow-hidden border-l",
           isGcui
             ? "border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)]"
             : "border-hairline bg-card text-foreground",

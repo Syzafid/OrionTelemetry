@@ -327,17 +327,17 @@ export function TopNav() {
 
   return (
     <>
-      <header className="hmi-nav sticky top-0 z-40 shrink-0 border-b border-hairline bg-background">
+      <header className="hmi-nav sticky top-0 z-40 shrink-0 border-b border-hairline bg-background pt-[env(safe-area-inset-top,0px)]">
         <div className="flex flex-nowrap items-center justify-between gap-2 px-2.5 py-1.5 sm:px-4 md:px-5">
           {/* Zone 1 (Left): Brand + Branch context */}
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <Link
               to="/"
-              className="flex min-h-[36px] shrink-0 items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-[40px] shrink-0 items-center gap-2 transition-opacity active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
               aria-label="ORION: Kembali ke beranda"
             >
               <OrionLogo variant="emblem" animateDraw className="h-7 w-7 shrink-0" />
-              <span className="truncate font-display text-sm font-semibold tracking-[0.06em] text-foreground sm:text-base">
+              <span className="whitespace-nowrap font-display text-sm font-semibold tracking-[0.06em] text-foreground sm:text-base">
                 ORION
               </span>
             </Link>
@@ -370,7 +370,7 @@ export function TopNav() {
               onFocus={prefetchCommandPalette}
               title="Buka Pencarian Cepat (Ctrl+K / Cmd+K)"
               aria-label="Buka Pencarian Cepat"
-              className="flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-hairline bg-card/85 px-2 text-xs font-medium text-foreground transition-colors hover:border-input hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-hairline bg-card/85 px-2 text-xs font-medium text-foreground transition-colors active:scale-[0.98] hover:border-input hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px] sm:min-w-[36px]"
             >
               <Command
                 size={15}
@@ -685,7 +685,7 @@ export function TopNav() {
                 onClick={() => setAssistantOpen(true)}
                 aria-label="Asisten AI"
                 title="Asisten AI ORION"
-                className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] border border-hairline bg-card/85 px-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-2.5"
+                className="hidden min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] border border-hairline bg-card/85 px-2 text-xs font-medium text-foreground transition-colors active:scale-[0.98] hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex lg:px-2.5"
               >
                 <Bot size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
                 <span className="hidden whitespace-nowrap lg:inline">Asisten AI</span>
@@ -751,6 +751,15 @@ export function TopNav() {
                   />
 
                   <div className="grid grid-cols-2 gap-1.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setAssistantOpen(true)}
+                      className="col-span-2 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
+                    >
+                      <Bot size={15} strokeWidth={1.5} aria-hidden="true" />
+                      <span>Asisten AI ORION</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={toggleAlarm}

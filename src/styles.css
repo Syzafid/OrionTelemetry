@@ -454,7 +454,7 @@ html.is-fullscreen body::-webkit-scrollbar {
   }
   .hmi-nav nav {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     overflow: visible;
   }
   .hmi-nav nav button {
@@ -805,6 +805,66 @@ html.is-fullscreen body::-webkit-scrollbar {
       to {
         transform: scaleX(1);
       }
+    }
+  }
+}
+
+/* ORION GPU-only transition utilities (transform + opacity, no blur/glow). */
+@media (prefers-reduced-motion: no-preference) {
+  .orion-fade-up {
+    animation: orionFadeUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .orion-tab-enter {
+    animation: orionTabEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .orion-drawer-in {
+    animation: orionDrawerIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .orion-modal-in {
+    animation: orionModalIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes orionFadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes orionTabEnter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes orionDrawerIn {
+    from {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes orionModalIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
     }
   }
 }

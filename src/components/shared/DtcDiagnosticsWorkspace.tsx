@@ -521,7 +521,7 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
       )}
 
       {/* Results: Desktop Table + Mobile Cards */}
-      <div className={cn(cardClass, "overflow-hidden")}>
+      <div key={tab} className={cn(cardClass, "orion-tab-enter overflow-hidden")}>
         <div className="flex items-center justify-between border-b border-current/10 px-4 py-2.5 text-xs">
           <span className="font-semibold">
             {tab === "active" ? "Daftar DTC Aktif & Diagnosa" : "Kronologi Log Riwayat DTC"}
