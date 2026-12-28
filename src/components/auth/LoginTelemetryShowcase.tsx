@@ -40,20 +40,18 @@ export function LoginTelemetryShowcase({ theme }: LoginTelemetryShowcaseProps) {
       className="relative hidden h-full min-h-0 flex-col justify-between gap-4 overflow-hidden border-r border-hairline bg-card/60 p-6 lg:col-span-7 lg:flex xl:p-8"
     >
       {/* Subtle 1px CSS blueprint grid (no blur, no external image) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-35"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, var(--hairline) 1px, transparent 1px), linear-gradient(to bottom, var(--hairline) 1px, transparent 1px)",
-          backgroundSize: "32px 32px",
-        }}
-      />
+      <div aria-hidden="true" className="orion-tech-grid pointer-events-none absolute inset-0" />
 
       {/* Brand Header */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <OrionLogo variant="emblem" theme={theme} mode="svg" className="h-8 w-8 shrink-0" />
+          <OrionLogo
+            variant="emblem"
+            theme={theme}
+            mode="svg"
+            animated="enter"
+            className="h-8 w-8 shrink-0"
+          />
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-display text-sm font-semibold tracking-[0.08em] text-foreground">
               ORION

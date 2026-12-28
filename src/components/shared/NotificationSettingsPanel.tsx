@@ -355,7 +355,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
             disabled={loading}
             onClick={() => void refreshAll()}
             className={cn(
-              "inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium",
+              "orion-press inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]",
               isGcui
                 ? "gcui-focus gcui-btn-secondary"
                 : "border-input bg-background text-foreground hover:bg-secondary",
@@ -528,7 +528,7 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
         {(pushError || (!config?.web_push_enabled && config?.web_push_config_error)) && (
           <div
             role="alert"
-            className="rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2 text-xs text-crimson"
+            className="orion-banner-in rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2 text-xs text-crimson"
           >
             {pushError || config?.web_push_config_error}
           </div>

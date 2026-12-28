@@ -215,7 +215,7 @@ export function GcuiOverviewPage({
               <button
                 type="button"
                 onClick={pollNow}
-                className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
+                className="gcui-focus orion-press gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Segarkan</span>
@@ -224,7 +224,7 @@ export function GcuiOverviewPage({
             <button
               type="button"
               onClick={() => window.print()}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
+              className="gcui-focus orion-press gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <Printer className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Cetak Laporan</span>
@@ -232,7 +232,7 @@ export function GcuiOverviewPage({
             <button
               type="button"
               onClick={() => (onOpenExport ? onOpenExport("EXCEL") : handleExportExcel())}
-              className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
+              className="gcui-focus orion-press gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium lg:min-h-[36px]"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ekspor Excel</span>
@@ -240,7 +240,7 @@ export function GcuiOverviewPage({
             <button
               type="button"
               onClick={onOpenRegister}
-              className="gcui-focus gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3.5 text-xs font-medium lg:min-h-[36px]"
+              className="gcui-focus orion-press gcui-btn-primary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3.5 text-xs font-medium lg:min-h-[36px]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Daftarkan Unit</span>
@@ -301,12 +301,12 @@ export function GcuiOverviewPage({
         {/* Compact Operational Alert Radar */}
         <section
           aria-label="Radar status operasional"
-          className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+          className="orion-stagger grid grid-cols-1 gap-2.5 sm:grid-cols-3"
         >
           <button
             type="button"
             onClick={() => onNavigateView("diagnostics", fleetDtc.unitsWithDtc[0]?.unit_id)}
-            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-2.5 rounded-[2px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3.5 py-2.5 text-left hover:bg-[var(--gc-hover)]"
+            className="gcui-focus gcui-interactive-card orion-press group flex items-center justify-between gap-2.5 rounded-[2px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3.5 py-2.5 text-left hover:bg-[var(--gc-hover)]"
           >
             <div className="min-w-0">
               <p className="text-xs font-medium text-[var(--gc-ink-muted)]">
@@ -319,7 +319,7 @@ export function GcuiOverviewPage({
               </p>
             </div>
             <ChevronRight
-              className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]"
+              className="orion-chevron h-4 w-4 shrink-0 text-[var(--gc-ink-muted)] group-hover:translate-x-0.5"
               aria-hidden="true"
             />
           </button>
@@ -327,7 +327,7 @@ export function GcuiOverviewPage({
           <button
             type="button"
             onClick={() => onNavigateView("config", ackSummary.pendingUnits[0]?.unit_id)}
-            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-2.5 rounded-[2px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3.5 py-2.5 text-left hover:bg-[var(--gc-hover)]"
+            className="gcui-focus gcui-interactive-card orion-press group flex items-center justify-between gap-2.5 rounded-[2px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3.5 py-2.5 text-left hover:bg-[var(--gc-hover)]"
           >
             <div className="min-w-0">
               <p className="text-xs font-medium text-[var(--gc-ink-muted)]">
@@ -340,7 +340,7 @@ export function GcuiOverviewPage({
               </p>
             </div>
             <ChevronRight
-              className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]"
+              className="orion-chevron h-4 w-4 shrink-0 text-[var(--gc-ink-muted)] group-hover:translate-x-0.5"
               aria-hidden="true"
             />
           </button>
@@ -348,7 +348,7 @@ export function GcuiOverviewPage({
           <button
             type="button"
             onClick={() => onNavigateView("presence")}
-            className="gcui-focus gcui-interactive-card flex items-center justify-between gap-2.5 rounded-[2px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3.5 py-2.5 text-left hover:bg-[var(--gc-hover)]"
+            className="gcui-focus gcui-interactive-card orion-press group flex items-center justify-between gap-2.5 rounded-[2px] border border-[var(--gc-border)] bg-[var(--gc-surface)] px-3.5 py-2.5 text-left hover:bg-[var(--gc-hover)]"
           >
             <div className="min-w-0">
               <p className="text-xs font-medium text-[var(--gc-ink-muted)]">
@@ -361,7 +361,7 @@ export function GcuiOverviewPage({
               </p>
             </div>
             <ChevronRight
-              className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]"
+              className="orion-chevron h-4 w-4 shrink-0 text-[var(--gc-ink-muted)] group-hover:translate-x-0.5"
               aria-hidden="true"
             />
           </button>
@@ -379,7 +379,7 @@ export function GcuiOverviewPage({
             className="xl:col-span-8"
             actions={
               effectiveChartUnit ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                   <TimeRangeSelector
                     value={timeRange}
                     onChange={setTimeRange}
@@ -394,7 +394,7 @@ export function GcuiOverviewPage({
                       setChartUnitId(e.target.value);
                       selectUnit(e.target.value);
                     }}
-                    className="gcui-focus gcui-control h-11 rounded-[6px] bg-[var(--gc-surface)] px-2 text-xs text-[var(--gc-ink)] lg:h-9"
+                    className="gcui-focus gcui-control h-11 min-w-0 max-w-full rounded-[6px] bg-[var(--gc-surface)] px-2 text-xs text-[var(--gc-ink)] sm:w-auto lg:h-9"
                   >
                     {units.map((u) => (
                       <option key={u.unit_id} value={u.unit_id}>
@@ -405,7 +405,7 @@ export function GcuiOverviewPage({
                   <button
                     type="button"
                     onClick={() => onNavigateView("monitoring", effectiveChartUnit.unit_id)}
-                    className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[36px]"
+                    className="gcui-focus orion-press gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[36px]"
                   >
                     <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Detail</span>
@@ -647,7 +647,7 @@ export function GcuiOverviewPage({
                           <button
                             type="button"
                             onClick={() => z.lowestUnitId && onInspectUnit(z.lowestUnitId)}
-                            className="gcui-focus gcui-interactive-card inline-flex min-h-[32px] items-center gap-1 rounded-[4px] px-1 -mx-1 font-medium text-[var(--gc-primary)] hover:underline"
+                            className="gcui-focus gcui-interactive-card inline-flex min-h-[40px] min-w-[44px] items-center justify-center gap-1 rounded-[4px] px-1 -mx-1 font-medium text-[var(--gc-primary)] hover:underline sm:min-h-[32px] sm:min-w-0 sm:justify-start"
                           >
                             <span>Blok {z.zone}</span>
                           </button>

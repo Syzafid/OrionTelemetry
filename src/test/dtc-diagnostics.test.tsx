@@ -117,6 +117,7 @@ describe("DTC pure helpers", () => {
     expect(decodeDtcClient("U0100").system).toBe("U");
     expect(decodeDtcClient("C0999").is_exact_match).toBe(false);
     expect(decodeDtcClient("C0999").system).toBe("C");
+    expect(decodeDtcClient("PENDING").title_id).toContain("0x0A");
   });
 
   it("formats duration and WIB timestamps without throwing", () => {
@@ -234,6 +235,75 @@ describe("DtcDiagnosticsWorkspace interactions", () => {
     await waitFor(() => {
       expect(fromInput.value).toBe("");
       expect(toInput.value).toBe("");
+    });
+  });
+
+  it("shows retry button on API error and reset filter button on empty filtered result", async () => {
+    let failActive = true;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/dtc/summary")) {
+        return new Response(
+          JSON.stringify({
+            active_count: 0,
+            acknowledged_count: 0,
+            open_count: 0,
+            critical_count: 0,
+            warning_count: 0,
+            recurring_count: 0,
+            cleared_7d_count: 0,
+            top_codes: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/dtc/active")) {
+        if (failActive) {
+          return new Response(JSON.stringify({ message: "Server sibuk" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(
+          JSON.stringify({ data: [], current_page: 1, last_page: 1, per_page: 50, total: 0 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ status: "OK", units: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    render(
+      <AuthContext.Provider value={makeAuth()}>
+        <TelemetryProvider>
+          <LiveDtcBoot>
+            <DtcDiagnosticsWorkspace variant="gcui" />
+          </LiveDtcBoot>
+        </TelemetryProvider>
+      </AuthContext.Provider>,
+    );
+
+    const retryBtn = await screen.findByRole("button", { name: "Coba lagi" });
+    expect(retryBtn.className).toContain("min-h-[44px]");
+    failActive = false;
+    fireEvent.click(retryBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Coba lagi" })).toBeNull();
+      expect(
+        screen.getByText("Tidak ada kejadian DTC yang cocok dengan filter saat ini."),
+      ).toBeTruthy();
+    });
+
+    const searchInput = screen.getByPlaceholderText("Cari unit, bay, atau kode DTC...");
+    fireEvent.change(searchInput, { target: { value: "P9999" } });
+    const resetBtn = await screen.findByRole("button", { name: "Reset Filter" });
+    expect(resetBtn.className).toContain("min-h-[44px]");
+    fireEvent.click(resetBtn);
+    await waitFor(() => {
+      expect((searchInput as HTMLInputElement).value).toBe("");
     });
   });
 });

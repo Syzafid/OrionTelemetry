@@ -465,7 +465,7 @@ export function GcuiConfigPage() {
                                 : undefined
                             }
                             onClick={() => setDeepSleepInput((prev) => !prev)}
-                            className={`gcui-focus inline-flex min-h-[36px] shrink-0 items-center gap-2 rounded-[6px] border px-3 text-xs font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                            className={`gcui-focus inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-[6px] border px-3 text-xs font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[36px] ${
                               deepSleepInput
                                 ? "border-[var(--gc-primary)] bg-[var(--gc-primary)] text-white"
                                 : "border-[var(--gc-border-strong)] bg-[var(--gc-surface)] text-[var(--gc-ink)]"
@@ -568,7 +568,7 @@ export function GcuiConfigPage() {
                           if (ok) toast.success("Payload JSON Piggyback ACK disalin");
                           else toast.error("Gagal menyalin JSON");
                         }}
-                        className="gcui-focus gcui-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium"
+                        className="gcui-focus gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium sm:min-h-[36px]"
                       >
                         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Salin JSON</span>

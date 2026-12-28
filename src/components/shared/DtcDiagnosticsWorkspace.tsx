@@ -238,13 +238,32 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
     else toast.error(res.message ?? "Gagal mengunduh CSV DTC.");
   };
 
+  const hasActiveFilter = Boolean(
+    search.trim() ||
+    systemFilter !== "ALL" ||
+    severityFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
+    fromDate ||
+    toDate,
+  );
+
+  const resetAllFilters = () => {
+    setSearch("");
+    setSystemFilter("ALL");
+    setSeverityFilter("ALL");
+    setStatusFilter("ALL");
+    setFromDate("");
+    setToDate("");
+    setDatePreset("ALL");
+  };
+
   const cardClass = isGcui
     ? "rounded-[2px] border border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)]"
     : "rounded-[2px] border border-hairline bg-card text-foreground";
 
   const controlClass = isGcui
-    ? "gcui-focus gcui-control h-9 rounded-[2px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)]"
-    : "h-9 rounded-[2px] border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    ? "gcui-focus gcui-control min-h-[44px] rounded-[2px] bg-[var(--gc-surface)] px-2.5 text-xs text-[var(--gc-ink)] sm:h-9 sm:min-h-0"
+    : "min-h-[44px] rounded-[2px] border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-h-0";
 
   const mutedClass = isGcui ? "text-[var(--gc-ink-muted)]" : "text-muted-foreground";
 
@@ -286,7 +305,7 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
               type="button"
               onClick={() => setTab("active")}
               className={cn(
-                "min-h-[44px] cursor-pointer rounded-[2px] px-3 font-medium transition-colors sm:min-h-[34px]",
+                "orion-press min-h-[44px] cursor-pointer rounded-[2px] px-3 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]",
                 tab === "active"
                   ? isGcui
                     ? "bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
@@ -300,7 +319,7 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
               type="button"
               onClick={() => setTab("logs")}
               className={cn(
-                "min-h-[44px] cursor-pointer rounded-[2px] px-3 font-medium transition-colors sm:min-h-[34px]",
+                "orion-press min-h-[44px] cursor-pointer rounded-[2px] px-3 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]",
                 tab === "logs"
                   ? isGcui
                     ? "bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
@@ -316,7 +335,7 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
             disabled={loading}
             onClick={() => void loadData()}
             className={cn(
-              "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium sm:min-h-[36px]",
+              "orion-press inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]",
               isGcui
                 ? "gcui-focus gcui-btn-secondary"
                 : "border-input bg-background text-foreground hover:bg-secondary",
@@ -333,7 +352,7 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
               type="button"
               onClick={() => void handleExportCsv()}
               className={cn(
-                "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium sm:min-h-[36px]",
+                "orion-press inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]",
                 isGcui
                   ? "gcui-focus gcui-btn-primary"
                   : "bg-foreground text-background hover:bg-foreground/90",
@@ -347,7 +366,7 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="orion-stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           {
             label: "DTC Aktif",
@@ -374,7 +393,7 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
             tone: "text-emerald",
           },
         ].map((kpi) => (
-          <div key={kpi.label} className={cn(cardClass, "p-3.5")}>
+          <div key={kpi.label} className={cn(cardClass, "orion-card-lift p-3.5")}>
             <div className={cn("text-xs", mutedClass)}>{kpi.label}</div>
             <div className={cn("num mt-1 text-2xl font-semibold", kpi.tone)}>{kpi.value}</div>
             <div className={cn("mt-0.5 text-xs", mutedClass)}>{kpi.hint}</div>
@@ -473,7 +492,7 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
                   aria-pressed={datePreset === preset.id}
                   onClick={() => applyDatePreset(preset.id)}
                   className={cn(
-                    "inline-flex min-h-[44px] cursor-pointer items-center rounded-[2px] border px-3 text-xs font-medium sm:min-h-[34px]",
+                    "orion-press inline-flex min-h-[44px] cursor-pointer items-center rounded-[2px] border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]",
                     datePreset === preset.id
                       ? isGcui
                         ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-ink)]"
@@ -514,14 +533,28 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2 text-xs text-crimson"
+          className="orion-banner-in flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2 text-xs text-crimson"
         >
-          {errorMsg}
+          <span>{errorMsg}</span>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="orion-press inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1 rounded-[2px] border border-crimson/50 bg-background px-3 text-xs font-medium text-crimson hover:bg-crimson/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Coba lagi</span>
+          </button>
         </div>
       )}
 
       {/* Results: Desktop Table + Mobile Cards */}
-      <div key={tab} className={cn(cardClass, "orion-tab-enter overflow-hidden")}>
+      <div
+        key={tab}
+        className={cn(
+          cardClass,
+          "orion-tab-enter overflow-hidden pb-[env(safe-area-inset-bottom,0px)]",
+        )}
+      >
         <div className="flex items-center justify-between border-b border-current/10 px-4 py-2.5 text-xs">
           <span className="font-semibold">
             {tab === "active" ? "Daftar DTC Aktif & Diagnosa" : "Kronologi Log Riwayat DTC"}
@@ -529,11 +562,39 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
           <span className={cn("num", mutedClass)}>{total} kejadian</span>
         </div>
 
-        {events.length === 0 ? (
-          <div className={cn("px-4 py-10 text-center text-xs", mutedClass)}>
-            {loading
-              ? "Memuat data DTC..."
-              : "Tidak ada kejadian DTC yang cocok dengan filter saat ini."}
+        {loading && events.length === 0 ? (
+          <div className="space-y-2.5 p-4" role="status" aria-live="polite">
+            <span className="sr-only">Memuat data DTC...</span>
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="flex items-center justify-between gap-3 rounded-[2px] border border-current/10 px-3 py-3"
+              >
+                <div className="space-y-1.5">
+                  <div className="orion-skeleton-bar h-3.5 w-24" />
+                  <div className="orion-skeleton-bar h-3 w-44" />
+                </div>
+                <div className="orion-skeleton-bar h-5 w-16" />
+              </div>
+            ))}
+          </div>
+        ) : events.length === 0 ? (
+          <div className={cn("space-y-3 px-4 py-10 text-center text-xs", mutedClass)}>
+            <p>Tidak ada kejadian DTC yang cocok dengan filter saat ini.</p>
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className={cn(
+                  "orion-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[2px] border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]",
+                  isGcui
+                    ? "gcui-focus gcui-btn-secondary"
+                    : "border-input bg-background text-foreground hover:bg-secondary",
+                )}
+              >
+                Reset Filter
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -604,7 +665,7 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
                   key={ev.id}
                   type="button"
                   onClick={() => void handleOpenDetail(ev)}
-                  className="w-full cursor-pointer space-y-1.5 p-3.5 text-left text-xs hover:bg-current/5"
+                  className="orion-press w-full cursor-pointer space-y-1.5 p-3.5 text-left text-xs hover:bg-current/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="num font-semibold">{ev.code}</span>

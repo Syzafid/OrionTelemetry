@@ -260,14 +260,83 @@ describe("Mobile header anti-collision and transition contracts", () => {
     expect(fetchSpy.mock.calls.some(([u]) => String(u).includes("/auth/logout"))).toBe(true);
   });
 
+  it("closes TopNav mobile overflow popover automatically when Bantuan Web is clicked", async () => {
+    render(
+      <ThemeProvider>
+        <AuthContext.Provider value={makeAuth()}>
+          <DashboardUiProvider>
+            <TelemetryProvider>
+              <TopNav />
+            </TelemetryProvider>
+          </DashboardUiProvider>
+        </AuthContext.Provider>
+      </ThemeProvider>,
+    );
+
+    const overflowTrigger = screen.getByRole("button", { name: "Menu utilitas lainnya" });
+    fireEvent.click(overflowTrigger);
+    const helpBtn = await screen.findByRole("button", { name: "Bantuan Web" });
+    fireEvent.click(helpBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Bantuan Web" })).toBeNull();
+    });
+  });
+
   it("wraps new CSS transition classes inside prefers-reduced-motion: no-preference and fixes 7-col desktop nav", () => {
     const css = readFileSync(path.resolve(process.cwd(), "src/styles.css"), "utf8");
     expect(css).toContain("grid-template-columns: repeat(7, minmax(0, 1fr))");
-    expect(css).toContain(".orion-fade-up");
-    expect(css).toContain(".orion-tab-enter");
-    expect(css).toContain(".orion-drawer-in");
-    expect(css).toContain(".orion-modal-in");
-    expect(css).toContain("@media (prefers-reduced-motion: no-preference)");
+    expect(css).toContain("--orion-ease: cubic-bezier(0.22, 1, 0.36, 1)");
+    expect(css).toContain("--orion-dur-fast: 150ms");
+    expect(css).toContain("--orion-dur-base: 200ms");
+    expect(css).toContain("--orion-dur-enter: 240ms");
+
+    const markerIdx = css.indexOf("/* ORION GPU-only transition utilities");
+    expect(markerIdx).toBeGreaterThan(-1);
+    const utilBlock = css.slice(markerIdx);
+    const motionIdx = utilBlock.indexOf("@media (prefers-reduced-motion: no-preference)");
+    expect(motionIdx).toBeGreaterThan(-1);
+    const motionBlock = utilBlock.slice(motionIdx);
+
+    for (const cls of [
+      ".orion-fade-up",
+      ".orion-tab-enter",
+      ".orion-drawer-in",
+      ".orion-modal-in",
+      ".orion-msg-in",
+      ".orion-banner-in",
+      ".orion-stagger",
+      ".orion-scrim-in",
+      ".orion-collapse-in",
+      ".orion-live-dot",
+      ".orion-card-lift",
+      ".orion-press",
+      ".orion-chevron",
+    ]) {
+      expect(motionBlock).toContain(cls);
+    }
     expect(css).not.toContain("backdrop-blur");
+
+    const gcuiCss = readFileSync(path.resolve(process.cwd(), "src/styles/gcui.css"), "utf8");
+    const gcuiCardMatches = gcuiCss.match(/^\.gcui-interactive-card\s*\{/gm) ?? [];
+    expect(gcuiCardMatches).toHaveLength(1);
+    expect(gcuiCss).toContain("@media (hover: hover) and (pointer: fine)");
+  });
+
+  it("enforces anti-overflow wrapping and requestGenRef finally guard contracts", () => {
+    const aiSrc = readFileSync(
+      path.resolve(process.cwd(), "src/components/shared/OrionAssistantDrawer.tsx"),
+      "utf8",
+    );
+    expect(aiSrc).toContain("[overflow-wrap:anywhere]");
+    expect(aiSrc).toContain("finally {");
+    expect(aiSrc).toContain("if (reqGen === requestGenRef.current)");
+
+    const dtcDrawerSrc = readFileSync(
+      path.resolve(process.cwd(), "src/components/shared/DtcDetailDrawer.tsx"),
+      "utf8",
+    );
+    expect(dtcDrawerSrc).toContain("[overflow-wrap:anywhere]");
+    expect(dtcDrawerSrc).toContain("orion-scrim-in");
   });
 });

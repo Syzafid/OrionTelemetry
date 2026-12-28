@@ -116,7 +116,7 @@ export function GcuiMobileBottomNav({
       <button
         type="button"
         onClick={onOpenMenu}
-        className="gcui-focus flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"
+        className="gcui-focus orion-press flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]"
       >
         <Menu className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
         <span>Menu</span>

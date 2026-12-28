@@ -90,7 +90,7 @@ function SidebarNavContent({
                   aria-label={collapsed ? item.label : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "gcui-focus group relative flex min-h-[44px] w-full items-center rounded-[2px] px-2.5 py-2 text-xs font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.985] lg:min-h-[34px] lg:text-[13px]",
+                    "gcui-focus orion-press group relative flex min-h-[44px] w-full items-center rounded-[2px] px-2.5 py-2 text-xs font-medium transition-[color,background-color] duration-150 lg:min-h-[34px] lg:text-[13px]",
                     collapsed ? "justify-center px-2" : "justify-between gap-2.5",
                     isActive
                       ? "text-[var(--gc-active-fg)]"

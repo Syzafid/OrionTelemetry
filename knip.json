@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": ["src/routes/**/*.{ts,tsx}", "e2e/*.ts", "scripts/*.mjs"],
-  "ignore": ["src/components/ui/**", "src/hooks/use-mobile.tsx", "docs/**"],
+  "ignore": ["src/components/ui/**", "src/hooks/use-mobile.tsx", "docs/**", "backend/**", "public/sw.js"],
   "ignoreExportsUsedInFile": true,
   "ignoreIssues": {
     "src/components/hmi/OrionLogo.tsx": ["types"],

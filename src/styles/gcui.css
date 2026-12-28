@@ -250,30 +250,6 @@
   );
 }
 
-.gcui-interactive-card {
-  transition:
-    transform 180ms var(--gc-ease-spring),
-    border-color 150ms ease,
-    background-color 150ms ease;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .gcui-interactive-card:hover {
-    transform: translateY(-1px);
-  }
-  .gcui-interactive-card:active {
-    transform: scale(0.992);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gcui-interactive-card {
-    transition:
-      border-color 150ms ease,
-      background-color 150ms ease;
-  }
-}
-
 .gcui-root .label-hmi {
   font-family: var(--font-sans);
   font-size: 0.75rem;
@@ -297,16 +273,18 @@
 
 .gcui-interactive-card {
   transition:
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 160ms ease,
-    background-color 160ms ease;
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .gcui-interactive-card:hover:not(:disabled) {
-    transform: translateY(-1.5px);
-    box-shadow: var(--gc-shadow-md);
+  @media (hover: hover) and (pointer: fine) {
+    .gcui-interactive-card:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: var(--gc-shadow-md);
+    }
   }
   .gcui-interactive-card:active:not(:disabled) {
     transform: translateY(0) scale(0.992);
@@ -316,8 +294,8 @@
 @media (prefers-reduced-motion: reduce) {
   .gcui-interactive-card {
     transition:
-      border-color 160ms ease,
-      background-color 160ms ease;
+      border-color 150ms ease,
+      background-color 150ms ease;
   }
 }
 

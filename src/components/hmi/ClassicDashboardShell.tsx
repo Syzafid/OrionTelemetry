@@ -14,6 +14,7 @@ import {
 } from "@/lib/hmi-module-loaders";
 import { TelemetryProvider, useTelemetry } from "@/context/TelemetryContext";
 import { TopNav } from "@/components/hmi/TopNav";
+import { OrionLogo } from "@/components/hmi/OrionLogo";
 import { ShowroomModule } from "@/components/hmi/ShowroomModule";
 
 const FleetModule = lazy(loadFleetModule);
@@ -28,7 +29,10 @@ function ModuleLoadingFallback() {
     <div role="status" aria-live="polite" className="flex flex-1 min-h-[320px] flex-col gap-3 p-1">
       <span className="sr-only">Memuat modul dashboard</span>
       <div className="panel flex h-12 items-center justify-between gap-3 px-4">
-        <div className="hmi-shimmer h-3.5 w-44 rounded-[4px]" />
+        <div className="flex items-center gap-2.5">
+          <OrionLogo variant="emblem" animated="loading" className="h-6 w-6 shrink-0" />
+          <div className="hmi-shimmer h-3.5 w-40 rounded-[4px]" />
+        </div>
         <div className="flex items-center gap-2">
           <div className="hmi-shimmer h-6 w-20 rounded-[4px]" />
           <div className="hmi-shimmer h-6 w-20 rounded-[4px]" />

@@ -655,5 +655,103 @@ describe("OrionAssistantDrawer interactions", () => {
     });
     expect(screen.getByText("Groq Live")).toBeTruthy();
     expect(screen.getByText(/HTTP 429/)).toBeTruthy();
+
+    // Tombol Reset Chat muncul setelah ada pesan dan membersihkan riwayat
+    const resetBtn = screen.getByRole("button", { name: "Bersihkan percakapan" });
+    fireEvent.click(resetBtn);
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Cadangan Groq: 1 DTC P0300 aktif di MITSUBISHI-MDN-01."),
+      ).toBeNull();
+    });
+    expect(screen.queryByRole("button", { name: "Bersihkan percakapan" })).toBeNull();
+  });
+
+  it("closes OrionAssistantDrawer on Escape key and marks scrim button type=button", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <AuthContext.Provider value={makeAuthValue()}>
+        <TelemetryProvider>
+          <OrionAssistantDrawer open={true} onOpenChange={onOpenChange} variant="gcui" />
+        </TelemetryProvider>
+      </AuthContext.Provider>,
+    );
+
+    const scrim = screen.getByRole("button", { name: "Tutup area luar Asisten AI" });
+    expect(scrim.getAttribute("type")).toBe("button");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("ignores stale in-flight AI responses after user clicks Bersihkan percakapan", async () => {
+    let resolveChat!: (value: Response) => void;
+    const deferredChat = new Promise<Response>((resolve) => {
+      resolveChat = resolve;
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/assistant/status")) {
+        return new Response(
+          JSON.stringify({
+            enabled: true,
+            provider_configured: "gemini",
+            model: "gemini-2.5-flash-lite",
+            config_reason: null,
+            suggested_prompts: ["Ringkas kondisi armada cabang saat ini"],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/assistant/chat")) {
+        return deferredChat;
+      }
+      return new Response(JSON.stringify({ status: "OK", units: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    render(
+      <AuthContext.Provider value={makeAuthValue()}>
+        <TelemetryProvider>
+          <LiveModeBoot>
+            <OrionAssistantDrawer open={true} onOpenChange={vi.fn()} variant="gcui" />
+          </LiveModeBoot>
+        </TelemetryProvider>
+      </AuthContext.Provider>,
+    );
+
+    const promptBtn = await screen.findByRole("button", {
+      name: "Ringkas kondisi armada cabang saat ini",
+    });
+    fireEvent.click(promptBtn);
+
+    expect(await screen.findByText("Memproses pertanyaan ke layanan AI...")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Bersihkan percakapan" }));
+    expect(screen.queryByText("Memproses pertanyaan ke layanan AI...")).toBeNull();
+
+    resolveChat(
+      new Response(
+        JSON.stringify({
+          answer: "RESPONS_LAMA_HARUS_DIABAIKAN",
+          provider: "gemini",
+          model: "gemini-2.5-flash-lite",
+          mode: "live",
+          is_fallback: false,
+          fallback_reason: null,
+          tools_used: [],
+          branch_scope: "DIPO-MDN",
+          generated_at: "2026-12-28 21:25:00",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText("RESPONS_LAMA_HARUS_DIABAIKAN")).toBeNull();
+    });
   });
 });

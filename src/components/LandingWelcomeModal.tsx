@@ -84,7 +84,7 @@ export function LandingWelcomeModal({
       <DialogContent
         {...(isGcui ? { "data-gcui-theme": gcuiTheme } : {})}
         className={cn(
-          "w-[calc(100%-2rem)] max-w-xl rounded-[6px] border-hairline bg-card p-6 text-foreground shadow-none",
+          "orion-modal-in w-[calc(100%-2rem)] max-w-xl rounded-[6px] border-hairline bg-card p-6 text-foreground shadow-none",
           isGcui &&
             "gcui-portal border-[var(--gc-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)]",
         )}
@@ -93,6 +93,7 @@ export function LandingWelcomeModal({
           <div className="flex items-center gap-3">
             <OrionLogo
               variant="emblem"
+              animated="enter"
               {...(isGcui ? { theme: gcuiTheme, mode: "svg" as const } : {})}
               className="h-7 w-7 shrink-0"
             />

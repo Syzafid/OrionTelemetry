@@ -121,8 +121,26 @@ export function GcuiTopBar({
 
   const [syncMenuOpen, setSyncMenuOpen] = useState(false);
   const [uiMenuOpen, setUiMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  // Auto-close mobile utility popover when changing view or resizing to desktop (>= 640px)
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [activeView]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen || typeof window === "undefined") return;
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(min-width: 640px)");
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setMobileMenuOpen(false);
+    };
+    if (mq.matches) setMobileMenuOpen(false);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, [mobileMenuOpen]);
 
   const activeNavItem = GCUI_NAV_GROUPS.flatMap((g) => g.items).find((it) => it.id === activeView);
   const activeViewLabel = activeNavItem?.label ?? "ORION Cloud Console";
@@ -304,7 +322,13 @@ export function GcuiTopBar({
             className="gcui-focus flex min-h-[40px] min-w-0 shrink-0 items-center gap-1.5 rounded-[2px] px-1 py-1 text-left transition-colors active:scale-[0.98] hover:bg-[var(--gc-hover)] sm:gap-2 sm:px-1.5 md:shrink lg:min-h-[36px]"
             title={activeViewLabel}
           >
-            <OrionLogo variant="emblem" theme={gcuiTheme} mode="svg" className="h-7 w-7 shrink-0" />
+            <OrionLogo
+              variant="emblem"
+              theme={gcuiTheme}
+              mode="svg"
+              animated="idle"
+              className="h-7 w-7 shrink-0"
+            />
             <span className="hidden truncate text-sm font-semibold text-[var(--gc-ink)] md:inline">
               {activeViewLabel}
             </span>
@@ -335,7 +359,7 @@ export function GcuiTopBar({
             onClick={() => onSearchOpenChange(true)}
             aria-label="Cari sumber daya, unit kendaraan, atau halaman konsol"
             title="Cari unit, bay, VIN, atau menu (/)"
-            className="gcui-focus gcui-control inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[2px] bg-[var(--gc-surface-alt)] px-2 text-xs text-[var(--gc-ink-secondary)] transition-colors active:scale-[0.98] hover:bg-[var(--gc-hover)] sm:h-9 sm:min-w-[36px] xl:px-2.5"
+            className="gcui-focus orion-press gcui-control inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[2px] bg-[var(--gc-surface-alt)] px-2 text-xs text-[var(--gc-ink-secondary)] transition-colors hover:bg-[var(--gc-hover)] sm:h-9 sm:min-w-[36px] xl:px-2.5"
           >
             <Search className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)]" aria-hidden="true" />
             <span className="hidden whitespace-nowrap xl:inline">Cari...</span>
@@ -350,9 +374,15 @@ export function GcuiTopBar({
                 type="button"
                 aria-label="Ubah sumber data telemetri"
                 title={syncTooltip}
-                className="gcui-focus inline-flex min-h-[36px] shrink-0 items-center rounded-[2px] transition-opacity active:scale-[0.98] hover:opacity-85"
+                className="gcui-focus orion-press inline-flex min-h-[40px] shrink-0 items-center rounded-[2px] transition-opacity hover:opacity-85 sm:min-h-[36px]"
               >
-                <GcuiStatusPill label={syncLabel} tone={syncTone} icon="dot" mono />
+                <GcuiStatusPill
+                  label={syncLabel}
+                  tone={syncTone}
+                  icon="dot"
+                  pulseDot={syncLabel === "LIVE"}
+                  mono
+                />
               </button>
             </PopoverTrigger>
             <PopoverContent
@@ -603,13 +633,13 @@ export function GcuiTopBar({
 
           <OrionSessionControls variant="gcui" showBranch={false} onAfterBranchChange={pollNow} />
 
-          <Popover>
+          <Popover open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <PopoverTrigger asChild>
               <button
                 type="button"
                 aria-label="Menu utilitas mobile"
                 title="Menu lainnya"
-                className="gcui-focus inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] text-[var(--gc-ink-secondary)] transition-colors active:scale-[0.98] hover:bg-[var(--gc-hover)] sm:hidden"
+                className="gcui-focus orion-press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] text-[var(--gc-ink-secondary)] transition-colors hover:bg-[var(--gc-hover)] sm:hidden"
               >
                 <MoreHorizontal className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
               </button>
@@ -617,13 +647,16 @@ export function GcuiTopBar({
             <PopoverContent
               data-gcui-theme={gcuiTheme}
               align="end"
-              className="gcui-portal w-64 space-y-2 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-xs text-[var(--gc-ink)] shadow-[var(--gc-shadow-md)] sm:hidden"
+              className="gcui-portal orion-modal-in w-64 space-y-2 border-[var(--gc-border)] bg-[var(--gc-surface)] p-3 text-xs text-[var(--gc-ink)] shadow-[var(--gc-shadow-md)] sm:hidden"
             >
               {isAuthenticated && (
                 <div className="border-b border-[var(--gc-border)] pb-2">
                   <OrionBranchContextControl
                     variant="gcui"
-                    onAfterBranchChange={pollNow}
+                    onAfterBranchChange={() => {
+                      pollNow();
+                      setMobileMenuOpen(false);
+                    }}
                     className="w-full"
                   />
                 </div>
@@ -632,8 +665,11 @@ export function GcuiTopBar({
                 {dataSource === "LIVE_API" && (
                   <button
                     type="button"
-                    onClick={handleManualRefresh}
-                    className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center gap-2 rounded-[2px] px-3 text-left text-xs font-medium"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleManualRefresh();
+                    }}
+                    className="gcui-focus orion-press gcui-btn-secondary flex min-h-[44px] w-full items-center gap-2 rounded-[2px] px-3 text-left text-xs font-medium"
                   >
                     <RefreshCw
                       className={cn("h-4 w-4 shrink-0", isSyncing && "gcui-spin")}
@@ -644,16 +680,22 @@ export function GcuiTopBar({
                 )}
                 <button
                   type="button"
-                  onClick={() => setAssistantOpen(true)}
-                  className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center gap-2 rounded-[2px] px-3 text-left text-xs font-medium"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setAssistantOpen(true);
+                  }}
+                  className="gcui-focus orion-press gcui-btn-secondary flex min-h-[44px] w-full items-center gap-2 rounded-[2px] px-3 text-left text-xs font-medium"
                 >
                   <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Asisten AI ORION</span>
                 </button>
                 <button
                   type="button"
-                  onClick={onToggleTheme}
-                  className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center gap-2 rounded-[2px] px-3 text-left text-xs font-medium"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onToggleTheme();
+                  }}
+                  className="gcui-focus orion-press gcui-btn-secondary flex min-h-[44px] w-full items-center gap-2 rounded-[2px] px-3 text-left text-xs font-medium"
                 >
                   {gcuiTheme === "light" ? (
                     <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -664,8 +706,10 @@ export function GcuiTopBar({
                 </button>
                 <a
                   href={classicSwitchHref}
-                  onClick={createLinkClickHandler(classicSwitchHref)}
-                  className="gcui-focus gcui-btn-secondary flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[2px] px-3 text-xs font-medium"
+                  onClick={createLinkClickHandler(classicSwitchHref, () =>
+                    setMobileMenuOpen(false),
+                  )}
+                  className="gcui-focus orion-press gcui-btn-secondary flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[2px] px-3 text-xs font-medium"
                 >
                   <span>Buka HMI Klasik</span>
                   <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

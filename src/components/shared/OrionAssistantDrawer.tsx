@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Bot, Send, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Bot, RotateCcw, Send, X } from "lucide-react";
 import { useAuth } from "@/context/auth-store";
 import { useTelemetry } from "@/context/TelemetryContext";
 import {
@@ -44,6 +44,8 @@ export function OrionAssistantDrawer({
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const requestGenRef = useRef(0);
 
   const branchObj = branches.find((b) => b.id === activeBranchId) ?? user?.branch ?? null;
   const branchBadgeLabel =
@@ -67,7 +69,26 @@ export function OrionAssistantDrawer({
     void fetchAssistantStatus(apiBase, getAuthHeaders()).then((s) => setStatus(s));
   }, [open, isLiveLaravel, apiBase, getAuthHeaders]);
 
+  useEffect(() => {
+    if (!open) return;
+    const endEl = messagesEndRef.current;
+    if (!endEl || typeof endEl.scrollIntoView !== "function") return;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    endEl.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "end" });
+  }, [open, messages.length, sending]);
+
   if (!open) return null;
+
+  const handleResetChat = () => {
+    requestGenRef.current += 1;
+    setSending(false);
+    setMessages([]);
+    setErrorBanner(null);
+    setInput("");
+  };
 
   const prompts =
     status?.suggested_prompts && status.suggested_prompts.length > 0
@@ -99,8 +120,18 @@ export function OrionAssistantDrawer({
     }
 
     setSending(true);
-    const res = await sendAssistantMessage(apiBase, getAuthHeaders(), trimmed, messages);
-    setSending(false);
+    const reqGen = requestGenRef.current;
+    let res: Awaited<ReturnType<typeof sendAssistantMessage>>;
+    try {
+      res = await sendAssistantMessage(apiBase, getAuthHeaders(), trimmed, messages);
+    } finally {
+      if (reqGen === requestGenRef.current) {
+        setSending(false);
+      }
+    }
+    if (reqGen !== requestGenRef.current) {
+      return;
+    }
 
     if (!res.ok) {
       if (res.unauthorized) {
@@ -153,6 +184,13 @@ export function OrionAssistantDrawer({
       aria-modal="true"
       aria-label="Asisten AI ORION"
     >
+      <button
+        type="button"
+        aria-label="Tutup area luar Asisten AI"
+        onClick={() => onOpenChange(false)}
+        className="orion-scrim-in flex-1 cursor-default bg-transparent"
+        tabIndex={-1}
+      />
       <div
         className={cn(
           "orion-drawer-in flex h-dvh min-h-0 w-full max-w-[440px] flex-col overflow-hidden border-l",
@@ -191,14 +229,27 @@ export function OrionAssistantDrawer({
               Cabang: {branchBadgeLabel}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            aria-label="Tutup Asisten AI"
-            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80 sm:h-9 sm:w-9"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleResetChat}
+                aria-label="Bersihkan percakapan"
+                title="Mulai percakapan baru"
+                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-9"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              aria-label="Tutup Asisten AI"
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-9"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
@@ -224,7 +275,7 @@ export function OrionAssistantDrawer({
           {errorBanner && (
             <div
               role="alert"
-              className="rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2 text-crimson"
+              className="orion-banner-in rounded-[2px] border border-crimson/50 bg-crimson/10 px-3 py-2 text-crimson"
             >
               {errorBanner}
             </div>
@@ -243,7 +294,7 @@ export function OrionAssistantDrawer({
                   disabled={sending}
                   onClick={() => void submitQuestion(prompt)}
                   className={cn(
-                    "min-h-[44px] w-full cursor-pointer rounded-[2px] border px-3 py-2 text-left text-xs leading-snug break-words transition-colors disabled:opacity-60 sm:min-h-[36px]",
+                    "orion-press min-h-[44px] w-full cursor-pointer rounded-[2px] border px-3 py-2 text-left text-xs leading-snug break-words transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:min-h-[36px]",
                     isGcui
                       ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)] hover:bg-[var(--gc-hover)]"
                       : "border-hairline bg-background hover:bg-secondary",
@@ -262,7 +313,7 @@ export function OrionAssistantDrawer({
               <div
                 key={`${msg.role}-${idx}`}
                 className={cn(
-                  "min-w-0 space-y-1.5 rounded-[2px] border px-3 py-2 leading-relaxed break-words whitespace-pre-wrap",
+                  "orion-msg-in min-w-0 space-y-1.5 overflow-hidden rounded-[2px] border px-3 py-2 leading-relaxed break-words whitespace-pre-wrap [overflow-wrap:anywhere]",
                   msg.role === "user"
                     ? isGcui
                       ? "ml-4 border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-ink)] sm:ml-6"
@@ -301,12 +352,29 @@ export function OrionAssistantDrawer({
               </div>
             );
           })}
+
+          {sending && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={cn(
+                "orion-msg-in mr-4 rounded-[2px] border px-3 py-2 text-xs",
+                isGcui
+                  ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)] text-[var(--gc-ink-muted)]"
+                  : "border-hairline bg-background text-muted-foreground",
+              )}
+            >
+              Memproses pertanyaan ke layanan AI...
+            </div>
+          )}
+
+          <div ref={messagesEndRef} aria-hidden="true" />
         </div>
 
         {/* Input Footer */}
         <form
           onSubmit={handleSubmit}
-          className="shrink-0 space-y-1.5 border-t border-current/15 px-3.5 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))]"
+          className="shrink-0 space-y-1.5 border-t border-current/15 px-3.5 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
         >
           <div className="flex items-center justify-between gap-2 text-xs opacity-75">
             <span className="truncate">Tanya armada, DTC, atau teknis ORION</span>
@@ -315,13 +383,14 @@ export function OrionAssistantDrawer({
           <div className="flex gap-2">
             <input
               type="text"
+              enterKeyHint="send"
               aria-label="Pertanyaan untuk Asisten AI"
               maxLength={600}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ketik pertanyaan..."
               className={cn(
-                "min-h-[44px] min-w-0 flex-1 rounded-[2px] border px-3 text-xs sm:h-10 sm:min-h-[40px]",
+                "min-h-[44px] min-w-0 flex-1 rounded-[2px] border px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:min-h-[40px]",
                 isGcui
                   ? "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)]"
                   : "border-input bg-background text-foreground",
@@ -331,7 +400,7 @@ export function OrionAssistantDrawer({
               type="submit"
               disabled={sending || input.trim().length < 2}
               className={cn(
-                "inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium disabled:opacity-50 sm:h-10 sm:min-h-[40px]",
+                "orion-press inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:h-10 sm:min-h-[40px]",
                 isGcui
                   ? "gcui-focus gcui-btn-primary"
                   : "bg-foreground text-background hover:bg-foreground/90",

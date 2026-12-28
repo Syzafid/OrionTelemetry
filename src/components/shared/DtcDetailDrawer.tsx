@@ -104,7 +104,7 @@ export function DtcDetailDrawer({
         type="button"
         aria-label="Tutup panel detail DTC"
         onClick={onClose}
-        className="flex-1 cursor-default bg-transparent"
+        className="orion-scrim-in flex-1 cursor-default bg-transparent"
       />
       <aside
         className={cn(
@@ -130,7 +130,7 @@ export function DtcDetailDrawer({
             type="button"
             onClick={onClose}
             aria-label="Tutup drawer DTC"
-            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/20 transition-colors active:scale-[0.98] hover:bg-current/10 sm:h-9 sm:w-9"
+            className="orion-press inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/20 transition-colors hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-9"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -176,9 +176,13 @@ export function DtcDetailDrawer({
                 </span>
               </div>
 
-              <section className={cn(cardClass, "space-y-2")}>
-                <h3 className="text-sm font-semibold">{event.decoded.title_id}</h3>
-                <p className={cn("num", mutedClass)}>{event.decoded.standard_label}</p>
+              <section className={cn(cardClass, "min-w-0 space-y-2 overflow-hidden")}>
+                <h3 className="break-words text-sm font-semibold [overflow-wrap:anywhere]">
+                  {event.decoded.title_id}
+                </h3>
+                <p className={cn("num break-words [overflow-wrap:anywhere]", mutedClass)}>
+                  {event.decoded.standard_label}
+                </p>
                 <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
                   <div>
                     <div className={mutedClass}>Pertama Terdeteksi</div>
@@ -314,7 +318,7 @@ export function DtcDetailDrawer({
                         type="submit"
                         disabled={submittingAck}
                         className={cn(
-                          "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium disabled:opacity-50 sm:min-h-[36px]",
+                          "orion-press inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:min-h-[36px]",
                           isGcui
                             ? "gcui-focus gcui-btn-primary"
                             : "bg-foreground text-background hover:bg-foreground/90",
@@ -341,7 +345,7 @@ export function DtcDetailDrawer({
                         disabled={submittingTicket}
                         onClick={() => void handleTicketClick()}
                         className={cn(
-                          "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium disabled:opacity-50 sm:min-h-[36px]",
+                          "orion-press inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:min-h-[36px]",
                           isGcui
                             ? "gcui-focus gcui-btn-secondary"
                             : "border-input bg-background text-foreground hover:bg-secondary",

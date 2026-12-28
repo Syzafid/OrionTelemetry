@@ -189,11 +189,11 @@ const LOCAL_DTC_DICT: Record<
     recommended_action: "Periksa tegangan aki, sekring utama, dan kontinuitas jaringan CAN.",
   },
   PENDING: {
-    title_id: "Kode DTC pending terdeteksi pada ECU (Mode 0x03 kosong)",
+    title_id: "Kode DTC pending terdeteksi pada ECU (Mode 0x03/0x07/0x0A kosong)",
     standard_label: "Pending / Silent Diagnostic Trouble Code",
     severity_default: "warning",
     possible_causes: [
-      "Gangguan transien tercatat di Mode 0x07",
+      "Gangguan transien tercatat di Mode 0x07 atau permanen di Mode 0x0A",
       "Kode spesifik pabrikan memerlukan pemindaian UDS",
       "Tegangan aki sempat turun saat starter",
     ],

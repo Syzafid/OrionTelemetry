@@ -95,6 +95,10 @@ Options -Indexes
   # Serve explicit permanent Classic HMI route /classic
   RewriteRule ^classic(?:/.*)?$ /classic/index.html [L]
 
+  # Serve pre-rendered /login and /dtc routes without falling back to Landing Page HTML
+  RewriteRule ^login(?:/.*)?$ /login/index.html [L]
+  RewriteRule ^dtc(?:/.*)?$ /dtc/index.html [L]
+
   # Serve pre-rendered /gcui and /gcui/dashboard (Google Cloud Console UI)
   RewriteRule ^gcui/?$ /gcui/index.html [L]
   RewriteRule ^gcui/dashboard(?:/.*)?$ /gcui/dashboard/index.html [L]
@@ -130,6 +134,8 @@ async function main() {
   await prerenderRoute(server, "/", path.join(outputPublicDir, "index.html"));
   await prerenderRoute(server, "/dashboard", path.join(outputPublicDir, "dashboard", "index.html"));
   await prerenderRoute(server, "/classic", path.join(outputPublicDir, "classic", "index.html"));
+  await prerenderRoute(server, "/login", path.join(outputPublicDir, "login", "index.html"));
+  await prerenderRoute(server, "/dtc", path.join(outputPublicDir, "dtc", "index.html"));
   await prerenderRoute(server, "/gcui", path.join(outputPublicDir, "gcui", "index.html"));
   await prerenderRoute(
     server,

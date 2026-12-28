@@ -4,8 +4,10 @@ import { motion, MotionConfig } from "motion/react";
 import {
   AlertCircle,
   ArrowRight,
+  ChevronDown,
   Eye,
   EyeOff,
+  Loader2,
   Lock,
   Mail,
   Moon,
@@ -207,12 +209,13 @@ function LoginPage() {
           <header className="flex shrink-0 items-center justify-between border-b border-hairline px-4 py-2.5 sm:px-6 lg:border-b-0">
             <Link
               to="/"
-              className="inline-flex min-h-[36px] items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:pointer-events-none lg:invisible"
+              className="inline-flex min-h-[40px] items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px] lg:pointer-events-none lg:invisible"
             >
               <OrionLogo
                 variant="emblem"
                 theme={resolvedTheme}
                 mode="svg"
+                animated={submitting ? "loading" : "enter"}
                 className="h-7 w-7 shrink-0"
               />
               <span className="font-display text-sm font-semibold tracking-[0.08em]">ORION</span>
@@ -221,7 +224,7 @@ function LoginPage() {
             <div className="flex items-center gap-2">
               <a
                 href="/docs/"
-                className="inline-flex min-h-[36px] items-center rounded-[2px] border border-hairline px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                className="orion-press inline-flex min-h-[40px] items-center rounded-[2px] border border-hairline px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px] lg:hidden"
               >
                 Dokumen
               </a>
@@ -238,7 +241,7 @@ function LoginPage() {
                       ? "Tema: Terang. Klik untuk beralih ke Gelap"
                       : "Tema: Gelap. Klik untuk beralih ke Terang"
                   }
-                  className="flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-[2px] border border-transparent text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="orion-press flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-[2px] border border-transparent text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px] sm:min-w-[36px]"
                 >
                   {gcuiTheme === "light" ? (
                     <Moon size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -316,7 +319,7 @@ function LoginPage() {
                   </motion.div>
                 ) : (
                   <motion.div key="login-form-state" initial={false} animate={{ opacity: 1 }}>
-                    <div className="mb-3.5 space-y-1 border-b border-hairline pb-3">
+                    <div className="orion-stagger mb-3.5 space-y-1 border-b border-hairline pb-3">
                       <p className="font-mono text-xs font-medium tracking-[0.08em] text-muted-foreground">
                         Akses Operator Cabang
                       </p>
@@ -331,7 +334,7 @@ function LoginPage() {
                     {errorState && (
                       <div
                         role="alert"
-                        className="orion-fade-up mb-3 flex items-start gap-2 rounded-[2px] border border-crimson/60 bg-crimson/10 px-3 py-2 text-xs leading-snug text-crimson"
+                        className="orion-banner-in mb-3 flex items-start gap-2 rounded-[2px] border border-crimson/60 bg-crimson/10 px-3 py-2 text-xs leading-snug text-crimson"
                       >
                         {errorState.kind === "NETWORK" ? (
                           <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -403,7 +406,7 @@ function LoginPage() {
                               if (errorState) setErrorState(null);
                             }}
                             placeholder="Masukkan kata sandi"
-                            className="h-10 w-full rounded-[2px] border border-input bg-background pl-9 pr-10 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="h-10 w-full rounded-[2px] border border-input bg-background pl-9 pr-11 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-10"
                           />
                           <button
                             type="button"
@@ -412,7 +415,7 @@ function LoginPage() {
                               showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
                             }
                             onClick={() => setShowPassword((prev) => !prev)}
-                            className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-[2px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="absolute right-0 top-1/2 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-[2px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:right-1 sm:h-8 sm:w-8"
                           >
                             {showPassword ? (
                               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -427,7 +430,8 @@ function LoginPage() {
                         <button
                           type="button"
                           onClick={() => setShowEndpoint((prev) => !prev)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          aria-expanded={showEndpoint}
+                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
                         >
                           <Server className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>
@@ -435,10 +439,14 @@ function LoginPage() {
                               ? "Sembunyikan Endpoint API"
                               : "Atur Endpoint Laravel API"}
                           </span>
+                          <ChevronDown
+                            className={`orion-chevron h-3.5 w-3.5 ${showEndpoint ? "rotate-180" : ""}`}
+                            aria-hidden="true"
+                          />
                         </button>
 
                         {showEndpoint && (
-                          <div className="space-y-1">
+                          <div className="orion-collapse-in space-y-1">
                             <label
                               htmlFor="login-api-base"
                               className="block text-xs text-muted-foreground"
@@ -460,10 +468,16 @@ function LoginPage() {
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-primary px-4 text-xs font-semibold tracking-[0.06em] text-primary-foreground transition-colors active:scale-[0.98] hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                        className="orion-press flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-primary px-4 text-xs font-semibold tracking-[0.06em] text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                       >
+                        {submitting && (
+                          <Loader2
+                            className="h-4 w-4 motion-safe:animate-spin"
+                            aria-hidden="true"
+                          />
+                        )}
                         <span>{submitting ? "Memverifikasi Sesi..." : "Masuk ke Dashboard"}</span>
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        {!submitting && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
                       </button>
                     </form>
 
@@ -471,7 +485,7 @@ function LoginPage() {
                       <button
                         type="button"
                         onClick={handleOpenDemoSimulator}
-                        className="flex h-9 w-full cursor-pointer items-center justify-center rounded-[2px] border border-input bg-background px-4 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="orion-press flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-[2px] border border-input bg-background px-4 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-h-0"
                       >
                         Buka Mode Simulator Demo
                       </button>
@@ -491,7 +505,7 @@ function LoginPage() {
               <div className="mt-3 flex items-center justify-center gap-4 text-xs text-muted-foreground lg:hidden">
                 <Link
                   to="/"
-                  className="font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[40px] items-center px-2 font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 sm:px-0"
                 >
                   Beranda
                 </Link>

@@ -103,7 +103,7 @@ export function WebPushDeviceGuideModal({
         type="button"
         aria-label="Tutup area luar panduan notifikasi"
         onClick={onClose}
-        className="fixed inset-0 cursor-default bg-black/60"
+        className="orion-scrim-in fixed inset-0 cursor-default bg-black/60"
         tabIndex={-1}
       />
       <div
@@ -129,7 +129,7 @@ export function WebPushDeviceGuideModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup panduan notifikasi"
-            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80 sm:h-9 sm:w-9"
+            className="orion-press inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-9"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -154,7 +154,7 @@ export function WebPushDeviceGuideModal({
                   setCopiedUrl(null);
                 }}
                 className={cn(
-                  "min-h-[44px] cursor-pointer rounded-[2px] border px-2.5 text-xs font-medium transition-colors sm:min-h-[34px]",
+                  "orion-press min-h-[44px] cursor-pointer rounded-[2px] border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]",
                   isActive
                     ? isGcui
                       ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-ink)]"
@@ -168,124 +168,128 @@ export function WebPushDeviceGuideModal({
           })}
         </div>
 
-        {/* Scrollable Content */}
-        <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-4 py-3 text-xs leading-relaxed">
-          {activeTab === "android" && (
-            <div className="space-y-2.5" role="tabpanel" aria-label="Panduan Android">
-              <div className={cn("rounded-[2px] border p-3", subCardClass)}>
-                <div className="font-semibold">Android (Chrome / Aplikasi PWA)</div>
-                <ol className="mt-2 list-decimal space-y-2 pl-4">
-                  <li>
-                    Buka <strong>Pengaturan &rarr; Aplikasi &rarr; Chrome</strong> (dan ikon{" "}
-                    <strong>ORION</strong> jika sudah dipasang sebagai aplikasi), lalu ubah setelan{" "}
-                    <strong>Baterai</strong> menjadi{" "}
-                    <strong>Tidak ada pembatasan / Unrestricted</strong>.
-                  </li>
-                  <li>
-                    Aktifkan <strong>Autostart / Mulai otomatis di latar belakang</strong> bila
-                    tersedia (penting pada perangkat HyperOS/MIUI, ColorOS, dan FuntouchOS).
-                  </li>
-                  <li>
-                    Pastikan izin <strong>Notifikasi layar kunci</strong> dan{" "}
-                    <strong>notifikasi mengambang</strong> aktif, serta hindari menekan{" "}
-                    <strong>Paksa Berhenti (Force Stop)</strong> karena memblokir pesan latar
-                    belakang.
-                  </li>
-                </ol>
+        {/* Scrollable Content (stable scroll container, animation scoped to inner wrapper) */}
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-3 text-xs leading-relaxed">
+          <div key={activeTab} className="orion-tab-enter space-y-3">
+            {activeTab === "android" && (
+              <div className="space-y-2.5" role="tabpanel" aria-label="Panduan Android">
+                <div className={cn("rounded-[2px] border p-3", subCardClass)}>
+                  <div className="font-semibold">Android (Chrome / Aplikasi PWA)</div>
+                  <ol className="mt-2 list-decimal space-y-2 pl-4">
+                    <li>
+                      Buka <strong>Pengaturan &rarr; Aplikasi &rarr; Chrome</strong> (dan ikon{" "}
+                      <strong>ORION</strong> jika sudah dipasang sebagai aplikasi), lalu ubah
+                      setelan <strong>Baterai</strong> menjadi{" "}
+                      <strong>Tidak ada pembatasan / Unrestricted</strong>.
+                    </li>
+                    <li>
+                      Aktifkan <strong>Autostart / Mulai otomatis di latar belakang</strong> bila
+                      tersedia (penting pada perangkat HyperOS/MIUI, ColorOS, dan FuntouchOS).
+                    </li>
+                    <li>
+                      Pastikan izin <strong>Notifikasi layar kunci</strong> dan{" "}
+                      <strong>notifikasi mengambang</strong> aktif, serta hindari menekan{" "}
+                      <strong>Paksa Berhenti (Force Stop)</strong> karena memblokir pesan latar
+                      belakang.
+                    </li>
+                  </ol>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {activeTab === "ios" && (
-            <div className="space-y-2.5" role="tabpanel" aria-label="Panduan iPhone dan iPad">
-              <div className={cn("rounded-[2px] border p-3", subCardClass)}>
-                <div className="font-semibold">iPhone / iPad (iOS 16.4+)</div>
-                <ol className="mt-2 list-decimal space-y-2 pl-4">
-                  <li>
-                    Wajib dipasang lewat <strong>Bagikan &rarr; Tambah ke Layar Utama</strong> dan
-                    dibuka langsung dari ikon di Home Screen (Web Push tidak berjalan di tab Safari
-                    biasa).
-                  </li>
-                  <li>
-                    Pastikan notifikasi aplikasi <strong>ORION</strong> diizinkan di Pengaturan iOS
-                    dan mode <strong>Jangan Ganggu / Focus</strong> tidak memblokirnya.
-                  </li>
-                </ol>
+            {activeTab === "ios" && (
+              <div className="space-y-2.5" role="tabpanel" aria-label="Panduan iPhone dan iPad">
+                <div className={cn("rounded-[2px] border p-3", subCardClass)}>
+                  <div className="font-semibold">iPhone / iPad (iOS 16.4+)</div>
+                  <ol className="mt-2 list-decimal space-y-2 pl-4">
+                    <li>
+                      Wajib dipasang lewat <strong>Bagikan &rarr; Tambah ke Layar Utama</strong> dan
+                      dibuka langsung dari ikon di Home Screen (Web Push tidak berjalan di tab
+                      Safari biasa).
+                    </li>
+                    <li>
+                      Pastikan notifikasi aplikasi <strong>ORION</strong> diizinkan di Pengaturan
+                      iOS dan mode <strong>Jangan Ganggu / Focus</strong> tidak memblokirnya.
+                    </li>
+                  </ol>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {(activeTab === "desktop-edge" || activeTab === "desktop-chrome") && (
-            <div
-              className="space-y-2.5"
-              role="tabpanel"
-              aria-label={`Panduan ${desktopBrowserLabel}`}
-            >
-              <div className={cn("rounded-[2px] border p-3", subCardClass)}>
-                <div className="font-semibold">{desktopBrowserLabel}</div>
-                <ol className="mt-2 list-decimal space-y-2 pl-4">
-                  <li>
-                    Menutup tab ORION saja umumnya tetap aman. Jika seluruh jendela browser ditutup,
-                    aktifkan opsi menjalankan aplikasi latar belakang saat browser ditutup.
-                  </li>
-                  <li className="space-y-1.5">
-                    <span>
-                      Salin alamat berikut ke address bar browser karena tautan langsung ke protokol{" "}
-                      <code>chrome://</code> dan <code>edge://</code> diblokir demi keamanan:
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <code
-                        className={cn(
-                          "num min-w-0 flex-1 break-all rounded-[2px] border px-2.5 py-2 text-xs",
-                          isGcui
-                            ? "border-[var(--gc-border)] bg-[var(--gc-surface)]"
-                            : "border-hairline bg-card",
-                        )}
-                      >
-                        {desktopSettingsUrl}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopySettingUrl(desktopSettingsUrl)}
-                        className={cn(
-                          "inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium sm:min-h-[34px]",
-                          isGcui
-                            ? "gcui-focus gcui-btn-secondary"
-                            : "border-input bg-card hover:bg-secondary",
-                        )}
-                      >
-                        {copiedUrl === desktopSettingsUrl ? (
-                          <>
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Tersalin</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Salin</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </li>
-                  <li>
-                    Pastikan izin notifikasi untuk {desktopBrowserLabel} aktif di Pengaturan Sistem
-                    (Windows/macOS) dan mode <strong>Do Not Disturb</strong> tidak aktif.
-                  </li>
-                </ol>
+            {(activeTab === "desktop-edge" || activeTab === "desktop-chrome") && (
+              <div
+                className="space-y-2.5"
+                role="tabpanel"
+                aria-label={`Panduan ${desktopBrowserLabel}`}
+              >
+                <div className={cn("rounded-[2px] border p-3", subCardClass)}>
+                  <div className="font-semibold">{desktopBrowserLabel}</div>
+                  <ol className="mt-2 list-decimal space-y-2 pl-4">
+                    <li>
+                      Menutup tab ORION saja umumnya tetap aman. Jika seluruh jendela browser
+                      ditutup, aktifkan opsi menjalankan aplikasi latar belakang saat browser
+                      ditutup.
+                    </li>
+                    <li className="space-y-1.5">
+                      <span>
+                        Salin alamat berikut ke address bar browser karena tautan langsung ke
+                        protokol <code>chrome://</code> dan <code>edge://</code> diblokir demi
+                        keamanan:
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <code
+                          className={cn(
+                            "num min-w-0 flex-1 break-all rounded-[2px] border px-2.5 py-2 text-xs",
+                            isGcui
+                              ? "border-[var(--gc-border)] bg-[var(--gc-surface)]"
+                              : "border-hairline bg-card",
+                          )}
+                        >
+                          {desktopSettingsUrl}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopySettingUrl(desktopSettingsUrl)}
+                          className={cn(
+                            "orion-press inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]",
+                            isGcui
+                              ? "gcui-focus gcui-btn-secondary"
+                              : "border-input bg-card hover:bg-secondary",
+                          )}
+                        >
+                          {copiedUrl === desktopSettingsUrl ? (
+                            <>
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Tersalin</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Salin</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </li>
+                    <li>
+                      Pastikan izin notifikasi untuk {desktopBrowserLabel} aktif di Pengaturan
+                      Sistem (Windows/macOS) dan mode <strong>Do Not Disturb</strong> tidak aktif.
+                    </li>
+                  </ol>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Operational Note */}
-          <div className="flex items-start gap-2 rounded-[2px] border border-amber/50 bg-amber/10 px-3 py-2.5 text-xs">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber" aria-hidden="true" />
-            <p>
-              <strong>Catatan operasional:</strong> saat perangkat mati, tidur, atau browser
-              dimatikan paksa, notifikasi umumnya tertahan sampai koneksi aktif kembali. Untuk alert
-              kritis armada, tetap disarankan mengaktifkan kanal pendamping{" "}
-              <strong>Telegram</strong>.
-            </p>
+            {/* Operational Note */}
+            <div className="flex items-start gap-2 rounded-[2px] border border-amber/50 bg-amber/10 px-3 py-2.5 text-xs">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber" aria-hidden="true" />
+              <p>
+                <strong>Catatan operasional:</strong> saat perangkat mati, tidur, atau browser
+                dimatikan paksa, notifikasi umumnya tertahan sampai koneksi aktif kembali. Untuk
+                alert kritis armada, tetap disarankan mengaktifkan kanal pendamping{" "}
+                <strong>Telegram</strong>.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -304,7 +308,7 @@ export function WebPushDeviceGuideModal({
             type="button"
             onClick={onClose}
             className={cn(
-              "inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[2px] px-4 text-xs font-medium sm:min-h-[36px]",
+              "orion-press inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[2px] px-4 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]",
               isGcui
                 ? "gcui-focus gcui-btn-primary"
                 : "bg-foreground text-background hover:bg-foreground/90",

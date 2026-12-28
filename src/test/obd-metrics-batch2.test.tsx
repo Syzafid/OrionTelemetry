@@ -179,11 +179,11 @@ describe("ObdMetricsOverviewGrid", () => {
       />,
     );
 
-    // 4 category sections
-    expect(screen.getByRole("region", { name: "Powertrain" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Termal & Udara" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Pembakaran & BBM" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Kelistrikan & Sistem" })).toBeInTheDocument();
+    // 4 category sections (avoid expensive getByRole accessible-name scans over 22 SVG subtrees)
+    expect(screen.getByLabelText("Powertrain").tagName).toBe("SECTION");
+    expect(screen.getByLabelText("Termal & Udara").tagName).toBe("SECTION");
+    expect(screen.getByLabelText("Pembakaran & BBM").tagName).toBe("SECTION");
+    expect(screen.getByLabelText("Kelistrikan & Sistem").tagName).toBe("SECTION");
 
     // 22 clickable metric cards (queried via data-testid to avoid expensive jsdom role+SVG scans)
     const cardButtons = screen.getAllByTestId("obd-metric-card");
@@ -198,8 +198,8 @@ describe("ObdMetricsOverviewGrid", () => {
     expect(mafCard).toBeDefined();
     expect(within(mafCard!).getByText("Non-Aktif")).toBeInTheDocument();
 
-    // Category filter
-    fireEvent.click(screen.getByRole("button", { name: "Termal & Udara" }));
+    // Category filter (direct selector avoids scanning the 22 SVG card buttons)
+    fireEvent.click(screen.getByText("Termal & Udara", { selector: "button" }));
     expect(screen.getAllByTestId("obd-metric-card")).toHaveLength(5);
 
     // Search by PID hex

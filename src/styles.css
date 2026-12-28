@@ -47,6 +47,13 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --radius: 4px;
+  --orion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --orion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --orion-dur-instant: 120ms;
+  --orion-dur-fast: 150ms;
+  --orion-dur-base: 200ms;
+  --orion-dur-enter: 240ms;
+  --orion-dur-slow: 280ms;
 
   /* Official ORION Brand Identity Palette (Tuned for WCAG AA/AAA Dark UI Legibility) */
   --orion-crimson-start: #e0393e;
@@ -810,18 +817,75 @@ html.is-fullscreen body::-webkit-scrollbar {
 }
 
 /* ORION GPU-only transition utilities (transform + opacity, no blur/glow). */
+.orion-skeleton-bar {
+  border-radius: 2px;
+  background-color: color-mix(in oklab, currentColor 11%, transparent);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .orion-fade-up {
-    animation: orionFadeUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: orionFadeUp var(--orion-dur-enter) var(--orion-ease) both;
   }
   .orion-tab-enter {
-    animation: orionTabEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: orionTabEnter var(--orion-dur-base) var(--orion-ease) both;
   }
   .orion-drawer-in {
-    animation: orionDrawerIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: orionDrawerIn var(--orion-dur-enter) var(--orion-ease) both;
   }
   .orion-modal-in {
-    animation: orionModalIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: orionModalIn var(--orion-dur-base) var(--orion-ease) both;
+  }
+  .orion-msg-in {
+    animation: orionMsgIn 180ms var(--orion-ease) both;
+  }
+  .orion-banner-in {
+    animation: orionBannerIn var(--orion-dur-base) var(--orion-ease) both;
+  }
+  .orion-stagger > * {
+    animation: orionFadeUp var(--orion-dur-base) var(--orion-ease) both;
+  }
+  .orion-stagger > *:nth-child(2) {
+    animation-delay: 25ms;
+  }
+  .orion-stagger > *:nth-child(3) {
+    animation-delay: 50ms;
+  }
+  .orion-stagger > *:nth-child(4) {
+    animation-delay: 75ms;
+  }
+  .orion-stagger > *:nth-child(5) {
+    animation-delay: 100ms;
+  }
+  .orion-stagger > *:nth-child(6) {
+    animation-delay: 125ms;
+  }
+  .orion-scrim-in {
+    animation: orionScrimIn 180ms var(--orion-ease) both;
+  }
+  .orion-collapse-in {
+    animation: orionCollapseIn 180ms var(--orion-ease) both;
+  }
+  .orion-live-dot {
+    animation: orionLiveDot 2.2s ease-in-out infinite;
+  }
+  .orion-press {
+    transition: transform var(--orion-dur-fast) var(--orion-ease);
+  }
+  .orion-press:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+  .orion-chevron {
+    transition: transform var(--orion-dur-base) var(--orion-ease);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .orion-card-lift {
+      transition:
+        transform var(--orion-dur-fast) var(--orion-ease),
+        border-color var(--orion-dur-fast) ease;
+    }
+    .orion-card-lift:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
   }
 
   @keyframes orionFadeUp {
@@ -867,4 +931,198 @@ html.is-fullscreen body::-webkit-scrollbar {
       transform: translateY(0) scale(1);
     }
   }
+
+  @keyframes orionMsgIn {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes orionBannerIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes orionScrimIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes orionCollapseIn {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes orionLiveDot {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+
+  /* ORION logo GPU-only choreography (transform + opacity only, no filter/blur/glow). */
+  .orion-logo-enter [data-orion-ring="1"],
+  .orion-logo-enter [data-orion-core="1"],
+  .orion-logo-enter [data-orion-star="1"],
+  .orion-logo-loading [data-orion-ring="1"],
+  .orion-logo-loading [data-orion-core="1"],
+  .orion-logo-loading [data-orion-star="1"],
+  .orion-logo-idle [data-orion-ring="1"],
+  .orion-logo-idle [data-orion-star="1"] {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .orion-logo-enter [data-orion-ring="1"] {
+    animation: orionLogoRingEnter 380ms var(--orion-ease) both;
+  }
+  .orion-logo-enter [data-orion-core="1"] {
+    animation: orionLogoCoreEnter 420ms var(--orion-ease) both;
+  }
+  .orion-logo-enter [data-orion-star="1"] {
+    animation: orionLogoStarEnter 300ms var(--orion-ease) 160ms both;
+  }
+
+  .orion-logo-loading [data-orion-ring="1"] {
+    animation: orionLogoRingSpin 2.8s linear infinite;
+  }
+  .orion-logo-loading [data-orion-core="1"] {
+    animation: orionLogoBreath 1.8s ease-in-out infinite;
+  }
+  .orion-logo-loading [data-orion-star="1"] {
+    animation: orionLogoStarPulse 1.8s ease-in-out infinite;
+  }
+
+  .orion-logo-idle [data-orion-star="1"] {
+    animation: orionLogoStarIdle 3.6s ease-in-out infinite;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .orion-logo-idle [data-orion-ring="1"] {
+      transition: transform var(--orion-dur-base) var(--orion-ease);
+    }
+    .orion-logo-idle:hover [data-orion-ring="1"] {
+      transform: rotate(12deg);
+    }
+  }
+
+  .orion-tech-grid {
+    animation: orionTechGridBreath 7s ease-in-out infinite;
+  }
+
+  @keyframes orionLogoRingEnter {
+    from {
+      opacity: 0.2;
+      transform: scale(0.92) rotate(-18deg);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+  }
+
+  @keyframes orionLogoCoreEnter {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes orionLogoStarEnter {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes orionLogoRingSpin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes orionLogoBreath {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.62;
+    }
+  }
+
+  @keyframes orionLogoStarPulse {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.8);
+    }
+  }
+
+  @keyframes orionLogoStarIdle {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.58;
+    }
+  }
+
+  @keyframes orionTechGridBreath {
+    0%,
+    100% {
+      opacity: 0.3;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+.orion-tech-grid {
+  background-image:
+    linear-gradient(to right, var(--hairline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--hairline) 1px, transparent 1px);
+  background-size: 32px 32px;
+  opacity: 0.35;
 }

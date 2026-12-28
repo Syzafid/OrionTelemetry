@@ -77,12 +77,14 @@ export function GcuiStatusPill({
   tone = "neutral",
   icon,
   mono = false,
+  pulseDot = false,
   className,
 }: {
   label: string;
   tone?: GcuiTone;
   icon?: "dot" | "check" | "warn" | "danger" | "radio" | "none";
   mono?: boolean;
+  pulseDot?: boolean;
   className?: string;
 }) {
   const iconNode = (() => {
@@ -107,7 +109,11 @@ export function GcuiStatusPill({
         return (
           <span
             aria-hidden="true"
-            className={cn("h-2 w-2 shrink-0 rounded-full", TONE_DOT[tone])}
+            className={cn(
+              "h-2 w-2 shrink-0 rounded-full",
+              pulseDot && "orion-live-dot",
+              TONE_DOT[tone],
+            )}
           />
         );
       default:
@@ -192,7 +198,7 @@ export function GcuiKpiCard({
         type="button"
         onClick={onClick}
         className={cn(
-          "gcui-card gcui-interactive-card gcui-focus group w-full min-h-[88px] p-3.5 text-left hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
+          "gcui-card gcui-interactive-card gcui-focus orion-press group w-full min-h-[88px] p-3.5 text-left hover:border-[var(--gc-control-border)] hover:bg-[var(--gc-hover)]",
           accentTopClass,
           className,
         )}
@@ -226,14 +232,16 @@ export function GcuiCard({
     <section className={cn("gcui-card flex min-w-0 flex-col", className)}>
       {(title || actions) && (
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--gc-border)] px-4 py-3 sm:px-5">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[160px] flex-1">
             {title && <h2 className="text-sm font-medium text-[var(--gc-ink)]">{title}</h2>}
             {subtitle && (
-              <p className="mt-0.5 text-xs leading-snug text-[var(--gc-ink-muted)]">{subtitle}</p>
+              <p className="mt-0.5 text-xs leading-snug break-words text-[var(--gc-ink-muted)]">
+                {subtitle}
+              </p>
             )}
           </div>
           {actions && (
-            <div className="gcui-no-print flex flex-wrap items-center gap-2 shrink-0">
+            <div className="gcui-no-print flex min-w-0 max-w-full flex-wrap items-center gap-2">
               {actions}
             </div>
           )}
@@ -316,9 +324,12 @@ export function GcuiSkeletonPage({
   return (
     <div role="status" aria-live="polite" className="space-y-5 p-4 sm:p-6">
       <span className="sr-only">Memuat halaman konsol</span>
-      <div className="space-y-2 border-b border-[var(--gc-border)] pb-4">
-        <div className="gcui-shimmer h-3.5 w-40 rounded-[4px]" />
-        <div className="gcui-shimmer h-6 w-64 rounded-[4px]" />
+      <div className="flex items-center gap-3 border-b border-[var(--gc-border)] pb-4">
+        <OrionLogo variant="emblem" mode="svg" animated="loading" className="h-6 w-6 shrink-0" />
+        <div className="space-y-2">
+          <div className="gcui-shimmer h-3.5 w-40 rounded-[4px]" />
+          <div className="gcui-shimmer h-6 w-64 rounded-[4px]" />
+        </div>
       </div>
       {variant === "table" ? (
         <div className="gcui-card overflow-hidden">

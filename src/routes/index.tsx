@@ -321,11 +321,12 @@ function Landing() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link
             to="/"
-            className="flex min-h-[36px] shrink-0 items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-[40px] shrink-0 items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[36px]"
             aria-label="Beranda ORION Telemetry"
           >
             <OrionLogo
               variant="emblem"
+              animated="idle"
               {...(isGcuiPrimary ? { theme: gcuiTheme, mode: "svg" as const } : {})}
               className="h-8 w-8 shrink-0"
             />
@@ -374,7 +375,7 @@ function Landing() {
             </a>
             <a
               href="/docs/"
-              className="inline-flex min-h-[36px] items-center px-1 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[40px] items-center px-1 hover:text-foreground hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[36px]"
             >
               Dokumen Teknis
             </a>
@@ -512,7 +513,7 @@ function Landing() {
                 <Button
                   asChild
                   className={cn(
-                    "hmi-press min-h-[42px] px-5 text-sm font-medium rounded-[2px] transition-colors",
+                    "orion-press hmi-press min-h-[42px] px-5 text-sm font-medium rounded-[2px] transition-colors",
                     isGcuiPrimary
                       ? "bg-[var(--gc-primary)] text-[var(--gc-primary-ink)] hover:bg-[var(--gc-primary-hover)]"
                       : "bg-foreground hover:bg-foreground/90 text-background",

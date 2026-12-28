@@ -456,13 +456,6 @@ export const OBD_METRIC_GROUP_META: readonly ObdMetricGroupMeta[] = [
   },
 ];
 
-export const OBD_METRIC_GROUP_LABELS: Record<DiagnosticMetricGroup, string> = {
-  powertrain: "Powertrain",
-  thermal_air: "Termal & Udara",
-  fuel_ignition: "Pembakaran & BBM",
-  electrical_system: "Kelistrikan & Sistem",
-};
-
 const RAW_REGISTRY_DEFS: Array<Omit<DiagnosticMetricRegistryItem, "thresholds">> = [
   {
     key: "rpm",

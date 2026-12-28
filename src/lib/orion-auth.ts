@@ -144,10 +144,6 @@ export function isAuthRequiredEnv(): boolean {
   return readEnv("VITE_ORION_AUTH_REQUIRED").toLowerCase() === "true";
 }
 
-export function isAuthRequiredForEndpoint(apiUrl?: string | null): boolean {
-  return isAuthRequiredEnv() || isLaravelApiUrl(apiUrl);
-}
-
 export function isLegacyGetDataUrl(url?: string | null): boolean {
   const trimmed = (url ?? "").trim();
   if (!trimmed) return false;

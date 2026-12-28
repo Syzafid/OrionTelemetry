@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 export type OrionLogoVariant =
   "horizontal" | "wordmark" | "stacked" | "icon" | "emblem" | "mono-dark" | "mono-light";
 
+export type OrionLogoAnimation = "idle" | "loading" | "enter" | "none";
+
 export interface OrionLogoProps {
   variant?: OrionLogoVariant;
   theme?: "dark" | "light";
@@ -16,6 +18,8 @@ export interface OrionLogoProps {
   mode?: "img" | "svg";
   /** Runs a once-per-session SVG reveal choreography via anime.js. */
   animateDraw?: boolean;
+  /** Lightweight GPU-only CSS choreography mode (forces inline SVG when not "none"). */
+  animated?: OrionLogoAnimation;
   className?: string;
   alt?: string;
 }
@@ -65,6 +69,7 @@ export function OrionLogo({
   theme,
   mode = "img",
   animateDraw = false,
+  animated = "none",
   className,
   alt = "ORION: Onboard Reporting for Inventory & Operational Notifications",
 }: OrionLogoProps) {
@@ -72,7 +77,8 @@ export function OrionLogo({
   const resolvedTheme = theme ?? activeTheme;
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const gradId = `orion-grad-${uid}`;
-  const maskId = `orion-mask-${uid}`;
+  const ringMaskId = `orion-ring-mask-${uid}`;
+  const coreMaskId = `orion-core-mask-${uid}`;
   const svgRef = useRef<SVGSVGElement>(null);
 
   useAnime(
@@ -119,7 +125,7 @@ export function OrionLogo({
     { enabled: animateDraw },
   );
 
-  if (variant !== "emblem" && mode === "img" && !animateDraw) {
+  if (variant !== "emblem" && mode === "img" && !animateDraw && animated === "none") {
     const src = ASSET_MAP[variant][resolvedTheme];
     const intrinsicWidth = variant === "horizontal" || variant === "wordmark" ? 180 : 64;
     const intrinsicHeight = 64;
@@ -143,6 +149,8 @@ export function OrionLogo({
     resolvedTheme === "light" || isMonoLight ? "#FFFFFF" : isMonoDark ? "#1E1E1E" : "#0E1116";
   const strokeColor = resolvedTheme === "light" || isMonoLight ? "#11161F" : "#E8E4DC";
 
+  const animClass = animated !== "none" ? `orion-logo-${animated}` : undefined;
+
   // Exact inline vector fallback / transparent emblem lockup matching `/logo/orion_icon_dark.svg`
   return (
     <svg
@@ -151,14 +159,14 @@ export function OrionLogo({
       viewBox="0 0 240 240"
       role="img"
       aria-label={alt}
-      className={cn("select-none shrink-0", className)}
+      className={cn("select-none shrink-0", animClass, className)}
     >
       <defs>
         <linearGradient id={gradId} gradientUnits="userSpaceOnUse" x1="0" y1="-110" x2="0" y2="110">
           <stop offset="0" stopColor="#E0393E" />
           <stop offset="1" stopColor="#8E1218" />
         </linearGradient>
-        <mask id={maskId} maskUnits="userSpaceOnUse" x="-130" y="-130" width="260" height="260">
+        <mask id={ringMaskId} maskUnits="userSpaceOnUse" x="-130" y="-130" width="260" height="260">
           <rect x="-130" y="-130" width="260" height="260" fill="#000" />
           <path
             d="M-112 -4 A112 108 0 1 0 112 -4 A112 108 0 1 0 -112 -4 Z M-98 -4 A98 102.5 0 1 0 98 -4 A98 102.5 0 1 0 -98 -4 Z"
@@ -166,6 +174,9 @@ export function OrionLogo({
             fillRule="evenodd"
           />
           <path d="M0.00 -4.00 L156.49 -70.42 L120.21 -124.21 L66.42 -160.49 Z" fill="#000" />
+        </mask>
+        <mask id={coreMaskId} maskUnits="userSpaceOnUse" x="-130" y="-130" width="260" height="260">
+          <rect x="-130" y="-130" width="260" height="260" fill="#000" />
           <path
             d="M0.00 -70.00 L-72.00 56.00 L72.00 56.00 Z M-0.00 -49.84 L-51.91 41.00 L51.91 41.00 Z"
             fill="#fff"
@@ -195,13 +206,22 @@ export function OrionLogo({
         }
       >
         <rect
+          data-orion-ring="1"
+          x="-130"
+          y="-130"
+          width="260"
+          height="260"
+          fill={fillVal}
+          mask={`url(#${ringMaskId})`}
+        />
+        <rect
           data-orion-core="1"
           x="-130"
           y="-130"
           width="260"
           height="260"
           fill={fillVal}
-          mask={`url(#${maskId})`}
+          mask={`url(#${coreMaskId})`}
         />
         <circle data-orion-star="1" cx="72.76" cy="-76.93" r="11.5" fill={fillVal} />
       </g>

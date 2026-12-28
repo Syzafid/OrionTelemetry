@@ -542,7 +542,7 @@ export function GcuiPresencePage({ onInspectUnit }: GcuiPresencePageProps = {}) 
                         )
                       }
                       className={cn(
-                        "gcui-focus min-h-[34px] rounded-[6px] border px-2.5 text-xs font-medium",
+                        "gcui-focus min-h-[44px] rounded-[6px] border px-2.5 text-xs font-medium sm:min-h-[34px]",
                         tripTemporal.timePreset === "TODAY" && tripTemporal.shift === "MORNING"
                           ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
                           : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
@@ -554,7 +554,7 @@ export function GcuiPresencePage({ onInspectUnit }: GcuiPresencePageProps = {}) 
                       type="button"
                       onClick={() => setTripStatus((prev) => (prev === "AWAY" ? "ALL" : "AWAY"))}
                       className={cn(
-                        "gcui-focus min-h-[34px] rounded-[6px] border px-2.5 text-xs font-medium",
+                        "gcui-focus min-h-[44px] rounded-[6px] border px-2.5 text-xs font-medium sm:min-h-[34px]",
                         tripStatus === "AWAY"
                           ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
                           : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
@@ -572,7 +572,7 @@ export function GcuiPresencePage({ onInspectUnit }: GcuiPresencePageProps = {}) 
                         )
                       }
                       className={cn(
-                        "gcui-focus min-h-[34px] rounded-[6px] border px-2.5 text-xs font-medium",
+                        "gcui-focus min-h-[44px] rounded-[6px] border px-2.5 text-xs font-medium sm:min-h-[34px]",
                         tripTemporal.timePreset === "7D"
                           ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-active-fg)]"
                           : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)]",
@@ -615,7 +615,7 @@ export function GcuiPresencePage({ onInspectUnit }: GcuiPresencePageProps = {}) 
                                   <button
                                     type="button"
                                     onClick={() => onInspectUnit(row.unit_id)}
-                                    className="gcui-focus gcui-mono rounded-[6px] text-sm font-medium text-[var(--gc-primary)] hover:underline"
+                                    className="gcui-focus gcui-mono inline-flex min-h-[44px] items-center -my-2 rounded-[6px] text-sm font-medium text-[var(--gc-primary)] hover:underline sm:min-h-0 sm:my-0"
                                   >
                                     {row.unit_id}
                                   </button>

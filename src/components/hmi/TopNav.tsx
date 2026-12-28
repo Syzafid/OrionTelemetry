@@ -150,9 +150,27 @@ export function TopNav() {
   const [guideMounted, setGuideMounted] = useState(false);
   const [guideTrack, setGuideTrack] = useState<GuideTrackId>("overview");
   const [uiMenuOpen, setUiMenuOpen] = useState(false);
+  const [mobileOverflowOpen, setMobileOverflowOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [uiMenuFeedback, setUiMenuFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const { theme, toggleTheme } = useTheme();
+
+  // Auto-close mobile overflow popover when switching module or resizing to desktop (>= 640px)
+  useEffect(() => {
+    setMobileOverflowOpen(false);
+  }, [activeModule]);
+
+  useEffect(() => {
+    if (!mobileOverflowOpen || typeof window === "undefined") return;
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(min-width: 640px)");
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setMobileOverflowOpen(false);
+    };
+    if (mq.matches) setMobileOverflowOpen(false);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, [mobileOverflowOpen]);
   const isLight = theme === "light";
   const lastChimeRef = useRef<number>(0);
   const hydratedRef = useRef(false);
@@ -336,7 +354,7 @@ export function TopNav() {
               className="flex min-h-[40px] shrink-0 items-center gap-2 transition-opacity active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
               aria-label="ORION: Kembali ke beranda"
             >
-              <OrionLogo variant="emblem" animateDraw className="h-7 w-7 shrink-0" />
+              <OrionLogo variant="emblem" animated="idle" className="h-7 w-7 shrink-0" />
               <span className="whitespace-nowrap font-display text-sm font-semibold tracking-[0.06em] text-foreground sm:text-base">
                 ORION
               </span>
@@ -370,7 +388,7 @@ export function TopNav() {
               onFocus={prefetchCommandPalette}
               title="Buka Pencarian Cepat (Ctrl+K / Cmd+K)"
               aria-label="Buka Pencarian Cepat"
-              className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-hairline bg-card/85 px-2 text-xs font-medium text-foreground transition-colors active:scale-[0.98] hover:border-input hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px] sm:min-w-[36px]"
+              className="orion-press flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-hairline bg-card/85 px-2 text-xs font-medium text-foreground transition-colors hover:border-input hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px] sm:min-w-[36px]"
             >
               <Command
                 size={15}
@@ -390,9 +408,15 @@ export function TopNav() {
                 onClick={() => setDataSource(live ? "SIMULATOR" : "LIVE_API")}
                 title={sourceTooltip}
                 aria-label={sourceTooltip}
-                className="flex min-h-[36px] cursor-pointer items-center gap-1.5 px-2.5 num text-xs font-semibold text-foreground whitespace-nowrap transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                className="flex min-h-[40px] cursor-pointer items-center gap-1.5 px-2.5 num text-xs font-semibold text-foreground whitespace-nowrap transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:min-h-[36px]"
               >
-                <Led tone={sourceDotTone} />
+                <span
+                  className={
+                    sourceShortLabel === "LIVE" ? "orion-live-dot inline-flex" : "inline-flex"
+                  }
+                >
+                  <Led tone={sourceDotTone} />
+                </span>
                 <m.span
                   key={sourceShortLabel}
                   initial={hydratedRef.current ? { opacity: 0, y: -4 } : false}
@@ -675,7 +699,7 @@ export function TopNav() {
                 onFocus={prefetchWebHelp}
                 title="Buka Bantuan Penggunaan Web (?)"
                 aria-label="Buka bantuan penggunaan web"
-                className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-[2px] border border-transparent px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="hidden min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-[2px] border border-transparent px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
               >
                 <HelpCircle size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
               </button>
@@ -719,20 +743,20 @@ export function TopNav() {
               </div>
 
               {/* Mobile overflow menu for secondary controls */}
-              <Popover>
+              <Popover open={mobileOverflowOpen} onOpenChange={setMobileOverflowOpen}>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
                     aria-label="Menu utilitas lainnya"
                     title="Menu utilitas lainnya"
-                    className="grid sm:hidden min-h-[44px] min-w-[44px] cursor-pointer place-items-center rounded-[4px] border border-transparent text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="orion-press grid sm:hidden min-h-[40px] min-w-[40px] cursor-pointer place-items-center rounded-[2px] border border-transparent text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <MoreHorizontal size={18} strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent
                   align="end"
-                  className="w-72 rounded-[6px] border-hairline bg-card p-3 space-y-2.5 sm:hidden"
+                  className="orion-modal-in w-72 rounded-[2px] border-hairline bg-card p-3 space-y-2.5 sm:hidden"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2 text-xs">
                     <span className="flex items-center gap-1.5 num text-foreground">
@@ -746,15 +770,21 @@ export function TopNav() {
 
                   <OrionBranchContextControl
                     variant="classic"
-                    onAfterBranchChange={pollNow}
+                    onAfterBranchChange={() => {
+                      pollNow();
+                      setMobileOverflowOpen(false);
+                    }}
                     className="w-full"
                   />
 
                   <div className="grid grid-cols-2 gap-1.5 text-xs">
                     <button
                       type="button"
-                      onClick={() => setAssistantOpen(true)}
-                      className="col-span-2 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
+                      onClick={() => {
+                        setMobileOverflowOpen(false);
+                        setAssistantOpen(true);
+                      }}
+                      className="orion-press col-span-2 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Bot size={15} strokeWidth={1.5} aria-hidden="true" />
                       <span>Asisten AI ORION</span>
@@ -762,10 +792,13 @@ export function TopNav() {
 
                     <button
                       type="button"
-                      onClick={toggleAlarm}
+                      onClick={() => {
+                        toggleAlarm();
+                        setMobileOverflowOpen(false);
+                      }}
                       aria-pressed={alarmArmed}
                       className={cn(
-                        "flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border px-2.5 py-1.5 font-medium transition-colors",
+                        "orion-press flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         alarmArmed
                           ? hasCriticalCondition
                             ? "border-crimson/60 bg-crimson/15 text-crimson"
@@ -783,8 +816,11 @@ export function TopNav() {
 
                     <button
                       type="button"
-                      onClick={toggleTheme}
-                      className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
+                      onClick={() => {
+                        toggleTheme();
+                        setMobileOverflowOpen(false);
+                      }}
+                      className="orion-press flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {isLight ? (
                         <Moon size={15} strokeWidth={1.5} aria-hidden="true" />
@@ -796,16 +832,31 @@ export function TopNav() {
 
                     <a
                       href="/docs/"
-                      className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
+                      onClick={() => setMobileOverflowOpen(false)}
+                      className="orion-press flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <BookOpen size={15} strokeWidth={1.5} aria-hidden="true" />
                       <span>Docs</span>
                     </a>
 
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOverflowOpen(false);
+                        openHelpModal();
+                      }}
+                      className="orion-press flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <HelpCircle size={15} strokeWidth={1.5} aria-hidden="true" />
+                      <span>Bantuan Web</span>
+                    </button>
+
                     <a
                       href={gcuiSwitchHref}
-                      onClick={createLinkClickHandler(gcuiSwitchHref)}
-                      className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
+                      onClick={createLinkClickHandler(gcuiSwitchHref, () =>
+                        setMobileOverflowOpen(false),
+                      )}
+                      className="orion-press flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <PanelsTopLeft size={15} strokeWidth={1.5} aria-hidden="true" />
                       <span>Cloud Console</span>
@@ -814,8 +865,12 @@ export function TopNav() {
                     {isFullscreenSupported && (
                       <button
                         type="button"
-                        onClick={isFullscreen ? exitFullscreen : enterFullscreen}
-                        className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary"
+                        onClick={() => {
+                          setMobileOverflowOpen(false);
+                          if (isFullscreen) exitFullscreen();
+                          else enterFullscreen();
+                        }}
+                        className="orion-press flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border border-hairline bg-background px-2.5 py-1.5 font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {isFullscreen ? (
                           <Minimize2 size={15} strokeWidth={1.5} aria-hidden="true" />

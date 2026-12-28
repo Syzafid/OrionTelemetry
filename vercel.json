@@ -26,6 +26,13 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/gcui/:view(fleet|monitoring|warmup|diagnostics|dtc|presence|config)",
+      "destination": "/gcui/dashboard?view=:view",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/docs",
@@ -44,8 +51,24 @@
       "destination": "/classic/index.html"
     },
     {
+      "source": "/login/:path*",
+      "destination": "/login/index.html"
+    },
+    {
+      "source": "/dtc/:path*",
+      "destination": "/dtc/index.html"
+    },
+    {
       "source": "/gcui/dashboard/:path*",
       "destination": "/gcui/dashboard/index.html"
+    },
+    {
+      "source": "/gcui",
+      "destination": "/gcui/index.html"
+    },
+    {
+      "source": "/gcui/",
+      "destination": "/gcui/index.html"
     },
     {
       "source": "/:path((?!docs(?:/|$)|assets/|icons/|logo/|.*\\.[a-zA-Z0-9]+$).*)",

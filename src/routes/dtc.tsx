@@ -35,14 +35,14 @@ function StandaloneDtcRoute() {
                 <Link
                   to="/gcui/dashboard"
                   search={{ view: "dtc" } as never}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[2px] border border-input bg-background px-3 font-medium transition-colors active:scale-[0.98] hover:bg-secondary sm:min-h-[34px]"
+                  className="orion-press inline-flex min-h-[44px] items-center gap-1.5 rounded-[2px] border border-input bg-background px-3 font-medium transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]"
                 >
                   <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Cloud Console</span>
                 </Link>
                 <Link
                   to="/classic"
-                  className="inline-flex min-h-[44px] items-center rounded-[2px] border border-input bg-background px-3 font-medium transition-colors active:scale-[0.98] hover:bg-secondary sm:min-h-[34px]"
+                  className="orion-press inline-flex min-h-[44px] items-center rounded-[2px] border border-input bg-background px-3 font-medium transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]"
                 >
                   HMI Klasik
                 </Link>
