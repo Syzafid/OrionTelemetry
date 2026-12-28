@@ -18,9 +18,9 @@ return [
 
         'telegram' => [
             'enabled' => (bool) env('TELEGRAM_ENABLED', false),
-            'bot_token' => (string) env('TELEGRAM_BOT_TOKEN', ''),
+            'bot_token' => trim((string) env('TELEGRAM_BOT_TOKEN', ''), " \t\n\r\0\x0B\"'"),
             'bot_username' => ltrim((string) env('TELEGRAM_BOT_USERNAME', ''), '@'),
-            'webhook_secret' => (string) env('TELEGRAM_WEBHOOK_SECRET', ''),
+            'webhook_secret' => trim((string) env('TELEGRAM_WEBHOOK_SECRET', ''), " \t\n\r\0\x0B\"'"),
             'timeout_sec' => 5,
         ],
 
@@ -29,6 +29,7 @@ return [
             'subject' => trim((string) env('WEB_PUSH_SUBJECT', 'mailto:admin@oriontelemetry.tech')),
             'public_key' => trim((string) env('WEB_PUSH_PUBLIC_KEY', ''), " \t\n\r\0\x0B\"'"),
             'private_key' => trim((string) env('WEB_PUSH_PRIVATE_KEY', ''), " \t\n\r\0\x0B\"'"),
+            'ttl_sec' => (int) env('WEB_PUSH_TTL_SEC', 86400),
             'timeout_sec' => 5,
         ],
 

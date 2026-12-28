@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Contracts\OrionAssistantInterface;
 use App\Contracts\TelegramTransportInterface;
 use App\Http\Controllers\Controller;
+use App\Models\DtcEvent;
 use App\Models\MovementEvent;
 use App\Models\NodeConfig;
 use App\Models\NotificationSubscription;
@@ -16,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class TelegramWebhookController extends Controller
@@ -25,8 +27,8 @@ class TelegramWebhookController extends Controller
         TelegramTransportInterface $telegram,
         BranchContext $branchContext,
     ): JsonResponse {
-        $expectedSecret = (string) config('orion.notifications.telegram.webhook_secret', '');
-        $incomingSecret = (string) $request->header('X-Telegram-Bot-Api-Secret-Token', '');
+        $expectedSecret = trim((string) config('orion.notifications.telegram.webhook_secret', ''), " \t\n\r\0\x0B\"'");
+        $incomingSecret = trim((string) $request->header('X-Telegram-Bot-Api-Secret-Token', ''));
 
         if ($expectedSecret === '' || ! hash_equals($expectedSecret, $incomingSecret)) {
             return response()->json([
@@ -47,12 +49,23 @@ class TelegramWebhookController extends Controller
         // 2. Text message commands
         $message = $update['message'] ?? null;
         if (! is_array($message)) {
+            if (array_key_exists('message', $update)) {
+                Log::warning('Telegram webhook payload malformed or incomplete.', ['section' => 'message']);
+            }
+
             return response()->json(['ok' => true]);
         }
 
-        $chatId = isset($message['chat']['id']) ? (string) $message['chat']['id'] : '';
-        $chatType = (string) ($message['chat']['type'] ?? 'private');
-        $text = trim((string) ($message['text'] ?? ''));
+        $chat = $message['chat'] ?? null;
+        if (! is_array($chat) || ! isset($chat['id']) || ! is_scalar($chat['id'])) {
+            Log::warning('Telegram webhook payload malformed or incomplete.', ['section' => 'message']);
+
+            return response()->json(['ok' => true]);
+        }
+
+        $chatId = (string) $chat['id'];
+        $chatType = is_scalar($chat['type'] ?? null) ? (string) $chat['type'] : 'private';
+        $text = is_scalar($message['text'] ?? null) ? trim((string) $message['text']) : '';
 
         if ($chatId === '' || $text === '') {
             return response()->json(['ok' => true]);
@@ -108,12 +121,16 @@ class TelegramWebhookController extends Controller
         TelegramTransportInterface $telegram,
         BranchContext $branchContext,
     ): void {
-        $callbackId = (string) ($callback['id'] ?? '');
-        $data = trim((string) ($callback['data'] ?? ''));
-        $chatId = isset($callback['message']['chat']['id']) ? (string) $callback['message']['chat']['id'] : '';
-        $messageId = isset($callback['message']['message_id']) ? (int) $callback['message']['message_id'] : 0;
+        $callbackId = is_scalar($callback['id'] ?? null) ? (string) $callback['id'] : '';
+        $data = is_scalar($callback['data'] ?? null) ? trim((string) $callback['data']) : '';
+        $cbMessage = $callback['message'] ?? null;
+        $cbChat = is_array($cbMessage) ? ($cbMessage['chat'] ?? null) : null;
+        $chatId = (is_array($cbChat) && isset($cbChat['id']) && is_scalar($cbChat['id'])) ? (string) $cbChat['id'] : '';
+        $messageId = (is_array($cbMessage) && isset($cbMessage['message_id']) && is_numeric($cbMessage['message_id'])) ? (int) $cbMessage['message_id'] : 0;
 
         if ($callbackId === '' || $chatId === '') {
+            Log::warning('Telegram webhook payload malformed or incomplete.', ['section' => 'callback_query']);
+
             return;
         }
 
@@ -273,7 +290,13 @@ class TelegramWebhookController extends Controller
                 ? Carbon::parse($vehicle->last_seen)->setTimezone('Asia/Jakarta')->format('d/m/Y H:i:s').' WIB'
                 : 'Belum sinkron';
             $zone = $vehicle->in_yard ? 'Di Yard' : 'Di Luar Yard';
-            $dtcText = $vehicle->dtc && $vehicle->dtc !== 'NONE' ? $vehicle->dtc : 'NONE';
+            $activeDtcCodes = DtcEvent::query()
+                ->where('unit_id', $vehicle->unit_id)
+                ->where('status', 'active')
+                ->orderByDesc('last_seen_at')
+                ->pluck('code')
+                ->all();
+            $dtcText = count($activeDtcCodes) > 0 ? implode(', ', $activeDtcCodes) : 'NONE';
             $canText = ($vehicle->can_ok ?? true) ? 'OK' : 'FAULT';
 
             return implode("\n", [

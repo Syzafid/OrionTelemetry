@@ -313,4 +313,99 @@ class DtcDiagnosticsTest extends TestCase
 
         $this->assertSame('cleared', $smrCleared->fresh()->status);
     }
+
+    public function test_ingest_treats_pending_as_warning_and_transitions_to_specific_and_multi_codes(): void
+    {
+        $basePayload = [
+            'unit_id' => 'MITSUBISHI-SMR-01',
+            'boot' => 88,
+            'ts_epoch' => now()->getTimestamp(),
+            'v_bat' => 12.60,
+            'adc_raw_mv' => 2580,
+            'rtc_temp_c' => 30.0,
+            'shunt_sleep_ua' => 0,
+            'engine_on' => 0,
+            'crit_alert' => 0,
+            'rpm' => 0,
+            'temp_c' => 0,
+            'rssi' => -55,
+            'sleep_cfg' => 300,
+            'buffer_used' => 0,
+            'can_ok' => true,
+            'active_ms' => 200,
+            'daily_mah' => 4.2,
+            'net_zone' => 'YARD',
+            'sync_ssid' => 'POCOF6',
+        ];
+
+        // 1. Firmware mengirim PENDING (dtc_cnt=1, Mode 03/07/0A kosong) -> WARNING, bukan CRITICAL
+        $this->withHeader('X-Orion-Node', 'MITSUBISHI-SMR-01')
+            ->postJson('/api/v1/ingest', array_merge($basePayload, [
+                'seq' => 701,
+                'dtc_cnt' => 1,
+                'dtc' => 'PENDING',
+            ]))
+            ->assertOk();
+
+        $this->assertDatabaseHas('vehicles', [
+            'unit_id' => 'MITSUBISHI-SMR-01',
+            'state' => 'STANDBY',
+            'status_label' => 'DTC Check Pending',
+        ]);
+        $this->assertDatabaseHas('system_events', [
+            'unit_id' => 'MITSUBISHI-SMR-01',
+            'event_type' => 'DTC_ALERT',
+            'severity' => 'WARNING',
+        ]);
+        $this->assertDatabaseHas('dtc_events', [
+            'unit_id' => 'MITSUBISHI-SMR-01',
+            'code' => 'PENDING',
+            'status' => 'active',
+        ]);
+
+        // 2. Pembacaan spesifik P0300 -> auto-clear PENDING, buka P0300 sebagai CRITICAL
+        $this->withHeader('X-Orion-Node', 'MITSUBISHI-SMR-01')
+            ->postJson('/api/v1/ingest', array_merge($basePayload, [
+                'seq' => 702,
+                'dtc_cnt' => 1,
+                'dtc' => 'p0300',
+            ]))
+            ->assertOk();
+
+        $this->assertDatabaseHas('vehicles', [
+            'unit_id' => 'MITSUBISHI-SMR-01',
+            'state' => 'CRITICAL',
+            'status_label' => 'DTC P0300 Active',
+        ]);
+        $this->assertDatabaseHas('dtc_events', [
+            'unit_id' => 'MITSUBISHI-SMR-01',
+            'code' => 'PENDING',
+            'status' => 'cleared',
+        ]);
+        $this->assertDatabaseHas('dtc_events', [
+            'unit_id' => 'MITSUBISHI-SMR-01',
+            'code' => 'P0300',
+            'status' => 'active',
+        ]);
+
+        // 3. Multi-kode CSV diterima utuh (VARCHAR 32) dan memicu kedua baris DTC aktif
+        $this->withHeader('X-Orion-Node', 'MITSUBISHI-SMR-01')
+            ->postJson('/api/v1/ingest', array_merge($basePayload, [
+                'seq' => 703,
+                'dtc_cnt' => 2,
+                'dtc' => 'P0300,U0100',
+            ]))
+            ->assertOk();
+
+        $this->assertDatabaseHas('telemetry_logs', [
+            'unit_id' => 'MITSUBISHI-SMR-01',
+            'seq' => 703,
+            'dtc' => 'P0300,U0100',
+        ]);
+        $this->assertDatabaseHas('dtc_events', [
+            'unit_id' => 'MITSUBISHI-SMR-01',
+            'code' => 'U0100',
+            'status' => 'active',
+        ]);
+    }
 }

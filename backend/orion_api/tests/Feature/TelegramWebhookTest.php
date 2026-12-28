@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Contracts\TelegramTransportInterface;
 use App\Models\Branch;
+use App\Models\DtcEvent;
 use App\Models\MovementEvent;
 use App\Models\NotificationSubscription;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Mockery;
 use Tests\TestCase;
 
@@ -216,5 +218,59 @@ class TelegramWebhookTest extends TestCase
 
         $this->assertNull($this->mvJkt->fresh()->tag);
         $this->assertStringContainsString('tidak ditemukan di cabang ini', $callbacks[1]);
+    }
+
+    public function test_webhook_handles_malformed_payloads_safely_and_reads_active_dtc_events(): void
+    {
+        // Malformed scalar chat/message fields must return 200 ok without TypeError/500
+        Log::spy();
+
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'valid-tg-secret')
+            ->postJson('/api/v1/webhooks/telegram', [
+                'message' => ['chat' => 'not-an-array', 'text' => '/status MITSUBISHI-MDN-01'],
+            ])->assertOk()->assertJsonPath('ok', true);
+
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'valid-tg-secret')
+            ->postJson('/api/v1/webhooks/telegram', [
+                'callback_query' => ['id' => 'cb-bad', 'data' => 'tag:x:TD', 'message' => 'not-an-array'],
+            ])->assertOk()->assertJsonPath('ok', true);
+
+        Log::shouldHaveReceived('warning')
+            ->with('Telegram webhook payload malformed or incomplete.', ['section' => 'message'])
+            ->once();
+        Log::shouldHaveReceived('warning')
+            ->with('Telegram webhook payload malformed or incomplete.', ['section' => 'callback_query'])
+            ->once();
+
+        DtcEvent::withoutGlobalScopes()->create([
+            'branch_id' => $this->mdn->id,
+            'unit_id' => 'MITSUBISHI-MDN-01',
+            'code' => 'P0300',
+            'system' => 'P',
+            'severity' => 'critical',
+            'status' => 'active',
+            'first_seen_at' => now()->subMinutes(15),
+            'last_seen_at' => now()->subMinutes(1),
+            'occurrence_count' => 2,
+        ]);
+
+        $sent = [];
+        $tgMock = Mockery::mock(TelegramTransportInterface::class);
+        $tgMock->shouldReceive('sendMessage')
+            ->once()
+            ->andReturnUsing(function (string $chatId, string $text) use (&$sent) {
+                $sent[] = $text;
+
+                return ['ok' => true, 'http_code' => 200, 'retryable' => false];
+            });
+        $this->app->instance(TelegramTransportInterface::class, $tgMock);
+
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'valid-tg-secret')
+            ->postJson('/api/v1/webhooks/telegram', [
+                'message' => ['chat' => ['id' => -100111, 'type' => 'group'], 'text' => '/status MITSUBISHI-MDN-01'],
+            ])->assertOk();
+
+        $this->assertCount(1, $sent);
+        $this->assertStringContainsString('DTC: P0300', $sent[0]);
     }
 }

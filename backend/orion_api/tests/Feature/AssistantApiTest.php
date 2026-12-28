@@ -393,4 +393,28 @@ class AssistantApiTest extends TestCase
         $this->postJson('/api/v1/assistant/chat', ['message' => 'Status cabang?'])
             ->assertStatus(429);
     }
+
+    public function test_enabled_flag_with_empty_keys_returns_structured_safe_fallback(): void
+    {
+        config([
+            'orion.assistant.enabled' => true,
+            'orion.assistant.gemini.api_key' => '',
+            'orion.assistant.groq.api_key' => '',
+        ]);
+
+        Sanctum::actingAs($this->adminMdn);
+
+        $this->getJson('/api/v1/assistant/status')
+            ->assertOk()
+            ->assertJsonPath('enabled', false)
+            ->assertJsonPath('provider_configured', 'none')
+            ->assertJsonPath('config_reason', 'API key Gemini atau Groq belum dikonfigurasi pada server.');
+
+        $chat = $this->postJson('/api/v1/assistant/chat', ['message' => 'Ringkas status armada']);
+        $chat->assertOk()
+            ->assertJsonPath('provider', 'disabled')
+            ->assertJsonPath('mode', 'fallback')
+            ->assertJsonPath('is_fallback', true);
+        $this->assertStringNotContainsString('trace', strtolower((string) $chat->getContent()));
+    }
 }

@@ -7,6 +7,9 @@ use App\Contracts\WebPushTransportInterface;
 use App\Contracts\WhatsAppTransportInterface;
 use App\Jobs\DispatchNotificationJob;
 use App\Models\Branch;
+use App\Models\DeviceCredential;
+use App\Models\DtcEvent;
+use App\Models\NodeConfig;
 use App\Models\NotificationLog;
 use App\Models\NotificationSubscription;
 use App\Models\SystemEvent;
@@ -323,6 +326,37 @@ class HerokuReadinessTest extends TestCase
             ['key' => 'fresh_key', 'value' => 'new', 'expiration' => now()->addMinutes(10)->getTimestamp()],
         ]);
 
+        // Kredensial perangkat aktif, konfigurasi node, dan histori DTC tidak boleh tersentuh
+        DeviceCredential::withoutGlobalScopes()->create([
+            'unit_id' => $this->vehicle->unit_id,
+            'branch_id' => $this->branch->id,
+            'token_hash' => hash('sha256', 'orion_dev_preserve_me'),
+            'label' => 'Dongle Aktif',
+        ]);
+        NodeConfig::withoutGlobalScopes()->updateOrCreate(
+            ['unit_id' => $this->vehicle->unit_id],
+            [
+                'branch_id' => $this->branch->id,
+                'crit_v' => 11.80,
+                'cal_slope' => 0.005412,
+                'cal_offset' => 0.069,
+                'sleep_cfg' => '6 Hours',
+                'deep_sleep_enabled' => false,
+                'pending_ack' => false,
+            ],
+        );
+        DtcEvent::withoutGlobalScopes()->create([
+            'branch_id' => $this->branch->id,
+            'unit_id' => $this->vehicle->unit_id,
+            'code' => 'P0300',
+            'system' => 'P',
+            'severity' => 'critical',
+            'status' => 'active',
+            'first_seen_at' => now()->subDays(40),
+            'last_seen_at' => now()->subDays(40),
+            'occurrence_count' => 1,
+        ]);
+
         // 1) --dry-run tidak menghapus apa pun
         $this->artisan('orion:prune --telemetry-days=7 --max-telemetry-rows=3 --notif-days=14 --event-days=30 --failed-hours=168 --dry-run')
             ->assertExitCode(0)
@@ -349,6 +383,47 @@ class HerokuReadinessTest extends TestCase
         $this->assertSame(1, DB::table('failed_jobs')->count());
         $this->assertSame(1, DB::table('personal_access_tokens')->count());
         $this->assertSame(1, DB::table('cache')->count());
+        $this->assertSame(1, DeviceCredential::withoutGlobalScopes()->count());
+        $this->assertSame(1, NodeConfig::withoutGlobalScopes()->where('unit_id', $this->vehicle->unit_id)->count());
+        $this->assertSame(1, DtcEvent::withoutGlobalScopes()->count());
+    }
+
+    public function test_prune_command_preserves_old_notification_subscriptions(): void
+    {
+        $oldDate = now()->subDays(75);
+        $webPushSub = NotificationSubscription::withoutGlobalScopes()->create([
+            'branch_id' => $this->branch->id,
+            'channel' => 'WEB_PUSH',
+            'target_address' => 'https://fcm.googleapis.com/fcm/send/preserve-test',
+            'is_active' => true,
+            'created_at' => $oldDate,
+            'updated_at' => $oldDate,
+        ]);
+        $telegramSub = NotificationSubscription::withoutGlobalScopes()->create([
+            'branch_id' => $this->branch->id,
+            'channel' => 'TELEGRAM',
+            'target_address' => '-100999888777',
+            'is_active' => true,
+            'created_at' => $oldDate,
+            'updated_at' => $oldDate,
+        ]);
+        DB::table('notification_subscriptions')
+            ->whereIn('id', [$webPushSub->id, $telegramSub->id])
+            ->update(['created_at' => $oldDate, 'updated_at' => $oldDate]);
+
+        $this->artisan('orion:prune --telemetry-days=7 --max-telemetry-rows=10 --notif-days=14 --event-days=30 --failed-hours=168')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseHas('notification_subscriptions', [
+            'id' => $webPushSub->id,
+            'channel' => 'WEB_PUSH',
+            'is_active' => 1,
+        ]);
+        $this->assertDatabaseHas('notification_subscriptions', [
+            'id' => $telegramSub->id,
+            'channel' => 'TELEGRAM',
+            'is_active' => 1,
+        ]);
     }
 
     public function test_trust_proxies_reads_forwarded_https_and_client_ip(): void

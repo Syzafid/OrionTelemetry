@@ -198,6 +198,99 @@ class DeviceCredentialTest extends TestCase
             ->assertStatus(403)->assertJsonPath('error', 'BRANCH_ACCESS_DENIED');
     }
 
+    public function test_artisan_issue_device_token_command_hashes_token_and_logs_only_fingerprint(): void
+    {
+        $this->artisan('orion:issue-device-token UNKNOWN-UNIT-99')
+            ->assertExitCode(1)
+            ->expectsOutputToContain('tidak ditemukan');
+
+        $exitCode = \Illuminate\Support\Facades\Artisan::call('orion:issue-device-token', [
+            'unit_id' => 'MITSUBISHI-MDN-01',
+            '--label' => 'Dongle #1',
+        ]);
+        $output = \Illuminate\Support\Facades\Artisan::output();
+        $this->assertSame(0, $exitCode);
+        $this->assertStringContainsString('orion_dev_', $output);
+        $this->assertStringContainsString('SET_TOKEN:orion_dev_', $output);
+
+        $matches = [];
+        $this->assertSame(1, preg_match('/SET_TOKEN:(orion_dev_[a-f0-9]{48})/', $output, $matches));
+        $issuedToken = $matches[1];
+
+        $cred = DeviceCredential::withoutGlobalScopes()->where('unit_id', 'MITSUBISHI-MDN-01')->firstOrFail();
+        $this->assertSame('Dongle #1', $cred->label);
+        $this->assertSame(hash('sha256', $issuedToken), (string) $cred->token_hash);
+        $this->assertStringNotContainsString($issuedToken, (string) $cred->token_hash);
+
+        $event = SystemEvent::withoutGlobalScopes()
+            ->where('unit_id', 'MITSUBISHI-MDN-01')
+            ->where('event_type', 'DEVICE_TOKEN_ISSUED')
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertStringContainsString(substr((string) $cred->token_hash, 0, 8), (string) $event->message);
+        $this->assertStringNotContainsString($issuedToken, (string) $event->message);
+    }
+
+    public function test_issue_device_token_command_rotates_and_invalidates_previous_token(): void
+    {
+        \Illuminate\Support\Facades\Artisan::call('orion:issue-device-token', [
+            'unit_id' => 'MITSUBISHI-MDN-01',
+            '--label' => 'Dongle Rotasi',
+        ]);
+        $out1 = \Illuminate\Support\Facades\Artisan::output();
+        $m1 = [];
+        $this->assertSame(1, preg_match('/SET_TOKEN:(orion_dev_[a-f0-9]{48})/', $out1, $m1));
+        $firstToken = $m1[1];
+
+        \Illuminate\Support\Facades\Artisan::call('orion:issue-device-token', [
+            'unit_id' => 'MITSUBISHI-MDN-01',
+            '--label' => 'Dongle Rotasi v2',
+        ]);
+        $out2 = \Illuminate\Support\Facades\Artisan::output();
+        $m2 = [];
+        $this->assertSame(1, preg_match('/SET_TOKEN:(orion_dev_[a-f0-9]{48})/', $out2, $m2));
+        $secondToken = $m2[1];
+
+        $this->assertNotSame($firstToken, $secondToken);
+        $this->assertSame(1, DeviceCredential::withoutGlobalScopes()->where('unit_id', 'MITSUBISHI-MDN-01')->count());
+
+        $payload = [
+            'unit_id' => 'MITSUBISHI-MDN-01',
+            'seq' => 2001,
+            'boot' => 2,
+            'ts_epoch' => now()->getTimestamp(),
+            'v_bat' => 12.64,
+            'adc_raw_mv' => 2650,
+            'rtc_temp_c' => 30.0,
+            'shunt_sleep_ua' => 390,
+            'engine_on' => false,
+            'crit_alert' => false,
+            'rpm' => 0,
+            'temp_c' => 30,
+            'dtc_cnt' => 0,
+            'dtc' => 'NONE',
+            'rssi' => -60,
+            'sleep_cfg' => 300,
+            'buffer_used' => 0,
+            'can_ok' => true,
+            'active_ms' => 180,
+            'daily_mah' => 5.2,
+        ];
+
+        $this->withHeaders([
+            'X-Orion-Node' => 'MITSUBISHI-MDN-01',
+            'X-Device-Token' => $firstToken,
+        ])->postJson('/api/v1/ingest', $payload)
+            ->assertStatus(401);
+
+        $this->withHeaders([
+            'X-Orion-Node' => 'MITSUBISHI-MDN-01',
+            'X-Device-Token' => $secondToken,
+        ])->postJson('/api/v1/ingest', $payload)
+            ->assertOk()
+            ->assertJsonPath('status', 'ok');
+    }
+
     private function makeUser(string $email, UserRole $role, int $branchId): User
     {
         return User::create([

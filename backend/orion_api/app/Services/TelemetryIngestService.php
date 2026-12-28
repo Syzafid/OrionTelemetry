@@ -287,7 +287,7 @@ class TelemetryIngestService
                     $critAlertFlag = $newestBatchRec['crit_alert'] === 1;
                     $dtcCode = strtoupper(trim((string) $newestBatchRec['dtc']));
                     $dtcCnt = (int) $newestBatchRec['dtc_cnt'];
-                    $hasActiveDtc = ($dtcCnt > 0 && $dtcCode !== '' && $dtcCode !== 'NONE');
+                    $hasActiveDtc = ($dtcCnt > 0 && $dtcCode !== '' && $dtcCode !== 'NONE' && $dtcCode !== 'PENDING');
                     $hasSilentDtc = ($dtcCnt > 0 && ! $hasActiveDtc);
                     $isBatteryCrit = ($vBat < $critV);
 
@@ -387,7 +387,7 @@ class TelemetryIngestService
                         if ($hasActiveDtc) {
                             $issueParts[] = "Kode DTC {$dtcCode} aktif";
                         } elseif ($hasSilentDtc) {
-                            $issueParts[] = "ECU melaporkan {$dtcCnt} kode DTC (Mode 03 kosong, cek Mode 07/UDS)";
+                            $issueParts[] = "ECU melaporkan {$dtcCnt} kode DTC (Mode 03/07/0A kosong, cek UDS/MUT-III)";
                         }
                         $issueSummary = mb_substr(implode(' & ', $issueParts), 0, 128);
                         $evType = $isBatteryCrit ? 'CRITICAL_BATTERY' : 'DTC_ALERT';
@@ -815,8 +815,8 @@ class TelemetryIngestService
                 'crit_alert' => ! empty($r['crit_alert']) ? 1 : 0,
                 'rpm' => (int) ($r['rpm'] ?? 0),
                 'temp_c' => (int) ($r['temp_c'] ?? 0),
-                'dtc_cnt' => (int) ($r['dtc_cnt'] ?? 0),
-                'dtc' => (string) ($r['dtc'] ?? 'NONE'),
+                'dtc_cnt' => max(0, (int) ($r['dtc_cnt'] ?? 0)),
+                'dtc' => mb_substr(strtoupper(trim((string) ($r['dtc'] ?? 'NONE'))), 0, 32) ?: 'NONE',
                 'rssi' => (int) ($r['rssi'] ?? -60),
                 'sleep_cfg' => $this->parseSleepCfgSeconds($r['sleep_cfg'] ?? 300),
                 'buffer_used' => max(0, isset($r['buffer_used']) ? (int) $r['buffer_used'] : $topBuf),
