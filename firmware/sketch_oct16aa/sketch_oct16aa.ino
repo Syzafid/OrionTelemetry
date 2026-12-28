@@ -1,7 +1,7 @@
 /**
  * ============================================================================
- * ORION — Onboard Reporting for Inventory & Operational Notifications
- * Firmware Version : v1.6.3 (Auto-Protocol ISO 15765-4 + Mirage 3A92 Speed-Density + ECU 0x7E8 Lock + Anti-ETACS Bus Silence)
+ * ORION - Onboard Reporting for Inventory & Operational Notifications
+ * Firmware Version : v1.6.4 (Auto-Protocol ISO 15765-4 + Mirage 3A92 Speed-Density + ECU 0x7E8 Lock + Anti-ETACS Bus Silence + RTC CRC-32)
  * Target Hardware  : ESP32 DevKit V1 + Expansion Base (PCB v1.0 / v3.3 & v2.0)
  * ============================================================================
  * Pinout Summary (PCB v1.0/v3.3 -> PCB v2.0 Step 2.1 Header H kolom c23):
@@ -57,6 +57,17 @@ void processConsoleCommand(char c);
   uint32_t   lastWifiBeaconMs         = 0;
 #endif
 
+// ===================== OTA AMAN (COMPILE-TIME GUARDED) =======================
+// Default 0 untuk produksi (nol overhead RAM/Flash, tidak ada port OTA terbuka).
+// Jika diubah ke 1, password OTA wajib diisi lewat Serial USB (`SET_OTA_PASS:<min8>`).
+// Tidak ada password atau token hardcoded di dalam source code.
+#define ORION_OTA_ENABLED 0
+#if ORION_OTA_ENABLED
+  #include <ArduinoOTA.h>
+  String cfgOtaPassword = "";
+  bool   otaStarted     = false;
+#endif
+
 // ==============================================================================
 // ORION DUAL-SSID WI-FI PROFILES (KONFIGURASI UTAMA LAPANGAN)
 // Cukup ganti nilai di dalam tanda kutip di bawah ini saat beralih dari pengujian
@@ -94,10 +105,10 @@ const char* DEFAULT_DEVICE_TOKEN = "";
 
 // ======================== ENUM ZONA JARINGAN =================================
 enum OrionNetZone : uint8_t {
-  NET_ZONE_UNKNOWN = 0, // "UNKNOWN" — Default untuk rekaman lama di flash / sebelum evaluasi pertama
-  NET_ZONE_YARD    = 1, // "YARD" — SSID Gudang terlihat dengan RSSI >= -85 dBm, baik asosiasi/internet berhasil maupun gagal
-  NET_ZONE_TECH    = 2, // "TECH_HOTSPOT" — SSID Gudang absen melewati batas debounce keluar + ESP32 terhubung ke Hotspot Teknisi
-  NET_ZONE_OFFLINE = 3  // "OFFLINE" — SSID Gudang absen melewati batas debounce keluar + Hotspot Teknisi tidak tersedia; unit di luar gudang dan merekam ke buffer
+  NET_ZONE_UNKNOWN = 0, // "UNKNOWN" - Default untuk rekaman lama di flash / sebelum evaluasi pertama
+  NET_ZONE_YARD    = 1, // "YARD" - SSID Gudang terlihat dengan RSSI >= -85 dBm, baik asosiasi/internet berhasil maupun gagal
+  NET_ZONE_TECH    = 2, // "TECH_HOTSPOT" - SSID Gudang absen melewati batas debounce keluar + ESP32 terhubung ke Hotspot Teknisi
+  NET_ZONE_OFFLINE = 3  // "OFFLINE" - SSID Gudang absen melewati batas debounce keluar + Hotspot Teknisi tidak tersedia; unit di luar gudang dan merekam ke buffer
 };
 
 // ======================== DEFINISI PIN HARDWARE ==============================
@@ -109,6 +120,14 @@ enum OrionNetZone : uint8_t {
 #define PIN_ADC_BAT       34   // Node M (X6)
 #define PIN_CAN_TX        5    // D5 -> CTX WCMCU-230
 #define PIN_CAN_RX        4    // D4 -> CRX WCMCU-230
+
+// Konstanta Sampling ADC Pembagi Tegangan (W-04: PULSED 40ms)
+// PCB v2.0 memakai modul MP1584 disetel 3.3V fix langsung ke pin 3V3 ESP32.
+// Peringatan keselamatan H8: JANGAN sambungkan kabel USB laptop bersamaan dengan suplai 12V.
+#define ADC_GATE_PULSE_MS      40
+#define ADC_RAW_MIN_VEHICLE_MV 400
+// Batas linearitas ESP32 ADC_11db ~2500-3100 mV (PCB v2.0 divider 100k/27k: 14.4V -> ~3027 mV < 3100 mV).
+#define ADC_RAW_MAX_VALID_MV   3100
 
 #define DS3231_I2C_ADDR   0x68
 
@@ -215,13 +234,54 @@ static bool isSsidMatch(const String &scanned, const String &target) {
   return (s1.length() > 0 && s1 == s2);
 }
 
-// Tier 1: Bertahan melewati Deep Sleep di RTC Slow Memory
+// Tier 1: Bertahan melewati Deep Sleep di RTC Slow Memory (CRC-32 terpisah agar struct tetap 88 byte)
+#define RTC_TIER1_MAGIC 0x4F52494EUL
 RTC_DATA_ATTR TelemetryItem tier1RtcBuf[TIER1_RTC_CAP];
 RTC_DATA_ATTR uint8_t       tier1Count     = 0;
+RTC_DATA_ATTR uint32_t      rtcTier1Magic  = 0;
+RTC_DATA_ATTR uint32_t      rtcTier1Crc    = 0;
 RTC_DATA_ATTR uint32_t      rtcBootCount   = 0;
 RTC_DATA_ATTR uint32_t      rtcSeqCounter  = 0;
 RTC_DATA_ATTR bool          rtcInitialized = false;
 RTC_DATA_ATTR uint16_t      rtcStructSize  = 0;
+
+static uint32_t computeBufferCrc32(const uint8_t *data, size_t len) {
+  uint32_t crc = 0xFFFFFFFFUL;
+  for (size_t i = 0; i < len; i++) {
+    crc ^= data[i];
+    for (uint8_t b = 0; b < 8; b++) {
+      uint32_t mask = -(crc & 1UL);
+      crc = (crc >> 1) ^ (0xEDB88320UL & mask);
+    }
+  }
+  return ~crc;
+}
+
+static void updateTier1Crc() {
+  rtcTier1Magic = RTC_TIER1_MAGIC;
+  if (tier1Count == 0 || tier1Count > TIER1_RTC_CAP) {
+    rtcTier1Crc = 0;
+    return;
+  }
+  rtcTier1Crc = computeBufferCrc32(
+    reinterpret_cast<const uint8_t*>(tier1RtcBuf),
+    (size_t)tier1Count * sizeof(TelemetryItem)
+  );
+}
+
+static bool verifyTier1Crc() {
+  if (tier1Count == 0) {
+    return (rtcTier1Magic == RTC_TIER1_MAGIC && rtcTier1Crc == 0);
+  }
+  if (tier1Count > TIER1_RTC_CAP || rtcTier1Magic != RTC_TIER1_MAGIC) {
+    return false;
+  }
+  uint32_t calc = computeBufferCrc32(
+    reinterpret_cast<const uint8_t*>(tier1RtcBuf),
+    (size_t)tier1Count * sizeof(TelemetryItem)
+  );
+  return (calc == rtcTier1Crc);
+}
 
 // State Persistence Zona Jaringan di RTC Memory (Tahan Deep Sleep)
 RTC_DATA_ATTR uint8_t       rtcCurrentZone    = NET_ZONE_UNKNOWN;
@@ -354,6 +414,9 @@ void initAndLoadNvsState() {
   cfgDeviceToken      = nvsStore.getString("dev_token", DEFAULT_DEVICE_TOKEN);
   cfgApiEndpoint = nvsStore.getString("api_url", API_ENDPOINT);
   if (cfgApiEndpoint.length() == 0) cfgApiEndpoint = API_ENDPOINT;
+#if ORION_OTA_ENABLED
+  cfgOtaPassword = nvsStore.getString("ota_pass", "");
+#endif
 
   // Pulihkan override kredensial Dual-SSID dari NVS jika ada
   wifiYardSsid = nvsStore.getString("yard_ssid", DEFAULT_YARD_SSID);
@@ -375,6 +438,11 @@ void initAndLoadNvsState() {
 
   if (!rtcInitialized || esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED) {
     // Cold Boot / Hard Reset: naikkan nomor boot & ambil seq terakhir dari NVS
+    if (!rtcInitialized) {
+      tier1Count    = 0;
+      rtcStructSize = sizeof(TelemetryItem);
+      updateTier1Crc();
+    }
     rtcBootCount      = nvsBoot + 1;
     rtcSeqCounter     = (rtcSeqCounter > nvsSeq) ? rtcSeqCounter : nvsSeq;
     rtcInitialized    = true;
@@ -395,6 +463,12 @@ void initAndLoadNvsState() {
   if (rtcStructSize != sizeof(TelemetryItem)) {
     tier1Count    = 0;
     rtcStructSize = sizeof(TelemetryItem);
+    updateTier1Crc();
+  } else if (!verifyTier1Crc()) {
+    Serial.printf("[RTC WARN] Integritas Tier-1 RTC tidak valid (count=%u). Mereset antrean RTC demi keamanan.\n",
+                  (unsigned)tier1Count);
+    tier1Count = 0;
+    updateTier1Crc();
   }
 
   Serial.printf("[NVS OK] Boot #%lu | Seq Awal: %lu | Slope: %.6f | Offset: %.4f | CritV: %.2fV | Sleep: %s\n",
@@ -668,6 +742,7 @@ void initTier2LittleFS() {
     File f = LittleFS.open(TIER2_FILE_PATH, "w");
     if (f) f.close();
     tier1Count = 0;
+    updateTier1Crc();
     tier2Head = tier2Tail = tier2Count = 0;
     nvsStore.putUShort("t2_head", 0);
     nvsStore.putUShort("t2_tail", 0);
@@ -703,6 +778,7 @@ void spilloverTier1ToLittleFS() {
 
   uint8_t moved = tier1Count;
   tier1Count = 0;
+  updateTier1Crc();
   nvsStore.putUShort("t2_head", tier2Head);
   nvsStore.putUShort("t2_tail", tier2Tail);
   nvsStore.putUShort("t2_cnt",  tier2Count);
@@ -713,7 +789,25 @@ void spilloverTier1ToLittleFS() {
 }
 
 void enqueueOfflineRecord(const TelemetryItem &item) {
+  if (tier1Count > 0) {
+    const TelemetryItem &last = tier1RtcBuf[tier1Count - 1];
+    if ((last.boot == item.boot && last.seq == item.seq) ||
+        memcmp(&last, &item, sizeof(TelemetryItem)) == 0) {
+      Serial.printf("[BUFFER DEDUP] Paket duplikat boot=%lu seq=%lu dilewati\n",
+                    (unsigned long)item.boot, (unsigned long)item.seq);
+      return;
+    }
+  }
+  if (tier1Count >= TIER1_RTC_CAP) {
+    spilloverTier1ToLittleFS();
+    if (tier1Count >= TIER1_RTC_CAP) {
+      Serial.println("[BUFFER WARN] Tier-1 penuh dan LittleFS belum siap; mereset slot Tier-1.");
+      tier1Count = 0;
+      updateTier1Crc();
+    }
+  }
   tier1RtcBuf[tier1Count++] = item;
+  updateTier1Crc();
   Serial.printf("[BUFFER] Disimpan ke Tier-1 RTC (%u/%u) [Zone: %s, Lag: %us] | Total Antrean Offline: %u\n",
                 tier1Count, TIER1_RTC_CAP, netZoneToString(getRecordNetZone(item)),
                 getRecordExitLagSec(item), (uint16_t)(tier1Count + tier2Count));
@@ -753,11 +847,11 @@ void commitFlushedLittleFSBatch(uint8_t flushedCount) {
 }
 
 // ==================== HELPER OBD-II CAN BUS 100% READ-ONLY ===================
-// KEBIJAKAN MUTLAK: Hanya mengizinkan Mode 0x01 (Live Sensor), Mode 0x03/0x07 (Read DTC),
+// KEBIJAKAN MUTLAK: Hanya mengizinkan Mode 0x01 (Live Sensor), Mode 0x03/0x07/0x0A (Read DTC),
 // dan Mode 0x09 (Read Vehicle Info/VIN). Mode 0x04 (Clear DTC) DILARANG KERAS.
 bool queryObdPid(uint8_t mode, uint8_t pid, uint8_t *respData, uint8_t &respLen, uint8_t maxRespLen = 16, uint32_t timeoutMs = 40, bool useExt29Bit = false, uint32_t targetPhysTxId = 0) {
   respLen = 0;
-  if (mode != 0x01 && mode != 0x03 && mode != 0x07 && mode != 0x09) {
+  if (mode != 0x01 && mode != 0x03 && mode != 0x07 && mode != 0x0A && mode != 0x09) {
     return false;
   }
 
@@ -771,7 +865,7 @@ bool queryObdPid(uint8_t mode, uint8_t pid, uint8_t *respData, uint8_t &respLen,
   txMsg.data_length_code = 8;
   for (int i = 0; i < 8; i++) txMsg.data[i] = 0xCC;
 
-  if (mode == 0x03 || mode == 0x07) {
+  if (mode == 0x03 || mode == 0x07 || mode == 0x0A) {
     txMsg.data[0] = 0x01;
     txMsg.data[1] = mode;
   } else {
@@ -784,6 +878,8 @@ bool queryObdPid(uint8_t mode, uint8_t pid, uint8_t *respData, uint8_t &respLen,
     return false;
   }
 
+  bool isDtcMode           = (mode == 0x03 || mode == 0x07 || mode == 0x0A);
+  bool sawEmptyDtcResp     = false;
   uint8_t expectedRespMode = mode + 0x40;
   bool inMultiFrame        = false;
   uint16_t targetLen       = 0;
@@ -833,6 +929,18 @@ bool queryObdPid(uint8_t mode, uint8_t pid, uint8_t *respData, uint8_t &respLen,
         if (payloadBytes > maxRespLen) payloadBytes = maxRespLen;
         for (uint8_t i = 0; i < payloadBytes; i++) {
           respData[i] = rxMsg.data[2 + i];
+        }
+        // Pada scan broadcast DTC (targetPhysTxId=0), jangan berhenti pada ECU yang kosong (0 kode)
+        if (isDtcMode && targetPhysTxId == 0) {
+          bool isEmptyPayload = (payloadBytes == 0)
+            || (payloadBytes == 1 && respData[0] == 0)
+            || (payloadBytes == 2 && respData[0] == 0 && respData[1] == 0)
+            || (payloadBytes >= 3 && respData[0] == 0)
+            || (payloadBytes >= 3 && respData[0] <= 15 && (payloadBytes % 2 == 1) && respData[1] == 0 && respData[2] == 0);
+          if (isEmptyPayload) {
+            sawEmptyDtcResp = true;
+            continue;
+          }
         }
         respLen = payloadBytes;
         return true;
@@ -897,6 +1005,11 @@ bool queryObdPid(uint8_t mode, uint8_t pid, uint8_t *respData, uint8_t &respLen,
     respLen = (uint8_t)collected;
     return true;
   }
+  if (isDtcMode && sawEmptyDtcResp && maxRespLen >= 1) {
+    respData[0] = 0;
+    respLen = 1;
+    return true;
+  }
   return false;
 }
 
@@ -923,6 +1036,76 @@ void decodeObdDtcBytes(uint8_t b1, uint8_t b2, char *outStr, size_t maxLen) {
   uint8_t d3 = (b2 >> 4) & 0x0F;
   uint8_t d4 = b2 & 0x0F;
   snprintf(outStr, maxLen, "%c%u%X%X%X", prefix, d1, d2, d3, d4);
+}
+
+static bool extractFirstDtcFromObdPayload(const uint8_t *d, uint8_t len, uint8_t &b1, uint8_t &b2, uint8_t &parsedCnt) {
+  parsedCnt = 0;
+  // Format standar ISO 15031-5: [count, DTC1_hi, DTC1_lo, ...] (panjang ganjil >= 3)
+  if (len >= 3 && (len % 2 == 1) && d[0] >= 1 && d[0] <= 15 && (d[1] != 0 || d[2] != 0)) {
+    parsedCnt = d[0];
+    b1 = d[1];
+    b2 = d[2];
+    return true;
+  }
+  // Fallback format tanpa byte count: [DTC1_hi, DTC1_lo, ...] (panjang genap >= 2)
+  if (len >= 2 && (len % 2 == 0) && (d[0] != 0 || d[1] != 0)) {
+    parsedCnt = (uint8_t)(len / 2);
+    b1 = d[0];
+    b2 = d[1];
+    return true;
+  }
+  return false;
+}
+
+static void formatDtcRawHex(const uint8_t *d, uint8_t len, char *outStr, size_t maxLen) {
+  if (len == 0) {
+    snprintf(outStr, maxLen, "EMPTY");
+    return;
+  }
+  size_t pos = 0;
+  uint8_t show = (len > 6) ? 6 : len;
+  for (uint8_t i = 0; i < show && pos + 3 < maxLen; i++) {
+    int written = snprintf(outStr + pos, maxLen - pos, (i == 0) ? "%02X" : " %02X", d[i]);
+    if (written <= 0) break;
+    pos += (size_t)written;
+  }
+}
+
+static bool querySingleDtcMode(
+  uint8_t mode,
+  uint32_t engineTxId,
+  bool useExt29,
+  char *outCode,
+  size_t outMax,
+  uint8_t &outCount,
+  char *outRawHex,
+  size_t hexMax
+) {
+  uint8_t d[32] = {0};
+  uint8_t len = 0;
+  uint8_t b1 = 0, b2 = 0, parsedCnt = 0;
+  snprintf(outRawHex, hexMax, "NO_RESP");
+
+  // 1. Coba query fisik langsung ke ECU Engine terlebih dahulu (lebih deterministik)
+  if (engineTxId != 0 && queryObdPid(mode, 0x00, d, len, sizeof(d), 80, useExt29, engineTxId)) {
+    formatDtcRawHex(d, len, outRawHex, hexMax);
+    if (extractFirstDtcFromObdPayload(d, len, b1, b2, parsedCnt)) {
+      decodeObdDtcBytes(b1, b2, outCode, outMax);
+      outCount = parsedCnt;
+      return true;
+    }
+  }
+
+  // 2. Fallback scan broadcast 0x7DF / 0x18DB33F1 (lewati ECU kosong 0 kode agar TCM/CVT ikut terbaca)
+  if (queryObdPid(mode, 0x00, d, len, sizeof(d), 100, useExt29, 0)) {
+    formatDtcRawHex(d, len, outRawHex, hexMax);
+    if (extractFirstDtcFromObdPayload(d, len, b1, b2, parsedCnt)) {
+      decodeObdDtcBytes(b1, b2, outCode, outMax);
+      outCount = parsedCnt;
+      return true;
+    }
+  }
+  return false;
 }
 
 // Sniffing pasif tanpa mengirim frame apa pun (Listen-Only) untuk mendeteksi baudrate bus CAN aman
@@ -1220,16 +1403,31 @@ bool pollRealEcuObd2(TelemetryItem &pkt, bool allowActiveProbeOnSilentBus = true
     pkt.dist_clr_km = ((uint16_t)d[0] << 8) | (uint16_t)d[1];
   }
 
-  // Mode 0x03 Read-Only Stored DTCs tetap broadcast (targetPhysTxId=0) agar DTC Engine & CVT TCM terbaca
-  if (queryObdPid(0x03, 0x00, d, len, 32, 45, useExt29, 0) && len >= 3 && d[0] > 0 && (d[1] != 0 || d[2] != 0)) {
-    decodeObdDtcBytes(d[1], d[2], pkt.dtc, sizeof(pkt.dtc));
-    if (pkt.dtc_cnt == 0) pkt.dtc_cnt = d[0];
-  } else if (pkt.dtc_cnt > 0 && queryObdPid(0x07, 0x00, d, len, 32, 45, useExt29, 0) && len >= 3 && d[0] > 0 && (d[1] != 0 || d[2] != 0)) {
-    // Fallback Read-Only Mode 0x07 (Pending DTCs) saat Mode 0x03 kosong namun dtc_cnt > 0
-    decodeObdDtcBytes(d[1], d[2], pkt.dtc, sizeof(pkt.dtc));
-  } else if (pkt.dtc_cnt == 0) {
-    strncpy(pkt.dtc, "NONE", sizeof(pkt.dtc));
-    pkt.dtc[sizeof(pkt.dtc) - 1] = '\0';
+  // Read-Only DTC scan: prioritas Mode 0x03 (Stored) -> Mode 0x07 (Pending) -> Mode 0x0A (Permanent)
+  uint8_t dtcFoundCnt = 0;
+  char raw03[24] = {0};
+  char raw07[24] = {0};
+  char raw0A[24] = {0};
+  bool dtcDecoded = false;
+
+  if (querySingleDtcMode(0x03, obdEngineTxId, useExt29, pkt.dtc, sizeof(pkt.dtc), dtcFoundCnt, raw03, sizeof(raw03))) {
+    dtcDecoded = true;
+    if (pkt.dtc_cnt == 0) pkt.dtc_cnt = dtcFoundCnt;
+  } else if (pkt.dtc_cnt > 0 && querySingleDtcMode(0x07, obdEngineTxId, useExt29, pkt.dtc, sizeof(pkt.dtc), dtcFoundCnt, raw07, sizeof(raw07))) {
+    dtcDecoded = true;
+  } else if (pkt.dtc_cnt > 0 && querySingleDtcMode(0x0A, obdEngineTxId, useExt29, pkt.dtc, sizeof(pkt.dtc), dtcFoundCnt, raw0A, sizeof(raw0A))) {
+    dtcDecoded = true;
+  }
+
+  if (!dtcDecoded) {
+    if (pkt.dtc_cnt > 0) {
+      strncpy(pkt.dtc, "PENDING", sizeof(pkt.dtc));
+      pkt.dtc[sizeof(pkt.dtc) - 1] = '\0';
+      consolePrintf("[DTC RAW] dtc_cnt=%u mil=%u | 03:%s | 07:%s | 0A:%s\n", pkt.dtc_cnt, pkt.mil_on, raw03, raw07, raw0A);
+    } else {
+      strncpy(pkt.dtc, "NONE", sizeof(pkt.dtc));
+      pkt.dtc[sizeof(pkt.dtc) - 1] = '\0';
+    }
   }
 
   twai_stop();
@@ -1766,9 +1964,9 @@ void triggerWifiScanIfDue() {
 void sampleBatteryAndCan(TelemetryItem &pkt) {
   static uint32_t simEngineStartMs = 0;
 
-  // 1. Aktifkan sakelar Q3+Q2 (GPIO 27 = HIGH) selama 40ms untuk mengisi kapasitor C1
+  // 1. Aktifkan sakelar Q3+Q2 (GPIO 27 = HIGH) selama ADC_GATE_PULSE_MS (40ms, W-04) untuk mengisi kapasitor C1
   digitalWrite(PIN_GATE_ADC, HIGH);
-  delay(40);
+  delay(ADC_GATE_PULSE_MS);
   uint32_t mvSum = 0;
   for (int i = 0; i < 16; i++) {
     mvSum += analogReadMilliVolts(PIN_ADC_BAT);
@@ -1776,10 +1974,14 @@ void sampleBatteryAndCan(TelemetryItem &pkt) {
   }
   digitalWrite(PIN_GATE_ADC, LOW); // Matikan kembali jalur pembagi tegangan (0 uA drain)
   uint16_t rawMv = (uint16_t)(mvSum / 16);
+  if (rawMv >= ADC_RAW_MAX_VALID_MV) {
+    Serial.printf("[ADC WARN] rawMv=%umV mendekati batas saturasi 3.3V MP1584. Periksa pembagi tegangan & referensi 3V3!\n",
+                  (unsigned)rawMv);
+  }
 
   // 2. Evaluasi tegangan baterai riil vs generator gelombang simulasi awal
   float phase = (millis() % 60000UL) / 60000.0f * TWO_PI;
-  if (rawMv > 400 && !benchWaveRequested) {
+  if (rawMv > ADC_RAW_MIN_VEHICLE_MV && !benchWaveRequested) {
     pkt.adc_raw_mv = rawMv;
     pkt.v_bat      = (rawMv * cfgAdcSlopeM) + cfgAdcOffsetC;
     pkt.engine_on  = 0; // Ditentukan jujur oleh respons ECU OBD-II nyata saat mode produksi
@@ -1803,7 +2005,7 @@ void sampleBatteryAndCan(TelemetryItem &pkt) {
 
   static bool coldBootProbePending = true;
   static bool coldBootCanOk        = true;
-  bool vehiclePlugged     = (rawMv > 400 && !benchWaveRequested);
+  bool vehiclePlugged     = (rawMv > ADC_RAW_MIN_VEHICLE_MV && !benchWaveRequested);
   bool allowActiveProbe   = !vehiclePlugged || coldBootProbePending || (pkt.v_bat >= 13.0f);
 
   bool ecuConnected = pollRealEcuObd2(pkt, allowActiveProbe);
@@ -2045,6 +2247,7 @@ void flushAllOfflineBuffers() {
         memmove(&tier1RtcBuf[0], &tier1RtcBuf[n], (size_t)(tier1Count - n) * sizeof(TelemetryItem));
       }
       tier1Count -= n;
+      updateTier1Crc();
       if (tier1Count == 0) {
         consolePrintln("[BURST SYNC OK] Seluruh antrean Tier-1 & Tier-2 berhasil dikuras (0 tersisa)!");
       } else {
@@ -2058,7 +2261,7 @@ void flushAllOfflineBuffers() {
 // =============================== SETUP & LOOP ================================
 void printOrionBanner() {
   Serial.println("\n======================================================================");
-  Serial.println("  ORION — Onboard Reporting for Inventory & Operational Notifications");
+  Serial.println("  ORION - Onboard Reporting for Inventory & Operational Notifications");
   Serial.printf("  Hardware Architecture : PCB v%d.0 (ESP32 + DS3231SN + WCMCU-230)\n", ORION_PCB_VERSION);
   Serial.println("  Storage Architecture  : Tier-1 (20 RTC SRAM) + Tier-2 (2000 LittleFS)");
   Serial.println("  Network Architecture  : 4-State Network Zone (Dual-SSID Presence Handover)");
@@ -2271,7 +2474,8 @@ void processConsoleCommand(char c) {
   } else if (c == 'b') {
     consolePrintln("[TEST] Menyuntikkan 20 paket ke antrean offline...");
     for (int i = 0; i < 20; i++) {
-      TelemetryItem item = {};
+      TelemetryItem item;
+      memset(&item, 0, sizeof(item));
       item.seq  = nextMonotonicSeq();
       item.boot = rtcBootCount;
 
@@ -2382,7 +2586,7 @@ void processConsoleCommand(char c) {
     uint16_t adcOffMv = (uint16_t)(offSum / 8);
 
     digitalWrite(PIN_GATE_ADC, HIGH);
-    delay(40);
+    delay(ADC_GATE_PULSE_MS);
     uint32_t onSum = 0;
     for (int i = 0; i < 16; i++) {
       onSum += analogReadMilliVolts(PIN_ADC_BAT);
@@ -2485,6 +2689,28 @@ void processProvisionLine(const String &rawLine) {
     consolePrintf("[NVS PROVISION] api_url direset ke default: %s\n", cfgApiEndpoint.c_str());
     return;
   }
+#if ORION_OTA_ENABLED
+  if (line.startsWith("SET_OTA_PASS:")) {
+    String pass = line.substring(13);
+    pass.trim();
+    if (pass.length() >= 8 && pass.length() <= 64) {
+      cfgOtaPassword = pass;
+      nvsStore.putString("ota_pass", cfgOtaPassword);
+      otaStarted = false;
+      consolePrintln("[NVS PROVISION] ota_pass_set=true (tersimpan, nilai disembunyikan)");
+    } else {
+      consolePrintln("[NVS PROVISION] ERR: panjang password OTA minimal 8 karakter");
+    }
+    return;
+  }
+  if (line == "CLEAR_OTA_PASS") {
+    cfgOtaPassword = "";
+    nvsStore.remove("ota_pass");
+    otaStarted = false;
+    consolePrintln("[NVS PROVISION] ota_pass_set=false (password OTA dihapus)");
+    return;
+  }
+#endif
 
   for (size_t i = 0; i < line.length(); i++) {
     char ch = line.charAt(i);
@@ -2582,9 +2808,40 @@ void handleWifiConsole() {
 #endif
 }
 
+void handleOtaUpdates() {
+#if ORION_OTA_ENABLED
+  if (WiFi.status() != WL_CONNECTED ||
+      rtcCurrentZone != NET_ZONE_TECH ||
+      !isSsidMatch(WiFi.SSID(), wifiTechSsid) ||
+      cfgOtaPassword.length() < 8) {
+    return;
+  }
+  if (!otaStarted) {
+    ArduinoOTA.setHostname(UNIT_ID);
+    ArduinoOTA.setPassword(cfgOtaPassword.c_str());
+    ArduinoOTA.onStart([]() {
+      digitalWrite(PIN_GATE_CAN, HIGH);
+      digitalWrite(PIN_GATE_ADC, LOW);
+      Serial.println("[OTA] Memulai pembaruan firmware...");
+    });
+    ArduinoOTA.onEnd([]() {
+      Serial.println("[OTA] Pembaruan firmware selesai.");
+    });
+    ArduinoOTA.onError([](ota_error_t err) {
+      Serial.printf("[OTA ERR] Kode: %u\n", (unsigned)err);
+    });
+    ArduinoOTA.begin();
+    otaStarted = true;
+    Serial.printf("[OTA] Siap pada hostname '%s'\n", UNIT_ID);
+  }
+  ArduinoOTA.handle();
+#endif
+}
+
 void loop() {
   handleSerialCommands();
   handleWifiConsole();
+  handleOtaUpdates();
 
   // B.2: Sinkronisasi waktu RTC DS3231 dengan NTP jika terhubung WiFi & ada selisih > 5 detik
   checkNtpRtcSync();
@@ -2612,7 +2869,8 @@ void loop() {
     lastPollMs = millis();
     uint32_t cycleStartMs = millis();
 
-    TelemetryItem pkt = {};
+    TelemetryItem pkt;
+    memset(&pkt, 0, sizeof(pkt));
     pkt.seq  = nextMonotonicSeq();
     pkt.boot = rtcBootCount;
 
