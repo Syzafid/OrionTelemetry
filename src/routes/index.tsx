@@ -321,7 +321,7 @@ function Landing() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link
             to="/"
-            className="flex min-h-[40px] shrink-0 items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[36px]"
+            className="group flex min-h-[40px] shrink-0 items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[36px]"
             aria-label="Beranda ORION Telemetry"
           >
             <OrionLogo

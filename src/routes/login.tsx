@@ -209,7 +209,7 @@ function LoginPage() {
           <header className="flex shrink-0 items-center justify-between border-b border-hairline px-4 py-2.5 sm:px-6 lg:border-b-0">
             <Link
               to="/"
-              className="inline-flex min-h-[40px] items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px] lg:pointer-events-none lg:invisible"
+              className="group inline-flex min-h-[40px] items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px] lg:pointer-events-none lg:invisible"
             >
               <OrionLogo
                 variant="emblem"
@@ -468,7 +468,7 @@ function LoginPage() {
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="orion-press flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-primary px-4 text-xs font-semibold tracking-[0.06em] text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                        className="orion-press orion-chip-interactive group flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-primary px-4 text-xs font-semibold tracking-[0.06em] text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {submitting && (
                           <Loader2
@@ -477,7 +477,9 @@ function LoginPage() {
                           />
                         )}
                         <span>{submitting ? "Memverifikasi Sesi..." : "Masuk ke Dashboard"}</span>
-                        {!submitting && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+                        {!submitting && (
+                          <ArrowRight className="orion-icon-shift h-4 w-4" aria-hidden="true" />
+                        )}
                       </button>
                     </form>
 
@@ -485,7 +487,7 @@ function LoginPage() {
                       <button
                         type="button"
                         onClick={handleOpenDemoSimulator}
-                        className="orion-press flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-[2px] border border-input bg-background px-4 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-h-0"
+                        className="orion-press orion-chip-interactive flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-[2px] border border-input bg-background px-4 text-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-h-0"
                       >
                         Buka Mode Simulator Demo
                       </button>

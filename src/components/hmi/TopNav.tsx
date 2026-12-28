@@ -351,7 +351,7 @@ export function TopNav() {
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <Link
               to="/"
-              className="flex min-h-[40px] shrink-0 items-center gap-2 transition-opacity active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
+              className="group flex min-h-[40px] shrink-0 items-center gap-2 transition-opacity active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
               aria-label="ORION: Kembali ke beranda"
             >
               <OrionLogo variant="emblem" animated="idle" className="h-7 w-7 shrink-0" />

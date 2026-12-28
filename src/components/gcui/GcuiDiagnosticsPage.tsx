@@ -422,7 +422,7 @@ export function GcuiDiagnosticsPage() {
                       key={item.unit_id}
                       type="button"
                       onClick={() => selectUnit(item.unit_id)}
-                      className={`gcui-focus min-h-[44px] rounded-[6px] border px-2.5 gcui-mono text-xs font-medium sm:min-h-[36px] ${
+                      className={`gcui-focus orion-chip-interactive min-h-[44px] rounded-[6px] border px-2.5 gcui-mono text-xs font-medium sm:min-h-[36px] ${
                         isActive
                           ? "border-[var(--gc-danger)] bg-[var(--gc-danger-bg)] text-[var(--gc-danger)]"
                           : "border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)] hover:bg-[var(--gc-hover)]"

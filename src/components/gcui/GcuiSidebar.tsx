@@ -94,7 +94,7 @@ function SidebarNavContent({
                     collapsed ? "justify-center px-2" : "justify-between gap-2.5",
                     isActive
                       ? "text-[var(--gc-active-fg)]"
-                      : "text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]",
+                      : "orion-interactive-item text-[var(--gc-ink-secondary)] hover:bg-[var(--gc-hover)] hover:text-[var(--gc-ink)]",
                   )}
                 >
                   {isActive && (

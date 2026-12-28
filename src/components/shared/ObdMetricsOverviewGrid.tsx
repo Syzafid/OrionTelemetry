@@ -544,7 +544,7 @@ export function ObdMetricsOverviewGrid({
                       onClick={() => onSelectMetric(metric.key)}
                       className={cn(
                         panelClass,
-                        "group flex w-full cursor-pointer flex-col justify-between gap-2.5 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2",
+                        "orion-interactive-card group flex w-full cursor-pointer flex-col justify-between gap-2.5 p-3 text-left focus-visible:outline-none focus-visible:ring-2",
                         isGcui
                           ? "hover:border-[var(--gc-primary)] hover:bg-[var(--gc-surface-alt)] focus-visible:ring-[var(--gc-focus)]"
                           : "hover:border-foreground/60 hover:bg-secondary/30 focus-visible:ring-ring",

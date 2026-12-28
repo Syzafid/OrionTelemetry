@@ -154,7 +154,7 @@ export function WebPushDeviceGuideModal({
                   setCopiedUrl(null);
                 }}
                 className={cn(
-                  "orion-press min-h-[44px] cursor-pointer rounded-[2px] border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]",
+                  "orion-press orion-tab-trigger min-h-[44px] cursor-pointer rounded-[2px] border px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[34px]",
                   isActive
                     ? isGcui
                       ? "border-[var(--gc-primary)] bg-[var(--gc-active-bg)] text-[var(--gc-ink)]"

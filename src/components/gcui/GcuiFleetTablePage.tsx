@@ -1104,7 +1104,7 @@ export function GcuiFleetTablePage({
                       key={row.id}
                       onClick={() => onInspectUnit(row.original.unit_id)}
                       className={cn(
-                        "cursor-pointer transition-colors hover:bg-[var(--gc-hover)]",
+                        "orion-interactive-row cursor-pointer hover:bg-[var(--gc-hover)]",
                         row.getIsSelected() && "bg-[var(--gc-active-bg)]/50",
                       )}
                     >

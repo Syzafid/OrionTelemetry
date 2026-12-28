@@ -241,7 +241,7 @@ export function ObdMetricLogTable({
                     key={row.id}
                     data-selected={isSelected ? "true" : "false"}
                     className={cn(
-                      "border-b border-current/10 transition-colors",
+                      "orion-interactive-row border-b border-current/10",
                       isSelected
                         ? isGcui
                           ? "bg-[#E8F0FE] text-[#174EA6] outline-1 outline-[#1A73E8]"

@@ -1074,7 +1074,10 @@ export function NotificationSettingsPanel({ variant = "gcui" }: NotificationSett
                   </tr>
                 ) : (
                   logs.map((row) => (
-                    <tr key={row.id} className="border-b border-current/10 num">
+                    <tr
+                      key={row.id}
+                      className="orion-interactive-row border-b border-current/10 num hover:bg-current/5"
+                    >
                       <td className="px-2 py-1.5 whitespace-nowrap">{row.created_at}</td>
                       <td className="px-2 py-1.5">{row.unit_id ?? "-"}</td>
                       <td className="px-2 py-1.5">{row.channel}</td>

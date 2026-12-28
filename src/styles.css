@@ -48,12 +48,16 @@
   color-scheme: dark;
   --radius: 4px;
   --orion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --orion-ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+  --orion-ease-return: cubic-bezier(0.22, 1, 0.36, 1);
   --orion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --orion-dur-instant: 120ms;
   --orion-dur-fast: 150ms;
   --orion-dur-base: 200ms;
   --orion-dur-enter: 240ms;
   --orion-dur-slow: 280ms;
+  --orion-dur-logo-in: 560ms;
+  --orion-dur-logo-out: 520ms;
 
   /* Official ORION Brand Identity Palette (Tuned for WCAG AA/AAA Dark UI Legibility) */
   --orion-crimson-start: #e0393e;
@@ -875,16 +879,142 @@ html.is-fullscreen body::-webkit-scrollbar {
     transform: scale(0.985);
   }
   .orion-chevron {
-    transition: transform var(--orion-dur-base) var(--orion-ease);
+    transition: transform 220ms var(--orion-ease-return);
   }
   @media (hover: hover) and (pointer: fine) {
     .orion-card-lift {
       transition:
-        transform var(--orion-dur-fast) var(--orion-ease),
-        border-color var(--orion-dur-fast) ease;
+        transform 240ms var(--orion-ease-return),
+        border-color 200ms ease;
     }
     .orion-card-lift:hover:not(:disabled) {
       transform: translateY(-1px);
+      transition-duration: var(--orion-dur-fast), var(--orion-dur-fast);
+      transition-timing-function: var(--orion-ease-snappy), ease;
+    }
+
+    .orion-interactive-card {
+      transition:
+        transform 240ms var(--orion-ease-return),
+        border-color 200ms ease,
+        background-color 200ms ease;
+    }
+    .orion-interactive-card:hover:not(:disabled) {
+      transform: translateY(-1.5px);
+      transition:
+        transform 160ms var(--orion-ease-snappy),
+        border-color 150ms ease,
+        background-color 150ms ease;
+    }
+    .orion-interactive-card:active:not(:disabled) {
+      transform: translateY(0) scale(0.992);
+      transition-duration: 90ms;
+    }
+
+    /* Table-safe row interaction (uses inset shadow instead of tr::before). */
+    .orion-interactive-row {
+      transition:
+        background-color 220ms var(--orion-ease-return),
+        box-shadow 220ms var(--orion-ease-return),
+        border-color 200ms ease;
+    }
+    .orion-interactive-row:hover {
+      box-shadow: inset 2px 0 0 var(--primary);
+      transition:
+        background-color 150ms var(--orion-ease-snappy),
+        box-shadow 150ms var(--orion-ease-snappy),
+        border-color 150ms ease;
+    }
+
+    /* Non-table list/nav item with left scaleY GPU accent bar. */
+    .orion-interactive-item {
+      position: relative;
+      transition:
+        background-color 220ms var(--orion-ease-return),
+        border-color 200ms ease,
+        color 180ms ease;
+    }
+    .orion-interactive-item::before {
+      content: "";
+      position: absolute;
+      inset-block: 6px;
+      inset-inline-start: 0;
+      width: 2px;
+      border-radius: 1px;
+      background-color: var(--primary);
+      transform: scaleY(0);
+      transform-origin: center;
+      transition: transform 220ms var(--orion-ease-return);
+      pointer-events: none;
+    }
+    .orion-interactive-item:hover::before,
+    .orion-interactive-item:focus-visible::before {
+      transform: scaleY(1);
+      transition: transform 150ms var(--orion-ease-snappy);
+    }
+
+    .orion-icon-shift {
+      transition:
+        transform 220ms var(--orion-ease-return),
+        color 180ms ease;
+    }
+    .group:hover .orion-icon-shift,
+    .group:focus-visible .orion-icon-shift {
+      transform: translateX(2px);
+      transition:
+        transform 150ms var(--orion-ease-snappy),
+        color 150ms ease;
+    }
+    .group:hover .orion-chevron,
+    .group:focus-visible .orion-chevron {
+      transition: transform 160ms var(--orion-ease-snappy);
+    }
+
+    .orion-tab-trigger {
+      transition:
+        color 200ms var(--orion-ease-return),
+        background-color 200ms var(--orion-ease-return),
+        border-color 200ms var(--orion-ease-return),
+        transform 180ms var(--orion-ease-return);
+    }
+    .orion-tab-trigger:active:not(:disabled) {
+      transform: scale(0.985);
+      transition-duration: 90ms;
+    }
+
+    .orion-chip-interactive {
+      transition:
+        color 200ms var(--orion-ease-return),
+        background-color 200ms var(--orion-ease-return),
+        border-color 200ms var(--orion-ease-return),
+        transform 200ms var(--orion-ease-return);
+    }
+    .orion-chip-interactive:hover:not(:disabled) {
+      transform: translateY(-1px);
+      transition:
+        color 140ms var(--orion-ease-snappy),
+        background-color 140ms var(--orion-ease-snappy),
+        border-color 140ms var(--orion-ease-snappy),
+        transform 140ms var(--orion-ease-snappy);
+    }
+    .orion-chip-interactive:active:not(:disabled) {
+      transform: translateY(0) scale(0.975);
+      transition-duration: 90ms;
+    }
+
+    .orion-topo-probe {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition:
+        transform 220ms var(--orion-ease-return),
+        opacity 180ms ease;
+    }
+    .orion-topo-probe:hover,
+    .orion-topo-probe:focus-visible {
+      transform: scale(1.04);
+      transition:
+        transform 160ms var(--orion-ease-snappy),
+        opacity 150ms ease;
     }
   }
 
@@ -992,19 +1122,21 @@ html.is-fullscreen body::-webkit-scrollbar {
   .orion-logo-loading [data-orion-core="1"],
   .orion-logo-loading [data-orion-star="1"],
   .orion-logo-idle [data-orion-ring="1"],
+  .orion-logo-idle [data-orion-core="1"],
   .orion-logo-idle [data-orion-star="1"] {
     transform-box: fill-box;
     transform-origin: center;
   }
 
+  /* Use backwards fill mode so enter keyframes do not lock transform against hover transitions. */
   .orion-logo-enter [data-orion-ring="1"] {
-    animation: orionLogoRingEnter 380ms var(--orion-ease) both;
+    animation: orionLogoRingEnter 380ms var(--orion-ease) backwards;
   }
   .orion-logo-enter [data-orion-core="1"] {
-    animation: orionLogoCoreEnter 420ms var(--orion-ease) both;
+    animation: orionLogoCoreEnter 420ms var(--orion-ease) backwards;
   }
   .orion-logo-enter [data-orion-star="1"] {
-    animation: orionLogoStarEnter 300ms var(--orion-ease) 160ms both;
+    animation: orionLogoStarEnter 300ms var(--orion-ease) 160ms backwards;
   }
 
   .orion-logo-loading [data-orion-ring="1"] {
@@ -1022,11 +1154,47 @@ html.is-fullscreen body::-webkit-scrollbar {
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .orion-logo-idle [data-orion-ring="1"] {
-      transition: transform var(--orion-dur-base) var(--orion-ease);
+    /* Rest state defines damped hover-out return (zero delay, smooth from any mid-flight angle). */
+    .orion-logo-idle [data-orion-ring="1"],
+    .orion-logo-enter [data-orion-ring="1"] {
+      transition: transform var(--orion-dur-logo-out) var(--orion-ease-return) 0ms;
     }
-    .orion-logo-idle:hover [data-orion-ring="1"] {
-      transform: rotate(12deg);
+    .orion-logo-idle [data-orion-core="1"],
+    .orion-logo-enter [data-orion-core="1"] {
+      transition: transform 460ms var(--orion-ease-return) 0ms;
+    }
+    .orion-logo-idle [data-orion-star="1"],
+    .orion-logo-enter [data-orion-star="1"] {
+      transition: transform 460ms var(--orion-ease-return) 0ms;
+    }
+
+    /* Hover-in state (direct hover, ancestor .group:hover, or keyboard :focus-visible). */
+    .orion-logo-idle:hover [data-orion-ring="1"],
+    .orion-logo-enter:hover [data-orion-ring="1"],
+    .group:hover .orion-logo-idle [data-orion-ring="1"],
+    .group:hover .orion-logo-enter [data-orion-ring="1"],
+    .group:focus-visible .orion-logo-idle [data-orion-ring="1"],
+    .group:focus-visible .orion-logo-enter [data-orion-ring="1"] {
+      transform: rotate(180deg) scale(1.03);
+      transition: transform var(--orion-dur-logo-in) var(--orion-ease-snappy) 0ms;
+    }
+    .orion-logo-idle:hover [data-orion-core="1"],
+    .orion-logo-enter:hover [data-orion-core="1"],
+    .group:hover .orion-logo-idle [data-orion-core="1"],
+    .group:hover .orion-logo-enter [data-orion-core="1"],
+    .group:focus-visible .orion-logo-idle [data-orion-core="1"],
+    .group:focus-visible .orion-logo-enter [data-orion-core="1"] {
+      transform: rotate(-24deg) scale(1.04);
+      transition: transform 480ms var(--orion-ease-snappy) 0ms;
+    }
+    .orion-logo-idle:hover [data-orion-star="1"],
+    .orion-logo-enter:hover [data-orion-star="1"],
+    .group:hover .orion-logo-idle [data-orion-star="1"],
+    .group:hover .orion-logo-enter [data-orion-star="1"],
+    .group:focus-visible .orion-logo-idle [data-orion-star="1"],
+    .group:focus-visible .orion-logo-enter [data-orion-star="1"] {
+      transform: rotate(45deg) scale(1.12);
+      transition: transform 420ms var(--orion-ease-snappy) 35ms;
     }
   }
 

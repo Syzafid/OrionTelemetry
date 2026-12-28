@@ -406,7 +406,7 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                       <tr
                         key={unit.unit_id}
                         onClick={() => onInspectUnit(unit.unit_id)}
-                        className="cursor-pointer hover:bg-[var(--gc-hover)]"
+                        className="orion-interactive-row cursor-pointer hover:bg-[var(--gc-hover)]"
                       >
                         <td className="py-3 pl-4 pr-3 whitespace-nowrap">
                           <span className="font-medium text-[var(--gc-primary)]">
@@ -669,7 +669,11 @@ export function GcuiWarmupPage({ onInspectUnit }: GcuiWarmupPageProps) {
                 </thead>
                 <tbody ref={warmupTableBodyRef} className="divide-y divide-[var(--gc-border)]">
                   {filteredHistoryRows.map((log) => (
-                    <tr key={log.id} className="hover:bg-[var(--gc-hover)]" title={log.note}>
+                    <tr
+                      key={log.id}
+                      className="orion-interactive-row hover:bg-[var(--gc-hover)]"
+                      title={log.note}
+                    >
                       <td className="py-2.5 pl-4 pr-3 whitespace-nowrap font-medium text-[var(--gc-ink)]">
                         {log.bay} · {log.model}
                       </td>

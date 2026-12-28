@@ -438,7 +438,7 @@ export function VehicleTopologyMap({
           {/* PROBE 1: 12V BATTERY & SHUNT SENSOR (Ruang Mesin Kiri) */}
           <g
             className={cn(
-              "cursor-pointer focus-visible:outline-none",
+              "orion-topo-probe cursor-pointer focus-visible:outline-none",
               getNodeOpacityClass("battery"),
             )}
             onClick={() => onSelectNode("battery")}
@@ -580,7 +580,7 @@ export function VehicleTopologyMap({
           {/* PROBE 2: ALTERNATOR & REGULATOR (Ruang Mesin Depan) */}
           <g
             className={cn(
-              "cursor-pointer focus-visible:outline-none",
+              "orion-topo-probe cursor-pointer focus-visible:outline-none",
               getNodeOpacityClass("alternator"),
             )}
             onClick={() => onSelectNode("alternator")}
@@ -709,7 +709,7 @@ export function VehicleTopologyMap({
           {/* PROBE 3: ENGINE TRANSDUCERS (RPM & COOLANT SENSOR) */}
           <g
             className={cn(
-              "cursor-pointer focus-visible:outline-none",
+              "orion-topo-probe cursor-pointer focus-visible:outline-none",
               getNodeOpacityClass("powertrain"),
             )}
             onClick={() => onSelectNode("powertrain")}
@@ -830,7 +830,7 @@ export function VehicleTopologyMap({
           {/* PROBE 4: OBD-II PORT J1962 & CAN BUS (Bawah Setir Kabin) */}
           <g
             className={cn(
-              "cursor-pointer focus-visible:outline-none",
+              "orion-topo-probe cursor-pointer focus-visible:outline-none",
               getNodeOpacityClass("can_obd"),
             )}
             onClick={() => onSelectNode("can_obd")}
@@ -953,7 +953,7 @@ export function VehicleTopologyMap({
           {/* PROBE 5: ORION ESP32 GATEWAY (Laci Kabin / Konsol Tengah) */}
           <g
             className={cn(
-              "cursor-pointer focus-visible:outline-none",
+              "orion-topo-probe cursor-pointer focus-visible:outline-none",
               getNodeOpacityClass("esp32_core"),
             )}
             onClick={() => onSelectNode("esp32_core")}
@@ -1092,7 +1092,7 @@ export function VehicleTopologyMap({
           {/* PROBE 6: RF ANTENNA & GEOFENCE (Pilar Atap Kabin) */}
           <g
             className={cn(
-              "cursor-pointer focus-visible:outline-none",
+              "orion-topo-probe cursor-pointer focus-visible:outline-none",
               getNodeOpacityClass("rf_network"),
             )}
             onClick={() => onSelectNode("rf_network")}

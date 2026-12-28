@@ -236,7 +236,7 @@ export function OrionAssistantDrawer({
                 onClick={handleResetChat}
                 aria-label="Bersihkan percakapan"
                 title="Mulai percakapan baru"
-                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-9"
+                className="orion-chip-interactive inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-9"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -245,7 +245,7 @@ export function OrionAssistantDrawer({
               type="button"
               onClick={() => onOpenChange(false)}
               aria-label="Tutup Asisten AI"
-              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-9"
+              className="orion-chip-interactive inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-current/15 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-9"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -294,7 +294,7 @@ export function OrionAssistantDrawer({
                   disabled={sending}
                   onClick={() => void submitQuestion(prompt)}
                   className={cn(
-                    "orion-press min-h-[44px] w-full cursor-pointer rounded-[2px] border px-3 py-2 text-left text-xs leading-snug break-words transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:min-h-[36px]",
+                    "orion-press orion-chip-interactive min-h-[44px] w-full cursor-pointer rounded-[2px] border px-3 py-2 text-left text-xs leading-snug break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:min-h-[36px]",
                     isGcui
                       ? "border-[var(--gc-border)] bg-[var(--gc-surface-alt)] hover:bg-[var(--gc-hover)]"
                       : "border-hairline bg-background hover:bg-secondary",

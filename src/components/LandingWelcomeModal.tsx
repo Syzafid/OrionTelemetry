@@ -90,7 +90,7 @@ export function LandingWelcomeModal({
         )}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4 pr-11">
-          <div className="flex items-center gap-3">
+          <div className="group flex items-center gap-3">
             <OrionLogo
               variant="emblem"
               animated="enter"

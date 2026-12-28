@@ -159,7 +159,12 @@ export function OrionLogo({
       viewBox="0 0 240 240"
       role="img"
       aria-label={alt}
-      className={cn("select-none shrink-0", animClass, className)}
+      className={cn(
+        "select-none shrink-0",
+        variant === "emblem" && "overflow-visible",
+        animClass,
+        className,
+      )}
     >
       <defs>
         <linearGradient id={gradId} gradientUnits="userSpaceOnUse" x1="0" y1="-110" x2="0" y2="110">

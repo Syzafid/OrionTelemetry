@@ -319,7 +319,7 @@ export function GcuiTopBar({
           <button
             type="button"
             onClick={() => onNavigateView("overview")}
-            className="gcui-focus flex min-h-[40px] min-w-0 shrink-0 items-center gap-1.5 rounded-[2px] px-1 py-1 text-left transition-colors active:scale-[0.98] hover:bg-[var(--gc-hover)] sm:gap-2 sm:px-1.5 md:shrink lg:min-h-[36px]"
+            className="gcui-focus group flex min-h-[40px] min-w-0 shrink-0 items-center gap-1.5 rounded-[2px] px-1 py-1 text-left transition-[background-color,color] duration-150 active:scale-[0.98] hover:bg-[var(--gc-hover)] sm:gap-2 sm:px-1.5 md:shrink lg:min-h-[36px]"
             title={activeViewLabel}
           >
             <OrionLogo

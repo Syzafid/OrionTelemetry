@@ -120,13 +120,13 @@ export function OrionSessionControls({
         aria-label="Masuk"
         title="Masuk ke sesi ORION"
         className={cn(
-          "orion-press inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[2px] border px-2 text-xs font-medium transition-colors sm:min-h-[36px] sm:min-w-0 sm:px-2.5",
+          "orion-press orion-chip-interactive group inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[2px] border px-2 text-xs font-medium sm:min-h-[36px] sm:min-w-0 sm:px-2.5",
           isGcui
             ? "gcui-focus border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)] hover:bg-[var(--gc-hover)]"
             : "border-hairline bg-card/80 text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         )}
       >
-        <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <LogIn className="orion-icon-shift h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span className="hidden sm:inline whitespace-nowrap">Masuk</span>
       </a>
     );
@@ -182,13 +182,13 @@ export function OrionSessionControls({
         title="Keluar dari sesi ORION"
         aria-label="Keluar"
         className={cn(
-          "orion-press inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border px-2 text-xs font-medium transition-colors sm:min-h-[36px] sm:min-w-0 sm:px-2.5",
+          "orion-press orion-chip-interactive group inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border px-2 text-xs font-medium sm:min-h-[36px] sm:min-w-0 sm:px-2.5",
           isGcui
             ? "gcui-focus border-[var(--gc-control-border)] bg-[var(--gc-surface)] text-[var(--gc-ink)] hover:border-[var(--gc-danger-border)] hover:bg-[var(--gc-danger-bg)] hover:text-[var(--gc-danger)]"
             : "border-hairline bg-card/80 text-foreground hover:border-crimson/50 hover:bg-crimson/10 hover:text-crimson focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         )}
       >
-        <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <LogOut className="orion-icon-shift h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span className="hidden sm:inline whitespace-nowrap">Keluar</span>
       </button>
     </div>

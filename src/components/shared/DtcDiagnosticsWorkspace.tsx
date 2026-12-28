@@ -618,7 +618,7 @@ export function DtcDiagnosticsWorkspace({ variant = "gcui" }: DtcDiagnosticsWork
                     <tr
                       key={ev.id}
                       onClick={() => void handleOpenDetail(ev)}
-                      className="cursor-pointer border-b border-current/10 transition-colors hover:bg-current/5"
+                      className="orion-interactive-row cursor-pointer border-b border-current/10 hover:bg-current/5"
                     >
                       <td className="num px-3 py-2.5 font-semibold">{ev.code}</td>
                       <td className="px-3 py-2.5">

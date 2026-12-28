@@ -405,9 +405,9 @@ export function GcuiOverviewPage({
                   <button
                     type="button"
                     onClick={() => onNavigateView("monitoring", effectiveChartUnit.unit_id)}
-                    className="gcui-focus orion-press gcui-btn-secondary inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[36px]"
+                    className="gcui-focus orion-press orion-chip-interactive gcui-btn-secondary group inline-flex min-h-[44px] items-center gap-1 rounded-[4px] px-2.5 text-xs font-medium lg:min-h-[36px]"
                   >
-                    <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Activity className="orion-icon-shift h-3.5 w-3.5" aria-hidden="true" />
                     <span>Detail</span>
                   </button>
                 </div>
@@ -569,7 +569,7 @@ export function GcuiOverviewPage({
                         type="button"
                         onClick={() => onInspectUnit(u.unit_id)}
                         aria-label={`Inspeksi ${u.bay} ${u.model} ${u.unit_id}`}
-                        className="group gcui-focus flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--gc-hover)]"
+                        className="orion-interactive-item group gcui-focus flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--gc-hover)]"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
@@ -606,7 +606,7 @@ export function GcuiOverviewPage({
                             </span>
                           </div>
                           <ChevronRight
-                            className="h-4 w-4 shrink-0 text-[var(--gc-ink-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--gc-primary)]"
+                            className="orion-icon-shift h-4 w-4 shrink-0 text-[var(--gc-ink-muted)] group-hover:text-[var(--gc-primary)]"
                             aria-hidden="true"
                           />
                         </div>
@@ -641,7 +641,7 @@ export function GcuiOverviewPage({
                 </thead>
                 <tbody className="divide-y divide-[var(--gc-border)]">
                   {zoneSummaries.map((z) => (
-                    <tr key={z.zone} className="hover:bg-[var(--gc-hover)]">
+                    <tr key={z.zone} className="orion-interactive-row hover:bg-[var(--gc-hover)]">
                       <td className="px-4 py-2.5 font-medium text-[var(--gc-ink)]">
                         {z.lowestUnitId ? (
                           <button

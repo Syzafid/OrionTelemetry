@@ -672,7 +672,10 @@ export function GcuiPresencePage({ onInspectUnit }: GcuiPresencePageProps = {}) 
                           </thead>
                           <tbody className="divide-y divide-[var(--gc-border)]">
                             {tripPagination.items.map((row) => (
-                              <tr key={row.id} className="hover:bg-[var(--gc-hover)]">
+                              <tr
+                                key={row.id}
+                                className="orion-interactive-row hover:bg-[var(--gc-hover)]"
+                              >
                                 <td className="px-4 py-2.5 gcui-mono font-medium text-[var(--gc-ink)] whitespace-nowrap">
                                   {onInspectUnit ? (
                                     <button
@@ -1020,7 +1023,10 @@ export function GcuiPresencePage({ onInspectUnit }: GcuiPresencePageProps = {}) 
                           </thead>
                           <tbody className="divide-y divide-[var(--gc-border)]">
                             {logPagination.items.map((log) => (
-                              <tr key={log.id} className="hover:bg-[var(--gc-hover)]">
+                              <tr
+                                key={log.id}
+                                className="orion-interactive-row hover:bg-[var(--gc-hover)]"
+                              >
                                 <td className="px-4 py-2.5 gcui-mono text-xs text-[var(--gc-ink-muted)] whitespace-nowrap">
                                   {formatWithShortDay(log.created_at)}
                                 </td>

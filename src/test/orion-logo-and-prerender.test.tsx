@@ -87,3 +87,39 @@ describe("SSR pre-render and Vercel rewrite contract for /login and /dtc", () =>
     expect(fallbackIdx).toBeGreaterThan(gcuiSlashIdx);
   });
 });
+
+describe("Bidirectional GPU motion and OrionLogo reversible hover CSS contract", () => {
+  it("defines 3-layer reversible hover transitions guarded by hover:hover and reduced-motion", () => {
+    const css = readFileSync(path.resolve(process.cwd(), "src", "styles.css"), "utf8");
+    const gcuiCss = readFileSync(path.resolve(process.cwd(), "src", "styles", "gcui.css"), "utf8");
+
+    expect(css).toContain("--orion-ease-snappy");
+    expect(css).toContain("--orion-ease-return");
+    expect(css).toContain("@media (hover: hover) and (pointer: fine)");
+    expect(css).toContain("@media (prefers-reduced-motion: no-preference)");
+    expect(css).toContain("animation: orionLogoRingEnter 380ms var(--orion-ease) backwards;");
+    expect(css).toContain('.group:hover .orion-logo-idle [data-orion-ring="1"]');
+    expect(css).toContain('.group:hover .orion-logo-enter [data-orion-core="1"]');
+    expect(css).toContain('.group:hover .orion-logo-enter [data-orion-star="1"]');
+    expect(css).toContain("rotate(180deg) scale(1.03)");
+    expect(css).toContain("rotate(-24deg) scale(1.04)");
+    expect(css).toContain("rotate(45deg) scale(1.12)");
+
+    for (const cls of [
+      ".orion-interactive-card",
+      ".orion-interactive-row",
+      ".orion-interactive-item",
+      ".orion-icon-shift",
+      ".orion-tab-trigger",
+      ".orion-chip-interactive",
+      ".orion-topo-probe",
+    ]) {
+      expect(css).toContain(cls);
+    }
+
+    expect(css).not.toMatch(/transition-all|transition:\s*all\b/);
+    expect(gcuiCss).not.toMatch(/transition-all|transition:\s*all\b/);
+    expect(css).not.toContain("backdrop-blur");
+    expect(gcuiCss).not.toContain("backdrop-blur");
+  });
+});

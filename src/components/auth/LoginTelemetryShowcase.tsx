@@ -44,7 +44,7 @@ export function LoginTelemetryShowcase({ theme }: LoginTelemetryShowcaseProps) {
 
       {/* Brand Header */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="group flex items-center gap-3">
           <OrionLogo
             variant="emblem"
             theme={theme}
@@ -280,11 +280,11 @@ export function LoginTelemetryShowcase({ theme }: LoginTelemetryShowcaseProps) {
             return (
               <div
                 key={card.title}
-                className="rounded-[2px] border border-hairline bg-background p-3"
+                className="orion-interactive-card group rounded-[2px] border border-hairline bg-background p-3 hover:border-primary/45"
               >
                 <div className="mb-1.5 flex items-center gap-2">
                   <Icon
-                    className="h-4 w-4 shrink-0 text-primary"
+                    className="orion-icon-shift h-4 w-4 shrink-0 text-primary"
                     strokeWidth={1.5}
                     aria-hidden="true"
                   />

@@ -27,10 +27,14 @@ function StandaloneDtcRoute() {
         <div className="min-h-screen bg-background text-foreground">
           <header className="border-b border-hairline bg-card pt-[env(safe-area-inset-top,0px)]">
             <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <OrionLogo variant="emblem" className="h-7 w-7 shrink-0" />
+              <Link
+                to="/gcui/dashboard"
+                search={{ view: "dtc" } as never}
+                className="group flex min-w-0 items-center gap-2.5 rounded-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <OrionLogo variant="emblem" animated="idle" className="h-7 w-7 shrink-0" />
                 <div className="truncate text-sm font-semibold">ORION DTC Diagnostics</div>
-              </div>
+              </Link>
               <div className="flex shrink-0 items-center gap-2 text-xs">
                 <Link
                   to="/gcui/dashboard"
