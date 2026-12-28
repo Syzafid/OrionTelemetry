@@ -108,7 +108,7 @@
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "@vitejs/plugin-react": "^5.2.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "apca-w3": "^0.1.9",
     "axe-core": "^4.14.1",
     "eslint": "^9.32.0",
