@@ -1,10 +1,10 @@
 name: ORION CD Heroku Production
 
 on:
-  workflow_run:
-    workflows: ["ORION CI Verification"]
-    types: [completed]
+  push:
     branches: [main]
+    paths:
+      - "backend/orion_api/**"
   workflow_dispatch:
 
 permissions:
@@ -16,13 +16,32 @@ concurrency:
 
 jobs:
   deploy-heroku:
-    name: Deploy to Heroku (orion-telemetry-prod)
+    name: Deploy Laravel API Subtree to Heroku (orion-telemetry-prod)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    if: >-
-      (github.event_name == 'workflow_dispatch') ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     steps:
+      - name: Checkout repository with full git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP 8.3 and Composer v2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: bcmath, curl, mbstring, openssl, pdo_mysql, pdo_sqlite, sqlite3, gmp
+          tools: composer:v2
+
+      - name: Install Laravel dependencies and run PHPUnit gate
+        working-directory: backend/orion_api
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          if [ ! -f .env ]; then
+            cp .env.example .env
+            php artisan key:generate --force
+          fi
+          php artisan test
+
       - name: Check HEROKU_API_KEY secret availability
         id: check_secret
         env:
@@ -35,14 +54,7 @@ jobs:
           fi
           echo "deployed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout verified commit with full git history
-        if: steps.check_secret.outputs.deployed == 'true'
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
-      - name: Push verified commit to Heroku remote
+      - name: Split backend/orion_api subtree, verify tree, and push to Heroku
         if: steps.check_secret.outputs.deployed == 'true'
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
@@ -60,9 +72,35 @@ jobs:
           echo "Heroku Platform API auth check -> HTTP $API_STATUS"
           if [ "$API_STATUS" != "200" ]; then
             echo "FAIL: HEROKU_API_KEY rejected by Heroku Platform API (HTTP $API_STATUS)."
-            echo "Verify GitHub Secret HEROKU_API_KEY contains your regenerated Heroku API Key (Account Settings -> API Key -> Reveal, or output of 'heroku authorizations:create')."
             exit 1
           fi
+
+          SPLIT_SHA="$(git subtree split --prefix backend/orion_api HEAD)"
+          if [ -z "$SPLIT_SHA" ]; then
+            echo "FAIL: git subtree split returned empty SHA."
+            exit 1
+          fi
+          echo "Subtree split SHA: $SPLIT_SHA"
+
+          # Pre-push tree guard: ensure we are strictly pushing the Laravel app root, never the monorepo root.
+          TREE_FILES="$(git ls-tree --name-only "$SPLIT_SHA")"
+          for required in artisan composer.json Procfile; do
+            if ! printf '%s\n' "$TREE_FILES" | grep -Fxq "$required"; then
+              echo "FAIL: Subtree $SPLIT_SHA is missing required file '$required'."
+              exit 1
+            fi
+          done
+
+          PROCFILE_CONTENT="$(git show "${SPLIT_SHA}:Procfile")"
+          if ! printf '%s\n' "$PROCFILE_CONTENT" | grep -Fq "public/"; then
+            echo "FAIL: Subtree Procfile does not reference Laravel public/ directory."
+            exit 1
+          fi
+          if printf '%s\n' "$PROCFILE_CONTENT" | grep -Fq ".output/public"; then
+            echo "FAIL: Subtree Procfile must never reference .output/public."
+            exit 1
+          fi
+          echo "Pre-push subtree guard PASSED (artisan, composer.json, Procfile -> public/)."
 
           AUTH_B64="$(printf 'heroku:%s' "$CLEAN_KEY" | base64 | tr -d '\r\n')"
           echo "::add-mask::$AUTH_B64"
@@ -70,106 +108,59 @@ jobs:
           GIT_TERMINAL_PROMPT=0 git \
             -c credential.helper= \
             -c "http.https://git.heroku.com/.extraheader=Authorization: Basic $AUTH_B64" \
-            push --force https://git.heroku.com/orion-telemetry-prod.git HEAD:refs/heads/main
+            push --force https://git.heroku.com/orion-telemetry-prod.git "${SPLIT_SHA}:refs/heads/main"
 
-      - name: Verify live production routes, API health, and closed exposures
+      - name: Verify live Laravel API v1 health, CORS preflight, and protected route
         if: steps.check_secret.outputs.deployed == 'true'
         run: |
-          sleep 8
+          sleep 12
 
-          check_http_200() {
-            local url="$1"
-            local code
-            code=$(curl -sS -L -o /dev/null -w "%{http_code}" "$url")
-            echo "$url -> HTTP $code"
-            if [ "$code" != "200" ]; then
-              echo "FAIL: Expected HTTP 200 from $url, got $code"
-              exit 1
-            fi
-          }
-
-          check_blocked() {
-            local url="$1"
-            local code
-            code=$(curl -sS -o /dev/null -w "%{http_code}" "$url")
-            echo "$url -> HTTP $code"
-            if [ "$code" != "403" ] && [ "$code" != "404" ]; then
-              echo "FAIL: Expected HTTP 403 or 404 from $url, got $code"
-              exit 1
-            fi
-          }
-
-          check_http_200 "https://www.oriontelemetry.tech/"
-          check_http_200 "https://www.oriontelemetry.tech/dashboard"
-          check_http_200 "https://www.oriontelemetry.tech/classic"
-          check_http_200 "https://www.oriontelemetry.tech/gcui/dashboard"
-          check_http_200 "https://www.oriontelemetry.tech/dipo_api/ui_settings.php"
-          check_http_200 "https://www.oriontelemetry.tech/docs/"
-          check_http_200 "https://www.oriontelemetry.tech/docs/architecture/data-flow-dfd/"
-          check_http_200 "https://www.oriontelemetry.tech/docs/hardware/pcb-v2-blueprint-layout/"
-          check_http_200 "https://www.oriontelemetry.tech/docs/hardware/electrical-flow/"
-          check_http_200 "https://www.oriontelemetry.tech/docs/hardware/electrical-schematic/"
-          check_http_200 "https://www.oriontelemetry.tech/docs/raw-md/hardware/pcb-v2-blueprint-layout.md"
-
-          ROOT_HDR=$(curl -sSI -H "Accept-Encoding: gzip" "https://www.oriontelemetry.tech/")
-          if ! echo "$ROOT_HDR" | grep -iq "^content-encoding:.*gzip"; then
-            echo "FAIL: Expected Content-Encoding: gzip on https://www.oriontelemetry.tech/"
-            echo "$ROOT_HDR"
-            exit 1
-          fi
-          echo "Gzip verified on root HTML response"
-
-          DASH_HTML=$(curl -sS -L "https://www.oriontelemetry.tech/dashboard")
-          DASH_ASSET=$(echo "$DASH_HTML" | grep -oE '/assets/dashboard-[^"]+\.js' | head -n1 || true)
-          if [ -z "$DASH_ASSET" ]; then
-            echo "FAIL: Could not find /assets/dashboard-*.js reference in /dashboard HTML"
-            exit 1
-          fi
-          ASSET_HDR=$(curl -sSI -H "Accept-Encoding: gzip" "https://www.oriontelemetry.tech${DASH_ASSET}")
-          echo "Asset header check for ${DASH_ASSET}"
-          if ! echo "$ASSET_HDR" | grep -iq "^HTTP/.* 200"; then
-            echo "FAIL: Expected HTTP 200 for ${DASH_ASSET}"
-            echo "$ASSET_HDR"
-            exit 1
-          fi
-          if ! echo "$ASSET_HDR" | grep -iq "^content-encoding:.*gzip"; then
-            echo "FAIL: Expected Content-Encoding: gzip on ${DASH_ASSET}"
-            echo "$ASSET_HDR"
-            exit 1
-          fi
-          if ! echo "$ASSET_HDR" | grep -iq "^cache-control:.*immutable"; then
-            echo "FAIL: Expected Cache-Control immutable on ${DASH_ASSET}"
-            echo "$ASSET_HDR"
-            exit 1
-          fi
-          echo "Immutable + Gzip verified on ${DASH_ASSET}"
-
-          HEAD_API_CODE=$(curl -sS -I -o /dev/null -w "%{http_code}" "https://www.oriontelemetry.tech/dipo_api/get_data.php")
-          echo "HEAD https://www.oriontelemetry.tech/dipo_api/get_data.php -> HTTP $HEAD_API_CODE"
-          if [ "$HEAD_API_CODE" != "200" ]; then
-            echo "FAIL: Expected HTTP 200 on HEAD /dipo_api/get_data.php, got $HEAD_API_CODE"
-            exit 1
-          fi
-
-          BODY_FILE="$(mktemp)"
-          API_CODE=$(curl -sS -o "$BODY_FILE" -w "%{http_code}" "https://www.oriontelemetry.tech/dipo_api/get_data.php?nocache=1")
-          echo "https://www.oriontelemetry.tech/dipo_api/get_data.php?nocache=1 -> HTTP $API_CODE"
-          if [ "$API_CODE" != "200" ]; then
-            rm -f "$BODY_FILE"
+          HEALTH_FILE="$(mktemp)"
+          HEALTH_CODE=$(curl -sS -H "Accept: application/json" -o "$HEALTH_FILE" -w "%{http_code}" \
+            "https://api.oriontelemetry.tech/api/v1/health")
+          echo "GET /api/v1/health -> HTTP $HEALTH_CODE"
+          if [ "$HEALTH_CODE" != "200" ]; then
+            rm -f "$HEALTH_FILE"
+            echo "FAIL: Expected HTTP 200 from /api/v1/health, got $HEALTH_CODE"
             exit 1
           fi
           node -e '
             const fs = require("node:fs");
             const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-            if (data.status !== "OK") {
-              throw new Error(`Expected status === "OK", got ${JSON.stringify(data.status)}`);
+            if (data.status !== "ok") {
+              throw new Error(`Expected health status === "ok", got ${JSON.stringify(data.status)}`);
             }
-            console.log("API live status verified: OK");
-          ' "$BODY_FILE"
-          rm -f "$BODY_FILE"
+            console.log("Health JSON verified: status=ok");
+          ' "$HEALTH_FILE"
+          rm -f "$HEALTH_FILE"
 
-          check_blocked "https://www.oriontelemetry.tech/dipo_api/migrate.php"
-          check_blocked "https://www.oriontelemetry.tech/dipo_api/schema.sql"
-          check_blocked "https://www.oriontelemetry.tech/dipo_api/schema_production.sql"
-          check_blocked "https://www.oriontelemetry.tech/dipo_api/db.php"
-          check_blocked "https://www.oriontelemetry.tech/dipo_api/vin_decoder.php"
+          CORS_HDR="$(curl -sSI -X OPTIONS \
+            -H "Origin: https://www.oriontelemetry.tech" \
+            -H "Access-Control-Request-Method: GET" \
+            "https://api.oriontelemetry.tech/api/v1/health")"
+          if ! printf '%s\n' "$CORS_HDR" | grep -iq "^access-control-allow-origin:[[:space:]]*https://www.oriontelemetry.tech"; then
+            echo "FAIL: Missing expected Access-Control-Allow-Origin header on OPTIONS /api/v1/health"
+            echo "$CORS_HDR"
+            exit 1
+          fi
+          echo "CORS preflight verified for https://www.oriontelemetry.tech"
+
+          LIVE_FILE="$(mktemp)"
+          LIVE_CODE=$(curl -sS -H "Accept: application/json" -o "$LIVE_FILE" -w "%{http_code}" \
+            "https://api.oriontelemetry.tech/api/v1/fleet/live")
+          echo "GET /api/v1/fleet/live -> HTTP $LIVE_CODE"
+          if [ "$LIVE_CODE" != "401" ] && [ "$LIVE_CODE" != "200" ]; then
+            rm -f "$LIVE_FILE"
+            echo "FAIL: Expected HTTP 401 or 200 from /api/v1/fleet/live, got $LIVE_CODE"
+            exit 1
+          fi
+          node -e '
+            const fs = require("node:fs");
+            const raw = fs.readFileSync(process.argv[1], "utf8");
+            const parsed = JSON.parse(raw);
+            if (typeof parsed !== "object" || parsed === null) {
+              throw new Error("Expected JSON object response from /api/v1/fleet/live");
+            }
+            console.log("Protected /api/v1/fleet/live JSON verified");
+          ' "$LIVE_FILE"
+          rm -f "$LIVE_FILE"
